@@ -46,6 +46,8 @@
 
 /* Match the quiet action strip used by native sidebar views. */
 .pv-nav-actions { justify-content:center; margin:0; padding:4px 0; min-height:34px; }
+.pv-view .pv-filter-button svg, .pv-view .pv-nav-actions button[aria-pressed] svg { width:16px; height:16px; }
+.pv-view .pv-nav-actions button.pv-filter-button.is-filtered { color:var(--text-accent); background:var(--background-modifier-hover); }
 .pv-nav-actions button:first-child { margin-inline-end:0; }
 .pv-nav-actions button { background:transparent; border:0; box-shadow:none; color:var(--text-muted); border-radius:var(--radius-s, 4px); height:26px; }
 .pv-nav-actions button:hover, .pv-view button.pv-icon-button:hover { background:var(--background-modifier-hover); color:var(--text-normal); }

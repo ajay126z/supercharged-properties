@@ -14,7 +14,7 @@ Start with what you know about a note - its status, author, rating, or topic. Ex
 
 ## Explore notes sharing a value
 
-Open **Filters** in the toolbar and choose a property, operator, and value directly in the sidebar. To find notes marked `active` or `todo`, choose **+ Add filter**, pick the second status, and keep **Any (OR)**. Choose **All (AND)** to narrow active projects to those with high priority. You can also exclude values and find empty or missing fields in YAML and Inline views. [Learn how to combine filters](docs/USER-GUIDE.md#combine-conditions).
+Select the funnel icon in the toolbar, then choose a property, operator, and value directly in the sidebar. To find notes marked `active` or `todo`, choose **+ Add filter**, pick the second status, and keep **Any (OR)**. Choose **All (AND)** to narrow active projects to those with high priority. You can also exclude values and find empty or missing fields in YAML and Inline views. [Learn how to combine filters](docs/USER-GUIDE.md#combine-conditions).
 
 **Use one shared value to explore and clean up the rest of a group’s metadata.**
 
@@ -111,6 +111,8 @@ For manual installation, download `main.js`, `manifest.json`, and `styles.css` f
 4. Open **Choose properties to show**, select useful fields and optional folders, enter a view name, and choose **Save new**.
 
 Saved views keep your property and folder selection; the temporary Value filter is not saved. To work in a full tab instead, run **Supercharged Properties: Open in tab**.
+
+The tree updates automatically. If it looks out of date, run **Refresh property index** from the command palette or plugin settings.
 
 [Full user guide](docs/USER-GUIDE.md) · [Settings and commands](docs/USER-GUIDE.md#settings-and-commands) · [Troubleshooting](docs/USER-GUIDE.md#troubleshooting)
 

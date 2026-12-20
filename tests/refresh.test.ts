@@ -7,7 +7,7 @@ vi.mock('obsidian', () => ({
   Plugin: class {
     app: any; cleanups: Array<() => void> = [];
     loadData = async () => null;
-    registerHoverLinkSource() {} registerView() {} addRibbonIcon() {} addCommand() {} addSettingTab() {}
+    registerHoverLinkSource() {} registerView() {} addRibbonIcon() {} addCommand = vi.fn(); addSettingTab = vi.fn();
     registerEvent(ref: { off: () => void }) { this.cleanups.push(ref.off); }
     register(fn: () => void) { this.cleanups.push(fn); }
   },
@@ -272,4 +272,21 @@ it('persists and validates the last automatic sort used by reorder Cancel',async
  const {plugin}=await setup({sort:'manual',lastAutomaticSort:'count-asc'});expect(plugin.prefs.sort).toBe('manual');expect(plugin.prefs.lastAutomaticSort).toBe('count-asc');
  const saved=vi.fn().mockResolvedValue(undefined);(plugin as any).saveData=saved;await plugin.save();const restored=await setup(saved.mock.calls[0][0]);expect(restored.plugin.prefs.lastAutomaticSort).toBe('count-asc');
  expect((await setup({lastAutomaticSort:'manual'})).plugin.prefs.lastAutomaticSort).toBe('name');
+});
+
+it('offers a full manual refresh from both settings and the command palette', async () => {
+  const { plugin } = await setup();
+  const rebuild = vi.spyOn(plugin, 'rebuild');
+  const tab = vi.mocked(plugin.addSettingTab).mock.calls[0][0] as any;
+  const refresh = tab.getSettingDefinitions().find((entry: any) => entry.name === 'Refresh property index');
+  let click: () => void;
+  refresh.render({ addButton: (configure: any) => configure({
+    setButtonText() { return this; },
+    onClick(run: () => void) { click = run; }
+  }) });
+  click!();
+  expect(rebuild).toHaveBeenCalledExactlyOnceWith(true);
+  const command = vi.mocked(plugin.addCommand).mock.calls.find(([item]) => item.id === 'rebuild')![0];
+  command.callback!();
+  expect(rebuild.mock.calls).toEqual([[true], [true]]);
 });

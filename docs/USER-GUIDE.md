@@ -71,13 +71,12 @@ Open Supercharged Properties, expand `status`, then expand `doing` to find the n
 | Value label or chevron | Shows or hides notes containing that value. |
 | Note row | Opens the note; Ctrl/Cmd-click opens a new tab. In mobile selection mode, tapping toggles selection. Right-click (desktop) or long-press (mobile) opens supported property-editing actions. |
 | Note-selection checkbox | Toggles selection without opening the note. Available during selection mode on desktop and mobile. |
-| Expand all properties | Expands currently visible properties. It does not open every value's note list. |
-| Filters | Open the filter editor or collapse it to make room for the tree. Your applied conditions stay active. |
-| Collapse all properties | Collapses displayed properties while preserving the search, active view, and Value filter. |
+| Expand all properties (outward chevrons) | Expands currently visible properties. It does not open every value's note list. |
+| Filters (funnel icon) | Open the filter editor or collapse it to make room for the tree. Your applied conditions stay active. |
+| Collapse all properties (inward chevrons) | Collapses displayed properties while preserving the search, active view, and Value filter. |
 | Show more | Reveals another page of a large value or note list. |
-| Refresh property index | Rebuilds the tree and reloads property type icons. |
 
-The tree updates automatically as notes and metadata change, including note and folder renames. Use Refresh if the view appears out of date. The bottom summary reports visible properties and whether a custom property selection is active.
+The tree updates automatically as notes and metadata change, including note and folder renames. If the tree looks out of date, run **Refresh property index** from the command palette or choose **Settings → Supercharged Properties → Refresh property index → Refresh**. The bottom summary reports visible properties and whether a custom property selection is active.
 
 Property rows show type icons based on the vault's configured property types, such as text, list, tags, number, checkbox, date, or date & time. Unrecognized or unavailable types fall back to text. Icons describe the configured property type; individual value rows retain the actual stored value's type.
 
@@ -196,7 +195,7 @@ For example, with three recipes and two tasks, filter `type = recipe` to compare
 
 ### Combine conditions
 
-1. Choose **Filters** in the toolbar to open a row directly in the sidebar. You can also right-click a value (long-press on mobile) and choose **Filter by Value** or **Exclude this Value**.
+1. Choose the **Filters** funnel icon in the toolbar to open a row directly in the sidebar. You can also right-click a value (long-press on mobile) and choose **Filter by Value** or **Exclude this Value**.
 2. Choose the property, open the operator menu, then choose a value if needed. The results update as soon as the condition is complete. The last four operators below need no value.
 3. Choose **+ Add filter** for another row. The previous property is preselected so you can pick another value immediately. To filter a different property, select its name first. Both pickers search the full index for this source, including values outside the current results.
 4. Select the filter count to collapse the rows. The note count remains available, and the filter stays active.
@@ -480,6 +479,7 @@ Open **Settings → Supercharged Properties**.
 
 | Setting | Purpose |
 | --- | --- |
+| Refresh property index | Rebuilds the property tree, reloads property types, and rescans inline fields when enabled. |
 | Show tooltips | Show hover hints on browser controls and rows. On by default; changes apply to open views. Screen-reader labels and note previews remain available when off. |
 | Hidden inline properties | One inline property name per line; separate from YAML hiding. |
 | Show inline properties | Add a separate tree of inline fields from note bodies. Off by default. |

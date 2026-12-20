@@ -96,8 +96,7 @@ it('updates the expanded note branch after edits/deletion', () => {
   expect(document.querySelector('.pv-tree')!.textContent).not.toContain('Pending');
   expect(document.querySelectorAll('.pv-file')).toHaveLength(0);
 });
-it('keeps refresh, pinning, hiding, and keyboard menus usable', () => {
-  click('Refresh property index'); expect(plugin.rebuild).toHaveBeenCalledOnce();
+it('keeps pinning, hiding, and keyboard menus usable', () => {
   const button = document.querySelector('[aria-label="Toggle tags (1)"]') as HTMLElement;
   button.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true }));
   (Menu as any).items.find((item: any) => item.title === 'Pin property').run();
@@ -190,7 +189,7 @@ it('renders the layout fixture when requested', async () => {
   }
   // Standalone host fixture for CSS QA; actual Obsidian supplies Lucide SVG icons.
   for (const icon of document.querySelectorAll<HTMLElement>('[data-icon]')) {
-    icon.textContent = ({ 'chevron-down': '⌄', 'chevron-right': '›', 'calendar': '▦', 'calendar-clock': '◷', 'list': '☷', 'tags': '⌗', 'search': '⌕', 'text': 'T', 'hash': '#', 'check-square': '☑', 'file-text': '▤', 'refresh-cw': '↻', 'list-tree': '☷', 'fold-vertical': '↥' } as Record<string, string>)[icon.dataset.icon!] ?? '◇';
+    icon.textContent = ({ 'chevron-down': '⌄', 'chevron-right': '›', 'calendar': '▦', 'calendar-clock': '◷', 'list': '☷', 'tags': '⌗', 'search': '⌕', 'text': 'T', 'hash': '#', 'check-square': '☑', 'file-text': '▤', 'list-tree': '☷', 'chevrons-up-down': '↕', 'chevrons-down-up': '⇵', 'filter': '▽' } as Record<string, string>)[icon.dataset.icon!] ?? '◇';
   }
   writeFileSync(process.env.PV_PREVIEW, `<!doctype html><html><head><meta charset="utf-8"><style>
   :root{--text-normal:#dadbe3;--text-muted:#9396a8;--text-faint:#707488;--text-accent:#b4a1ff;--interactive-accent:#9b85ee;--background-primary:#202128;--background-secondary:#292b34;--background-modifier-border:#363843;--background-modifier-hover:#2e303b;--background-modifier-active-hover:#343044;--font-ui-small:13px}*{box-sizing:border-box}html,body{height:100%}body{margin:0;background:#202128;font-family:system-ui}button,input,select{font:inherit;color:inherit}button,select{border:1px solid #363843;border-radius:5px;background:#292b34;padding:4px 8px}input{color:#dadbe3}button{cursor:pointer}.pv-view{height:100vh;width:100%;max-width:480px;border-right:1px solid #363843}
@@ -311,7 +310,8 @@ it('keeps the default header to action/profile rows and toggles search without h
   const header = document.querySelector('.pv-search-header') as HTMLElement;
   expect(header.hidden).toBe(true);
   expect(document.querySelector('.pv-controls')).toBeNull();
-  expect(document.querySelectorAll('.pv-nav-actions button')).toHaveLength(5);
+  expect(Array.from(document.querySelectorAll('.pv-nav-actions button'), button => button.getAttribute('aria-label')))
+    .toEqual(['Sort properties', 'Expand all properties', 'Filters', 'Toggle search']);
   const picker = document.querySelector('[aria-label="Choose properties to show"]')!;
   expect(picker.parentElement).toBe(document.querySelector('[aria-label="Property view"]')!.parentElement);
   click('Toggle search'); expect(header.hidden).toBe(false);

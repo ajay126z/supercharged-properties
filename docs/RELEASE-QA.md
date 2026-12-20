@@ -25,7 +25,7 @@ Run this checklist against a build candidate before publishing. Automated checks
 - [ ] The plugin loads without console errors.
 - [ ] The ribbon icon opens the sidebar.
 - [ ] **Open sidebar** and **Open in tab** commands work.
-- [ ] **Refresh property index** rebuilds without errors.
+- [ ] Verify the toolbar shows Sort, Expand/Collapse, Filters, and Search. Run **Refresh property index** from both Settings and the command palette and confirm inline fields refresh when enabled.
 - [ ] Reloading Obsidian restores the previously saved settings.
 
 ## Indexing

@@ -4922,8 +4922,7 @@ var PropertiesView = class extends import_obsidian18.ItemView {
     toolbar.prepend(actions);
     this.sortButton = this.iconButton(actions, "Sort properties", "arrow-up-narrow-wide", () => this.openSortMenu());
     this.sortButton.setAttribute("aria-haspopup", "menu");
-    this.iconButton(actions, "Refresh property index", "refresh-cw", () => this.plugin.rebuild(true));
-    this.expandToggle = this.iconButton(actions, "Expand all properties", "list-tree", () => {
+    this.expandToggle = this.iconButton(actions, "Expand all properties", "chevrons-up-down", () => {
       if (this.allExpanded) {
         this.expandedValues.clear();
         this.searchValueExpansion.clear();
@@ -4941,7 +4940,8 @@ var PropertiesView = class extends import_obsidian18.ItemView {
       void this.plugin.save();
       this.render();
     });
-    const filterButton = this.iconButton(actions, "Filters", "list-filter", () => this.filterEditor.togglePanel());
+    const filterButton = this.iconButton(actions, "Filters", "filter", () => this.filterEditor.togglePanel());
+    filterButton.classList.add("pv-filter-button");
     this.searchToggle = this.iconButton(actions, "Toggle search", "search", () => this.toggleSearch(this.searchHeader.hidden));
     this.searchToggle.setAttribute("aria-expanded", "false");
     this.scopePanel = el2(toolbar, "div", "pv-scope-panel");
@@ -5701,7 +5701,7 @@ var PropertiesView = class extends import_obsidian18.ItemView {
     this.expandToggle.setAttribute("aria-label", toggleLabel);
     this.expandToggle.setAttribute("aria-pressed", String(this.allExpanded));
     this.expandToggle.disabled = this.visibleKeys.length === 0;
-    (0, import_obsidian18.setIcon)(this.expandToggle, this.allExpanded ? "fold-vertical" : "list-tree");
+    (0, import_obsidian18.setIcon)(this.expandToggle, this.allExpanded ? "chevrons-down-up" : "chevrons-up-down");
     const displayedPaths = (this.filter || this.folders.length) && this.query ? searchPaths : valuePaths;
     const n = displayedPaths?.size ?? 0;
     const noteCount = `${n} ${n === 1 ? "note" : "notes"}`;
@@ -6093,6 +6093,12 @@ var PreferencesTab = class extends import_obsidian18.PluginSettingTab {
         setting.addTextArea((text) => text.setValue(this.plugin.prefs.hidden).onChange(async (value) => {
           this.plugin.prefs.hidden = value;
           await this.plugin.save();
+        }));
+      } },
+      { name: "Refresh property index", desc: "Refresh the tree and property types if they appear out of date. Rescans inline fields when enabled.", render: (setting) => {
+        setting.addButton((button) => button.setButtonText("Refresh").onClick(() => {
+          this.plugin.rebuild(true);
+          new import_obsidian18.Notice("Property index refresh started.");
         }));
       } },
       ...explorerCountsSettingDefinitions(
