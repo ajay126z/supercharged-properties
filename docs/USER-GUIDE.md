@@ -4,7 +4,7 @@ Supercharged Properties displays your vault's YAML frontmatter as a tree of **pr
 
 Browsing, searching, sorting, and saving views do not modify notes. YAML edits write frontmatter; inline edits write note-body fields. Both require preview and confirmation.
 
-This guide covers release **1.6.1**, including Add/Remove property batches, File explorer folder counts, and Manual property order. See the [1.6.1 patch notes](releases/1.6.1.md) and [1.6.0 release notes](releases/1.6.0.md) for changes since 1.5.1. The shared YAML undo command is **Undo last property edit**; inline-field edits use **Undo last inline property edit**.
+This guide covers **1.7.0**. See the [release notes](releases/1.7.0.md) for the new filtering options. The shared YAML undo command is **Undo last property edit**; inline-field edits use **Undo last inline property edit**.
 
 ## Contents
 
@@ -14,7 +14,7 @@ This guide covers release **1.6.1**, including Add/Remove property batches, File
 - [Search the tree](#search-the-tree)
 - [Inline properties](#inline-properties)
 - [Folder filters](#folder-filters)
-- [Value filter](#value-filter)
+- [Value filter](#value-filter) · [Combine conditions](#combine-conditions)
 - [Choose properties](#choose-properties)
 - [Exclude template or other folders](#exclude-template-or-other-folders)
 - [How display controls affect scope](#how-display-controls-affect-scope)
@@ -72,6 +72,7 @@ Open Supercharged Properties, expand `status`, then expand `doing` to find the n
 | Note row | Opens the note; Ctrl/Cmd-click opens a new tab. In mobile selection mode, tapping toggles selection. Right-click (desktop) or long-press (mobile) opens supported property-editing actions. |
 | Note-selection checkbox | Toggles selection without opening the note. Available during selection mode on desktop and mobile. |
 | Expand all properties | Expands currently visible properties. It does not open every value's note list. |
+| Add value filter | Opens a searchable picker for a new condition, even before you expand a property. |
 | Collapse all properties | Collapses displayed properties while preserving the search, active view, and Value filter. |
 | Show more | Reveals another page of a large value or note list. |
 | Refresh property index | Rebuilds the tree and reloads property type icons. |
@@ -182,7 +183,7 @@ The setting is off by default. While enabled, the plugin reads included Markdown
 
 ![Filter notes by a value and explore the matching note list](media/07-value-filter-notes.gif)
 
-Use a Value filter to answer cross-property questions, such as “Which topics appear in completed notes?” Available in **1.4.0**.
+Use a Value filter to answer questions such as “Which topics appear in completed notes?” Since **1.7.0**, you can combine conditions across properties.
 
 1. Expand a property such as `status`.
 2. Right-click a value such as `done`, long-press it on mobile, or focus its label and press **Shift+F10** or the menu key.
@@ -195,7 +196,7 @@ For example, with three recipes and two tasks, filter `type = recipe` to compare
 
 ### Combine conditions
 
-Use the toolbar’s **Add value filter** button to start, or right-click a value and choose **Filter by Value** or **Exclude this Value**. On mobile, long-press the value. Each shortcut adds a condition. Use **+ Add filter** to search all indexed properties and values for the current source, including alternatives outside your current results. Choose the property, operator and value, then press **Add filter**. The last four operators below need no value.
+Use the toolbar’s **Add value filter** button to start, or right-click a value and choose **Filter by Value** or **Exclude this Value**. On mobile, long-press the value. Each shortcut adds a condition. In earlier versions, selecting a second value replaced the first filter. Use **+ Add filter** to search all indexed properties and values for the current source, including alternatives outside your current results. Choose the property, operator and value, then press **Add filter**. The last four operators below need no value.
 
 | Operator | Matching notes |
 | --- | --- |
@@ -208,7 +209,7 @@ Use the toolbar’s **Add value filter** button to start, or right-click a value
 
 **Any (OR)** matches at least one condition. Adding `status is active` and `status is todo` defaults to Any. **All (AND)** requires every condition. Use it to find notes with both `tags is work` and `tags is project`, or exclude both `status is done` and `status is archived` by choosing **is not** for each. A single text field cannot equal two different values at once.
 
-The plugin suggests Any for alternative values of the same property and All for other combinations, including exclusions. You can override the suggestion. Your choice sticks while at least two conditions remain. One mode applies to the entire group. Folder filters always narrow the combined result.
+The plugin suggests Any when all conditions use **is** or **is empty** on the same property. It suggests All for other combinations, including exclusions. You can override the suggestion. Your choice sticks while at least two conditions remain. One mode applies to the entire group. Folder filters always narrow the combined result.
 
 Select a property name or value to edit a condition. Tap **is** or **is not** to switch between them. Choose **×** to remove one condition, the filter count to collapse or expand the group, or **Clear** to remove all conditions. Filtered properties disappear from the tree and property picker. Expand the note count to see matching notes even if no other properties remain.
 

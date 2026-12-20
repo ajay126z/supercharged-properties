@@ -6,10 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-20
+
 ### Added
 
 - Combine temporary YAML and Inline filters with Any (OR) or All (AND), smart defaults, searchable choices, and six operators for values, exclusions, emptiness, and property presence.
 - Edit, collapse, or remove conditions in the sidebar and use Exclude this Value from a value menu. Matching notes, links, counts, and tree edits follow the combined filter within the selected folders.
+
+### Changed
+
+- Choosing **Filter by Value** again adds a condition. Edit an existing condition to replace it, or choose **Clear** to start over.
+- **Does not exist** includes indexed notes with no properties in the current source. Notes with an empty property still count as having that property.
 
 ## [1.6.1] - 2026-11-28
 

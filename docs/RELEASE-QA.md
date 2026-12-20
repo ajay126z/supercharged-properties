@@ -225,7 +225,10 @@ Run this checklist against a build candidate before publishing. Automated checks
 | Result | Pass / Fail |
 | Notes | |
 
-## Value filters
+## Value filters (1.7.0)
+
+- Open the toolbar filter and **+ Add filter** on desktop and mobile. Check that the property, operator, value, and action buttons are visible. Confirm the value picker disappears for empty and existence checks.
+- Add a second status outside the first result set. Check the default Any mode and switch to All. Verify that a manual override survives edits while at least two conditions remain.
 
 - Check both sources with two alternative statuses, two tags required together, two exclusions, and an explicit mode override. Edit and remove conditions, collapse the bar, and check long values on mobile.
 - Compare an empty key, a missing key, a note without properties, and a populated list. Check the note disclosure, folder narrowing, copied links, and preview scope. Confirm an excluded note stays untouched through apply and undo.

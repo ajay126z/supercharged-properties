@@ -14,7 +14,7 @@ Start with what you know about a note - its status, author, rating, or topic. Ex
 
 ## Explore notes sharing a value
 
-Combine conditions with **+ Add filter** in the sidebar. Choose **Any (OR)** for notes with either `status = active` or `status = todo`. Choose **All (AND)** for active projects that also have high priority. **Exclude this Value** leaves out notes containing a particular value. You can also find empty or missing properties in YAML and Inline views.
+**New in [1.7.0](docs/releases/1.7.0.md)** — Use **+ Add filter** to find notes marked `active` or `todo` with **Any (OR)**. Choose **All (AND)** to narrow active projects to those with high priority. You can also exclude values and find empty or missing fields in YAML and Inline views. [Learn how to combine filters](docs/USER-GUIDE.md#combine-conditions).
 
 **Use one shared value to explore and clean up the rest of a group’s metadata.**
 
@@ -86,8 +86,6 @@ Save Inline views, filter by value, and rename, replace, or delete inline fields
 [Inline properties](docs/USER-GUIDE.md#inline-properties) · [Convert inline fields to YAML](docs/BULK-EDITING.md#convert-inline-properties-to-yaml)
 
 ## More control over your workspace
-
-New in **1.6.0**. [See all changes in this release](docs/releases/1.6.0.md).
 
 - **Add or remove properties across folders.** Add up to 20 typed properties together, or remove whole keys, from an Explorer folder, multi-selection, or YAML row. Reuse existing names and values, preview each note, and choose how to handle existing values. [Batch-property guide](docs/ADD-REMOVE-PROPERTIES.md).
 - **Keep properties in your own order.** Choose **Manual** to restore a view’s saved arrangement. Open **Reorder properties…** to use drag handles, menu moves, or keyboard controls. Done keeps the arrangement; Cancel restores the previous automatic sort and discards the session’s moves. [Manual ordering](docs/USER-GUIDE.md#reorder-properties-manually).

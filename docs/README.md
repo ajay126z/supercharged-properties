@@ -2,7 +2,7 @@
 
 ## For users
 
-These guides describe **1.6.1**, including Inline Properties and saved folder filters, with Value filter and its expandable note list, including property/value deletion and selected-note editing. They include desktop and mobile selection controls, mobile dialog layout, preview safeguards, and undo. See the release notes below for version-specific behavior.
+These guides cover **1.7.0** on desktop and mobile. Start with the user guide to explore properties, then choose an editing guide for previews, conflict handling, and undo.
 
 | Guide | Covers |
 | --- | --- |
@@ -12,7 +12,7 @@ These guides describe **1.6.1**, including Inline Properties and saved folder fi
 | [Bulk value editing](BULK-EDITING.md) | Rename, delete, merge, wikilink conversion, text-only splitting, eligibility, preview, confirmation, conflicts, and one-step undo. |
 | [Property-name renaming](PROPERTY-RENAMING.md) | Key renaming and deletion, case corrections, collision handling, preserved values, preference updates, and shared undo. |
 
-Version **1.6.0** adds [Add/Remove batches](ADD-REMOVE-PROPERTIES.md), [File explorer folder counts](USER-GUIDE.md#file-explorer-folder-counts), and [Manual ordering](USER-GUIDE.md#reorder-properties-manually). See [all changes since 1.5.1](releases/1.6.0.md).
+New in **1.7.0** — [combine filters](USER-GUIDE.md#combine-conditions) to match any or all conditions, exclude values, and find empty or missing properties. [Read the release notes](releases/1.7.0.md).
 
 ### Common tasks
 
@@ -52,6 +52,7 @@ Version **1.6.0** adds [Add/Remove batches](ADD-REMOVE-PROPERTIES.md), [File exp
 
 ## Release notes
 
+- [1.7.0 — Combine value filters](releases/1.7.0.md)
 - [1.6.1: compatibility and privacy documentation](releases/1.6.1.md)
 - [1.6.0: bulk properties, Explorer counts, Manual ordering, and fixes](releases/1.6.0.md)
 - [1.5.1: filename sorting](releases/1.5.1.md)
