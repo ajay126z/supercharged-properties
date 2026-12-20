@@ -14,7 +14,7 @@ Start with what you know about a note - its status, author, rating, or topic. Ex
 
 ## Explore notes sharing a value
 
-**New in [1.7.0](docs/releases/1.7.0.md)** — Use **+ Add filter** to find notes marked `active` or `todo` with **Any (OR)**. Choose **All (AND)** to narrow active projects to those with high priority. You can also exclude values and find empty or missing fields in YAML and Inline views. [Learn how to combine filters](docs/USER-GUIDE.md#combine-conditions).
+Open **Filters** in the toolbar and choose a property, operator, and value directly in the sidebar. To find notes marked `active` or `todo`, choose **+ Add filter**, pick the second status, and keep **Any (OR)**. Choose **All (AND)** to narrow active projects to those with high priority. You can also exclude values and find empty or missing fields in YAML and Inline views. [Learn how to combine filters](docs/USER-GUIDE.md#combine-conditions).
 
 **Use one shared value to explore and clean up the rest of a group’s metadata.**
 

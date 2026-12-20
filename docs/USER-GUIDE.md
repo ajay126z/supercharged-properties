@@ -72,7 +72,7 @@ Open Supercharged Properties, expand `status`, then expand `doing` to find the n
 | Note row | Opens the note; Ctrl/Cmd-click opens a new tab. In mobile selection mode, tapping toggles selection. Right-click (desktop) or long-press (mobile) opens supported property-editing actions. |
 | Note-selection checkbox | Toggles selection without opening the note. Available during selection mode on desktop and mobile. |
 | Expand all properties | Expands currently visible properties. It does not open every value's note list. |
-| Add value filter | Opens a searchable picker for a new condition, even before you expand a property. |
+| Filters | Open the filter editor or collapse it to make room for the tree. Your applied conditions stay active. |
 | Collapse all properties | Collapses displayed properties while preserving the search, active view, and Value filter. |
 | Show more | Reveals another page of a large value or note list. |
 | Refresh property index | Rebuilds the tree and reloads property type icons. |
@@ -196,7 +196,10 @@ For example, with three recipes and two tasks, filter `type = recipe` to compare
 
 ### Combine conditions
 
-Use the toolbar’s **Add value filter** button to start, or right-click a value and choose **Filter by Value** or **Exclude this Value**. On mobile, long-press the value. Each shortcut adds a condition. In earlier versions, selecting a second value replaced the first filter. Use **+ Add filter** to search all indexed properties and values for the current source, including alternatives outside your current results. Choose the property, operator and value, then press **Add filter**. The last four operators below need no value.
+1. Choose **Filters** in the toolbar to open a row directly in the sidebar. You can also right-click a value (long-press on mobile) and choose **Filter by Value** or **Exclude this Value**.
+2. Choose the property, open the operator menu, then choose a value if needed. The results update as soon as the condition is complete. The last four operators below need no value.
+3. Choose **+ Add filter** for another row. The previous property is preselected so you can pick another value immediately. To filter a different property, select its name first. Both pickers search the full index for this source, including values outside the current results.
+4. Select the filter count to collapse the rows. The note count remains available, and the filter stays active.
 
 | Operator | Matching notes |
 | --- | --- |
@@ -211,7 +214,7 @@ Use the toolbar’s **Add value filter** button to start, or right-click a value
 
 The plugin suggests Any when all conditions use **is** or **is empty** on the same property. It suggests All for other combinations, including exclusions. You can override the suggestion. Your choice sticks while at least two conditions remain. One mode applies to the entire group. Folder filters always narrow the combined result.
 
-Select a property name or value to edit a condition. Tap **is** or **is not** to switch between them. Choose **×** to remove one condition, the filter count to collapse or expand the group, or **Clear** to remove all conditions. Filtered properties disappear from the tree and property picker. Expand the note count to see matching notes even if no other properties remain.
+Select a property name or value to change it. Open the operator menu to switch between all six comparisons. While a replacement is incomplete, the previous condition stays active. Choose **×** or press **Escape** to discard the unfinished row. On a completed row, **×** removes that condition. **Clear** removes all conditions. Filtered properties disappear from the tree and property picker. Expand the note count to see matching notes even if no other properties remain.
 
 Filters work independently in each tab. Switching between YAML and Inline clears the conditions. Saved views keep their property selections without saving these temporary filters. Closing and recreating the view or reloading the plugin clears them.
 
@@ -231,7 +234,7 @@ On mobile, note rows have larger touch targets. The list scrolls within a limite
 
 Results follow the live index: notes enter or leave the group as metadata changes. If no notes satisfy the conditions, the filter remains visible with **0 notes** and **No notes match this filter.** Choose Clear or restore the value. When notes match but their other properties are hidden or excluded by search/selection, the tree instead says **No matching properties. Adjust your search or selection.**
 
-Filtering and clearing return keyboard focus to the property-picker button and clear note selection. Live updates remove selected notes that no longer match. The filter label wraps to show the full property and value. On narrow screens, the note-count and Clear buttons move below the label when needed, so they do not cover the text.
+Changing or clearing a filter clears note selection. Live updates remove selected notes that no longer match. Long values wrap onto their own line. On narrow screens, the note-count and Clear buttons move below the label when needed, so they do not cover the text.
 
 **Open in Search** and **Copy search query** remain vault-wide. They do not include the Value filter. **Copy matching note links** does respect it. Tree search, sorting, hidden/pinned properties, counts settings, and saved views continue to work within the filtered tree.
 

@@ -1,0 +1,209 @@
+// SPDX-License-Identifier: MIT
+import { FuzzySuggestModal, type App } from 'obsidian';
+import { natural, type PropertyIndex } from './index';
+import { emptyId, operators, type Condition, type Operator, type ValueFilter } from './value-filter';
+
+interface Choice { id: string; label: string; description?: string }
+class ChoicePicker extends FuzzySuggestModal<Choice> {
+  constructor(app: App, private choices: Choice[], private pick: (choice: Choice) => void) {
+    super(app);
+  }
+  getItems(): Choice[] { return this.choices; }
+  getItemText(choice: Choice): string { return choice.description ?? choice.label; }
+  onChooseItem(choice: Choice): void { this.pick(choice); }
+}
+
+
+interface Draft { index: number; key?: Choice; operator: Operator }
+interface Callbacks {
+  source: () => PropertyIndex;
+  change: (index: number, next?: Condition) => void;
+  match: (filter: ValueFilter) => void;
+}
+
+/** Only complete conditions enter the live filter. A pending edit can be discarded. */
+export class FilterEditor {
+  private draft?: Draft;
+  private filter: ValueFilter | null = null;
+  private collapsed = false;
+  private revision = 0;
+  private list!: HTMLElement;
+  constructor(private app: App, private bar: HTMLElement, private controls: HTMLElement,
+    private toggle: HTMLButtonElement, private add: HTMLButtonElement, private actions: HTMLElement,
+    private callbacks: Callbacks) {
+    this.bar.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (this.draft) this.cancel();
+      else if (!this.collapsed) this.togglePanel();
+      this.toggle.focus();
+    });
+    this.draw();
+  }
+
+  reset(): void {
+    this.draft = undefined;
+    this.filter = null;
+    this.collapsed = false;
+    this.draw();
+  }
+
+  sync(filter: ValueFilter | null): void {
+    if (this.filter === filter) return;
+    this.filter = filter;
+    this.draft = undefined;
+    this.collapsed = false;
+    this.draw();
+  }
+
+  togglePanel(): void {
+    if (!this.filter && !this.draft) { this.addRow(); return; }
+    if (this.draft) { this.cancel(); return; }
+    this.collapsed = !this.collapsed;
+    this.draw();
+  }
+
+  addRow(): void {
+    const conditions = this.filter?.conditions ?? [];
+    const last = conditions.at(-1);
+    this.collapsed = false;
+    this.draft = { index: conditions.length, operator: 'is',
+      key: last && { id: last.property, label: last.propertyLabel } };
+    this.draw();
+    this.controls.querySelector<HTMLButtonElement>(last ? '.pv-draft .pv-rule-value' : '.pv-draft .pv-rule-key')?.focus();
+  }
+
+  private cancel(): void {
+    this.draft = undefined;
+    this.draw();
+    (this.filter ? this.add : this.toggle).focus();
+  }
+
+  private choose(title: string, items: Choice[], apply: (choice: Choice) => void): void {
+    const revision = this.revision;
+    const picker = new ChoicePicker(this.app, items.sort((a,b) => natural(a.label,b.label)), choice => {
+      if (revision === this.revision && this.bar.isConnected) apply(choice);
+    });
+    picker.setPlaceholder(title);
+    picker.open();
+  }
+
+  private button(parent: HTMLElement, text: string, label: string, run: () => void): HTMLButtonElement {
+    const button = parent.createEl('button', { text });
+    button.type = 'button';
+    button.setAttribute('aria-label', label);
+    button.onclick = run;
+    return button;
+  }
+
+  private draw(): void {
+    this.revision++;
+    const filter = this.filter;
+    const count = filter?.conditions.length ?? 0;
+    const scroll = this.list?.scrollTop ?? 0;
+    this.controls.replaceChildren();
+    this.bar.hidden = !filter && !this.draft;
+    this.toggle.setAttribute('aria-expanded', String(!this.bar.hidden && !this.collapsed));
+    this.toggle.classList.toggle('is-filtered', !!filter);
+    this.actions.hidden = !filter;
+    this.add.disabled = !!this.draft;
+    if (this.bar.hidden) return;
+    const head = this.controls.createDiv({ cls:'pv-rule-header' });
+    const mode = filter?.mode === 'any' ? 'Any (OR)' : 'All (AND)';
+    const title = count ? count + (count === 1 ? ' filter' : ' filters') : 'Filter';
+    const expand = this.button(head, (this.collapsed ? '▸ ' : '▾ ') + title +
+      (this.collapsed && count > 1 ? ' · ' + mode : ''), 'Toggle filter conditions', () => {
+      this.togglePanel();
+      (this.controls.querySelector('button') ?? this.toggle).focus();
+    });
+    expand.setAttribute('aria-expanded', String(!this.collapsed));
+    if (filter && count > 1 && !this.collapsed) {
+      const modes = head.createDiv({ cls:'pv-match-mode' });
+      for (const match of ['any','all'] as const) {
+        const label = match === 'any' ? 'Any (OR)' : 'All (AND)';
+        const button = this.button(modes, label, 'Match ' + label, () => {
+          this.callbacks.match({ ...filter, mode:match, manual:true });
+          this.controls.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+        });
+        button.setAttribute('aria-pressed', String(filter.mode === match));
+        button.disabled = !!this.draft;
+      }
+    }
+    this.list = this.controls.createDiv({ cls:'pv-condition-list' });
+    this.list.hidden = this.collapsed;
+    if (this.collapsed) return;
+    filter?.conditions.forEach((condition,i) => this.row(i,condition));
+    if (this.draft?.index === count) this.row(count);
+    this.list.scrollTop = scroll;
+    if (this.draft?.index === count) this.list.scrollTop = this.list.scrollHeight;
+  }
+
+  private row(i: number, current?: Condition): void {
+    const draft = this.draft?.index === i ? this.draft : undefined;
+    const key = draft ? draft.key : current && {id:current.property,label:current.propertyLabel};
+    const operator = draft?.operator ?? current?.operator ?? 'is';
+    const value = !draft && current && 'value' in current ? {id:current.value,label:current.label} : undefined;
+    const row = this.list.createDiv({ cls:'pv-condition-row' });
+    row.classList.toggle('pv-draft', !!draft);
+    const label = row.createDiv({ cls:'pv-filter-label' });
+    const description = [key?.label, operator, value?.label].filter(Boolean).join(' ');
+    const change = (choice: Choice | undefined, op: Operator, item?: Choice) => {
+      if (!choice || ((op === 'is' || op === 'is not') && !item)) {
+        this.draft = { index:i, operator:op, key:choice };
+        this.draw();
+        this.controls.querySelector<HTMLButtonElement>(choice ? '.pv-draft .pv-rule-value' : '.pv-draft .pv-rule-key')?.focus();
+        return;
+      }
+      const property = {property:choice.id, propertyLabel:choice.label};
+      if (op === 'is' || op === 'is not') {
+        if (item) this.callbacks.change(i,{ ...property, operator:op, value:item.id, label:item.label });
+      } else this.callbacks.change(i,{ ...property, operator:op });
+      if (row.isConnected) this.draw();
+      this.list.querySelectorAll<HTMLButtonElement>('.pv-rule-key')[i]?.focus();
+    };
+    const name = this.button(label, key?.label ?? 'Property…', draft ? 'Choose filter property' : 'Edit filter ' + description, () => {
+      this.choose('Find a property…', [...this.callbacks.source().properties.values()], choice => {
+        if (choice.id !== key?.id) change(choice,operator);
+      });
+    });
+    name.className = 'pv-rule-key';
+    const select = label.createEl('select');
+    select.setAttribute('aria-label', 'Condition ' + (i + 1));
+    for (const op of operators) select.createEl('option',{text:op}).value = op;
+    select.value = operator;
+    select.classList.toggle('pv-binary', operator === 'is' || operator === 'is not');
+    select.onchange = () => change(key,select.value as Operator,value);
+    let noValues = false;
+    if (operator === 'is' || operator === 'is not') {
+      const pick = this.button(label, value?.label ?? 'Value…', draft ? 'Choose filter value' : 'Edit value for ' + description, () => {
+        if (!key) return;
+        const values = this.callbacks.source().properties.get(key.id)?.values;
+        const choices = [...values?.values() ?? []].filter(v => v.id !== emptyId).map(({id,label}) => {
+          const [kind] = JSON.parse(id) as string[];
+          return {id,label,description:kind === 'string' ? label : label + ' (' + kind + ')'};
+        });
+        this.choose('Find a value…',choices,item => change(key,operator,item));
+      });
+      pick.className = 'pv-rule-value';
+      if (value && value.label.length > 18) pick.classList.add('pv-long-value');
+      pick.disabled = !key;
+      if (draft && key) {
+        const values = this.callbacks.source().properties.get(key.id)?.values;
+        if (!values?.size || (values.size === 1 && values.has(emptyId))) {
+          pick.disabled = true;
+          noValues = true;
+        }
+      }
+    }
+    const remove = this.button(row, '×', draft ? 'Cancel filter edit' : 'Remove filter ' + description,
+      () => draft ? this.cancel() : this.callbacks.change(i));
+    remove.className = 'pv-rule-remove';
+    if (noValues) row.createEl('small', {text:'No values to choose. Try “is empty” or “exists”.'});
+    if (this.draft && !draft) row.querySelectorAll('button,select').forEach(control => control.setAttribute('disabled',''));
+    if (draft && current) {
+      const previous = [current.propertyLabel,current.operator,'label' in current ? current.label : ''].join(' ').trim();
+      row.createEl('small',{text:'Still applied: ' + previous});
+    }
+  }
+}

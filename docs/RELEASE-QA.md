@@ -227,7 +227,7 @@ Run this checklist against a build candidate before publishing. Automated checks
 
 ## Value filters (1.7.0)
 
-- Open the toolbar filter and **+ Add filter** on desktop and mobile. Check that the property, operator, value, and action buttons are visible. Confirm the value picker disappears for empty and existence checks.
+- Open **Filters** on desktop and mobile. Check the inline property, operator and value controls, live results, and long labels. Confirm the value picker disappears for empty and existence checks. Use **+ Add filter** to reuse a property. Cancel a partial edit and verify the original scope stays active.
 - Add a second status outside the first result set. Check the default Any mode and switch to All. Verify that a manual override survives edits while at least two conditions remain.
 
 - Check both sources with two alternative statuses, two tags required together, two exclusions, and an explicit mode override. Edit and remove conditions, collapse the bar, and check long values on mobile.

@@ -1515,7 +1515,10 @@ function pickFilterChoice(label:string, id:string) {
   expect(item).toBeDefined();
   modal.onChooseItem(item);
 }
-function submitFilter() { document.querySelector<HTMLButtonElement>('.pv-condition-modal .mod-cta')!.click(); }
+function changeOperator(index:number,op:string) {
+  const select=document.querySelector<HTMLSelectElement>('[aria-label="Condition '+index+'"]')!;
+  select.value=op;select.dispatchEvent(new Event('change'));
+}
 it.each([false,true])('offers the full value list, supports OR, editing, collapse, manual mode and removal (inline=%s)',inline=>{
   if(inline) enableInlineView();
   const index=new PropertyIndex();
@@ -1523,24 +1526,23 @@ it.each([false,true])('offers the full value list, supports OR, editing, collaps
   index.update('C.md',{status:'done',topic:'work'});
   if(inline)plugin.inline.index=index;else plugin.index=index;
   view.render();click('Expand status');filterValue('Show notes with status: active (1)');
-  click('Add filter');pickFilterChoice('Choose filter property','status');pickFilterChoice('Choose filter value','todo');submitFilter();
+  click('Add filter');expect(document.querySelector('.pv-draft .pv-rule-key')!.textContent).toBe('status');pickFilterChoice('Choose filter value','todo');
   expect(document.querySelector('[aria-label="Match Any (OR)"]')?.getAttribute('aria-pressed')).toBe('true');
   expect(document.querySelector('.pv-filter-toggle')!.textContent).toBe('2 notes');
   click('Toggle filter conditions');expect(document.querySelector<HTMLElement>('.pv-condition-list')!.hidden).toBe(true);
   click('Toggle filter conditions');click('Match All (AND)');
   expect(document.querySelector('.pv-filter-toggle')!.textContent).toBe('0 notes');
-  click('Negate filter status is todo');expect(document.querySelector('.pv-filter-toggle')!.textContent).toBe('1 note');
-  click('Edit filter status is not todo');pickFilterChoice('Choose filter value','done');submitFilter();
+  changeOperator(2,'is not');expect(document.querySelector('.pv-filter-toggle')!.textContent).toBe('1 note');
+  pickFilterChoice('Edit value for status is not todo','done');
   expect(document.querySelector('[aria-label="Match All (AND)"]')?.getAttribute('aria-pressed')).toBe('true');
   click('Remove filter status is active');expect(document.querySelector('.pv-filter-toggle')!.textContent).toBe('2 notes');
   click('Remove filter status is not done');expect(document.querySelector<HTMLElement>('.pv-filter-bar')!.hidden).toBe(true);
 });
 it('offers missing-key filters from the toolbar and includes notes without frontmatter in the folder',()=>{
   plugin.index.update('Projects/Blank.md');plugin.index.update('Other/Blank.md');setFolders(['Projects']);
-  click('Add value filter');pickFilterChoice('Choose filter property','status');
-  const select=document.querySelector<HTMLSelectElement>('.pv-condition-fields select')!;
-  select.value='does not exist';select.dispatchEvent(new Event('change'));
-  expect(document.querySelector<HTMLButtonElement>('[aria-label="Choose filter value"]')!.hidden).toBe(true);submitFilter();
+  click('Filters');pickFilterChoice('Choose filter property','status');
+  changeOperator(1,'does not exist');
+  expect(document.querySelector('.pv-rule-value')).toBeNull();
   expect((view as any).filterPaths()).toEqual(new Set(['Projects/Blank.md']));
   click('Show 1 filtered note');expect(document.querySelector('.pv-filter-note')!.textContent).toContain('Blank');
   click('Toggle search');
@@ -1556,9 +1558,30 @@ it('excludes a value through its context menu, requiring the key, and prevents d
   document.querySelector('[aria-label="Show notes with status: Done (1)"]')!.dispatchEvent(new MouseEvent('contextmenu'));
   (Menu as any).items.find((item:any)=>item.title==='Exclude this Value').run();
   expect((view as any).filterPaths()).toEqual(new Set(['Two.md']));
-  click('Add filter');pickFilterChoice('Choose filter property','status');pickFilterChoice('Choose filter value','Done');
-  const select=document.querySelector<HTMLSelectElement>('.pv-condition-fields select')!;
-  select.value='is not';select.dispatchEvent(new Event('change'));submitFilter();
+  click('Add filter');changeOperator(2,'is not');pickFilterChoice('Choose filter value','Done');
   expect((Notice as any).messages).toContain('This filter already exists.');
-  expect(document.querySelectorAll('.pv-filter-label')).toHaveLength(1);
+  expect(document.querySelectorAll('.pv-condition-row:not(.pv-draft)')).toHaveLength(1);
+});
+
+it('keeps the applied scope during unfinished edits and discards drafts on cancellation or source switch',()=>{
+  click('Expand status');filterValue('Show notes with status: Done (1)');
+  pickFilterChoice('Edit filter status is Done','tags');
+  expect(document.querySelector('.pv-draft small')?.textContent).toContain('status is Done');
+  expect((view as any).filterPaths()).toEqual(new Set(['Projects/One.md']));
+  click('Cancel filter edit');
+  expect(document.querySelector('[aria-label="Edit filter status is Done"]')).not.toBeNull();
+  click('Filters');expect(document.querySelector<HTMLElement>('.pv-condition-list')!.hidden).toBe(true);
+  click('Filters');click('Add filter');enableInlineView();
+  expect(document.querySelector('.pv-draft')).toBeNull();
+  expect(document.querySelector<HTMLElement>('.pv-filter-bar')!.hidden).toBe(true);
+});
+it('allows editing a unary condition and cancels a blank row with Escape',()=>{
+  click('Filters');const bar=document.querySelector<HTMLElement>('.pv-filter-bar')!;
+  bar.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+  expect(bar.hidden).toBe(true);
+  click('Filters');pickFilterChoice('Choose filter property','tags');changeOperator(1,'exists');
+  expect((view as any).filterPaths()).toEqual(new Set(['Projects/One.md']));
+  changeOperator(1,'does not exist');expect((view as any).filterPaths()).toEqual(new Set(['Two.md']));
+  changeOperator(1,'is');pickFilterChoice('Choose filter value','work');
+  expect((view as any).filterPaths()).toEqual(new Set(['Projects/One.md']));
 });

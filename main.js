@@ -354,92 +354,8 @@ function attachManualOrderDrag({ rows, keys, scrollEl, onDrop, onStart, onEnd })
   };
 }
 
-// src/value-filter-dialog.ts
+// src/filter-editor.ts
 var import_obsidian = require("obsidian");
-
-// src/mobile-layout.ts
-function usesTouchLayout(element) {
-  return element.ownerDocument.body.classList.contains("is-mobile") || !!element.ownerDocument.defaultView?.matchMedia?.("(pointer: coarse)").matches;
-}
-function fitVisibleViewport(element) {
-  const win = element.ownerDocument.defaultView;
-  if (!win) return () => {
-  };
-  let frame;
-  const viewport = win.visualViewport;
-  const update = () => {
-    frame = void 0;
-    if (!usesTouchLayout(element) || viewport && viewport.scale !== 1) {
-      element.style.removeProperty("--pv-visible-height");
-      return;
-    }
-    const bottom = viewport ? viewport.offsetTop + viewport.height : win.innerHeight;
-    const height = Math.max(0, Math.floor(bottom - element.getBoundingClientRect().top));
-    element.style.setProperty("--pv-visible-height", `${height}px`);
-  };
-  const schedule = () => {
-    if (frame !== void 0) win.cancelAnimationFrame(frame);
-    frame = win.requestAnimationFrame(update);
-  };
-  win.addEventListener("resize", schedule);
-  viewport?.addEventListener("resize", schedule);
-  viewport?.addEventListener("scroll", schedule);
-  element.addEventListener("focusin", schedule);
-  element.addEventListener("focusout", schedule);
-  const observer = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver(schedule);
-  if (element.parentElement) observer?.observe(element.parentElement);
-  schedule();
-  return () => {
-    if (frame !== void 0) win.cancelAnimationFrame(frame);
-    win.removeEventListener("resize", schedule);
-    viewport?.removeEventListener("resize", schedule);
-    viewport?.removeEventListener("scroll", schedule);
-    element.removeEventListener("focusin", schedule);
-    element.removeEventListener("focusout", schedule);
-    observer?.disconnect();
-    element.style.removeProperty("--pv-visible-height");
-  };
-}
-
-// src/modal-layout.ts
-function fitModalViewport(container) {
-  const win = container.ownerDocument.defaultView;
-  if (!win) return () => {
-  };
-  const viewport = win.visualViewport;
-  let frame;
-  const clear = () => {
-    container.classList.remove("pv-touch-modal");
-    container.style.removeProperty("--pv-dialog-height");
-    container.style.removeProperty("--pv-dialog-top");
-  };
-  const update = () => {
-    frame = void 0;
-    if (!usesTouchLayout(container)) {
-      clear();
-      return;
-    }
-    if (viewport && viewport.scale !== 1) return;
-    container.classList.add("pv-touch-modal");
-    container.style.setProperty("--pv-dialog-height", `${Math.max(0, Math.floor(viewport?.height ?? win.innerHeight))}px`);
-    container.style.setProperty("--pv-dialog-top", `${Math.max(0, Math.floor(viewport?.offsetTop ?? 0))}px`);
-  };
-  const schedule = () => {
-    if (frame !== void 0) win.cancelAnimationFrame(frame);
-    frame = win.requestAnimationFrame(update);
-  };
-  win.addEventListener("resize", schedule);
-  viewport?.addEventListener("resize", schedule);
-  viewport?.addEventListener("scroll", schedule);
-  update();
-  return () => {
-    if (frame !== void 0) win.cancelAnimationFrame(frame);
-    win.removeEventListener("resize", schedule);
-    viewport?.removeEventListener("resize", schedule);
-    viewport?.removeEventListener("scroll", schedule);
-    clear();
-  };
-}
 
 // src/value-filter.ts
 var operators = ["is", "is not", "is empty", "is not empty", "exists", "does not exist"];
@@ -486,7 +402,7 @@ function matchingNotes(index, filter) {
   return new Set([...sets[0] ?? []].filter((path) => sets.every((set) => set.has(path))));
 }
 
-// src/value-filter-dialog.ts
+// src/filter-editor.ts
 var ChoicePicker = class extends import_obsidian.FuzzySuggestModal {
   constructor(app, choices, pick) {
     super(app);
@@ -503,85 +419,195 @@ var ChoicePicker = class extends import_obsidian.FuzzySuggestModal {
     this.pick(choice);
   }
 };
-var ValueFilterDialog = class extends import_obsidian.Modal {
-  constructor(app, index, initial, apply) {
-    super(app);
-    this.index = index;
-    this.initial = initial;
-    this.apply = apply;
+var FilterEditor = class {
+  constructor(app, bar, controls, toggle, add, actions, callbacks) {
+    this.app = app;
+    this.bar = bar;
+    this.controls = controls;
+    this.toggle = toggle;
+    this.add = add;
+    this.actions = actions;
+    this.callbacks = callbacks;
+    this.filter = null;
+    this.collapsed = false;
+    this.revision = 0;
+    this.bar.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (this.draft) this.cancel();
+      else if (!this.collapsed) this.togglePanel();
+      this.toggle.focus();
+    });
+    this.draw();
   }
-  onOpen() {
-    const initial = this.initial;
-    const title = initial ? "Edit filter" : "Add filter";
-    this.titleEl.textContent = title;
-    this.containerEl.classList.add("pv-note-modal-container");
-    this.modalEl.classList.add("pv-note-value-modal", "pv-condition-modal");
-    this.dispose = fitModalViewport(this.containerEl);
-    this.contentEl.classList.add("pv-note-edit");
-    const fields2 = this.contentEl.createDiv({ cls: "pv-note-edit-scroll pv-condition-fields" });
-    let property = initial && { id: initial.property, label: initial.propertyLabel };
-    let value = initial && "value" in initial ? { id: initial.value, label: initial.label } : void 0;
-    const propertyButton = fields2.createEl("button");
-    propertyButton.setAttribute("aria-label", "Choose filter property");
-    const operator = fields2.createEl("select");
-    operator.setAttribute("aria-label", "Condition");
-    for (const name of operators) operator.createEl("option", { text: name }).value = name;
-    operator.value = initial?.operator ?? "is";
-    const valueButton = fields2.createEl("button");
-    valueButton.setAttribute("aria-label", "Choose filter value");
-    const hint = fields2.createEl("p", { cls: "pv-hint" });
-    const actions = this.contentEl.createDiv({ cls: "pv-edit-actions" });
-    actions.createEl("button", { text: "Cancel" }).onclick = () => this.close();
-    const save = actions.createEl("button", { text: initial ? "Save filter" : title, cls: "mod-cta" });
-    const refresh = () => {
-      const needsValue = operator.value === "is" || operator.value === "is not";
-      propertyButton.textContent = property?.label ?? "Choose property\u2026";
-      valueButton.hidden = !needsValue;
-      valueButton.disabled = !property;
-      valueButton.textContent = value?.description ?? value?.label ?? "Choose value\u2026";
-      hint.textContent = operator.value === "is not" ? "Requires the property and excludes notes containing this value." : operator.value === "does not exist" ? "Includes notes without this property." : needsValue && property && ![...this.index.properties.get(property.id)?.values.keys() ?? []].some((id) => id !== emptyId) ? "No values available. Try an empty or existence condition." : "";
-      save.disabled = !property || needsValue && !value;
+  reset() {
+    this.draft = void 0;
+    this.filter = null;
+    this.collapsed = false;
+    this.draw();
+  }
+  sync(filter) {
+    if (this.filter === filter) return;
+    this.filter = filter;
+    this.draft = void 0;
+    this.collapsed = false;
+    this.draw();
+  }
+  togglePanel() {
+    if (!this.filter && !this.draft) {
+      this.addRow();
+      return;
+    }
+    if (this.draft) {
+      this.cancel();
+      return;
+    }
+    this.collapsed = !this.collapsed;
+    this.draw();
+  }
+  addRow() {
+    const conditions = this.filter?.conditions ?? [];
+    const last = conditions.at(-1);
+    this.collapsed = false;
+    this.draft = {
+      index: conditions.length,
+      operator: "is",
+      key: last && { id: last.property, label: last.propertyLabel }
     };
-    propertyButton.onclick = () => {
-      const choices = [...this.index.properties.values()].sort((a, b) => natural(a.label, b.label));
-      const picker = new ChoicePicker(this.app, choices, (choice) => {
-        if (property?.id !== choice.id) value = void 0;
-        property = choice;
-        refresh();
-      });
-      picker.setPlaceholder("Find a property\u2026");
-      picker.open();
-    };
-    operator.onchange = refresh;
-    valueButton.onclick = () => {
-      if (!property) return;
-      const nodes = [...this.index.properties.get(property.id)?.values.values() ?? []].filter((item) => item.id !== emptyId);
-      const choices = nodes.map(({ id, label }) => {
-        const [kind] = JSON.parse(id);
-        return { id, label, description: kind === "string" ? label : label + " (" + kind + ")" };
-      }).sort((a, b) => natural(a.label, b.label));
-      const picker = new ChoicePicker(this.app, choices, (choice) => {
-        value = choice;
-        refresh();
-      });
-      picker.setPlaceholder("Find a value\u2026");
-      picker.open();
-    };
-    save.onclick = () => {
-      if (!property) return;
-      const key = { property: property.id, propertyLabel: property.label };
-      const op = operator.value;
+    this.draw();
+    this.controls.querySelector(last ? ".pv-draft .pv-rule-value" : ".pv-draft .pv-rule-key")?.focus();
+  }
+  cancel() {
+    this.draft = void 0;
+    this.draw();
+    (this.filter ? this.add : this.toggle).focus();
+  }
+  choose(title, items, apply) {
+    const revision = this.revision;
+    const picker = new ChoicePicker(this.app, items.sort((a, b) => natural(a.label, b.label)), (choice) => {
+      if (revision === this.revision && this.bar.isConnected) apply(choice);
+    });
+    picker.setPlaceholder(title);
+    picker.open();
+  }
+  button(parent, text, label, run) {
+    const button = parent.createEl("button", { text });
+    button.type = "button";
+    button.setAttribute("aria-label", label);
+    button.onclick = run;
+    return button;
+  }
+  draw() {
+    this.revision++;
+    const filter = this.filter;
+    const count = filter?.conditions.length ?? 0;
+    const scroll = this.list?.scrollTop ?? 0;
+    this.controls.replaceChildren();
+    this.bar.hidden = !filter && !this.draft;
+    this.toggle.setAttribute("aria-expanded", String(!this.bar.hidden && !this.collapsed));
+    this.toggle.classList.toggle("is-filtered", !!filter);
+    this.actions.hidden = !filter;
+    this.add.disabled = !!this.draft;
+    if (this.bar.hidden) return;
+    const head = this.controls.createDiv({ cls: "pv-rule-header" });
+    const mode = filter?.mode === "any" ? "Any (OR)" : "All (AND)";
+    const title = count ? count + (count === 1 ? " filter" : " filters") : "Filter";
+    const expand = this.button(head, (this.collapsed ? "\u25B8 " : "\u25BE ") + title + (this.collapsed && count > 1 ? " \xB7 " + mode : ""), "Toggle filter conditions", () => {
+      this.togglePanel();
+      (this.controls.querySelector("button") ?? this.toggle).focus();
+    });
+    expand.setAttribute("aria-expanded", String(!this.collapsed));
+    if (filter && count > 1 && !this.collapsed) {
+      const modes = head.createDiv({ cls: "pv-match-mode" });
+      for (const match of ["any", "all"]) {
+        const label = match === "any" ? "Any (OR)" : "All (AND)";
+        const button = this.button(modes, label, "Match " + label, () => {
+          this.callbacks.match({ ...filter, mode: match, manual: true });
+          this.controls.querySelector('[aria-pressed="true"]')?.focus();
+        });
+        button.setAttribute("aria-pressed", String(filter.mode === match));
+        button.disabled = !!this.draft;
+      }
+    }
+    this.list = this.controls.createDiv({ cls: "pv-condition-list" });
+    this.list.hidden = this.collapsed;
+    if (this.collapsed) return;
+    filter?.conditions.forEach((condition, i) => this.row(i, condition));
+    if (this.draft?.index === count) this.row(count);
+    this.list.scrollTop = scroll;
+    if (this.draft?.index === count) this.list.scrollTop = this.list.scrollHeight;
+  }
+  row(i, current) {
+    const draft = this.draft?.index === i ? this.draft : void 0;
+    const key = draft ? draft.key : current && { id: current.property, label: current.propertyLabel };
+    const operator = draft?.operator ?? current?.operator ?? "is";
+    const value = !draft && current && "value" in current ? { id: current.value, label: current.label } : void 0;
+    const row = this.list.createDiv({ cls: "pv-condition-row" });
+    row.classList.toggle("pv-draft", !!draft);
+    const label = row.createDiv({ cls: "pv-filter-label" });
+    const description = [key?.label, operator, value?.label].filter(Boolean).join(" ");
+    const change = (choice, op, item) => {
+      if (!choice || (op === "is" || op === "is not") && !item) {
+        this.draft = { index: i, operator: op, key: choice };
+        this.draw();
+        this.controls.querySelector(choice ? ".pv-draft .pv-rule-value" : ".pv-draft .pv-rule-key")?.focus();
+        return;
+      }
+      const property = { property: choice.id, propertyLabel: choice.label };
       if (op === "is" || op === "is not") {
-        if (!value) return;
-        this.apply({ ...key, operator: op, value: value.id, label: value.label });
-      } else this.apply({ ...key, operator: op });
-      this.close();
+        if (item) this.callbacks.change(i, { ...property, operator: op, value: item.id, label: item.label });
+      } else this.callbacks.change(i, { ...property, operator: op });
+      if (row.isConnected) this.draw();
+      this.list.querySelectorAll(".pv-rule-key")[i]?.focus();
     };
-    refresh();
-  }
-  onClose() {
-    this.dispose?.();
-    this.contentEl.replaceChildren();
+    const name = this.button(label, key?.label ?? "Property\u2026", draft ? "Choose filter property" : "Edit filter " + description, () => {
+      this.choose("Find a property\u2026", [...this.callbacks.source().properties.values()], (choice) => {
+        if (choice.id !== key?.id) change(choice, operator);
+      });
+    });
+    name.className = "pv-rule-key";
+    const select = label.createEl("select");
+    select.setAttribute("aria-label", "Condition " + (i + 1));
+    for (const op of operators) select.createEl("option", { text: op }).value = op;
+    select.value = operator;
+    select.classList.toggle("pv-binary", operator === "is" || operator === "is not");
+    select.onchange = () => change(key, select.value, value);
+    let noValues = false;
+    if (operator === "is" || operator === "is not") {
+      const pick = this.button(label, value?.label ?? "Value\u2026", draft ? "Choose filter value" : "Edit value for " + description, () => {
+        if (!key) return;
+        const values = this.callbacks.source().properties.get(key.id)?.values;
+        const choices = [...values?.values() ?? []].filter((v) => v.id !== emptyId).map(({ id, label: label2 }) => {
+          const [kind] = JSON.parse(id);
+          return { id, label: label2, description: kind === "string" ? label2 : label2 + " (" + kind + ")" };
+        });
+        this.choose("Find a value\u2026", choices, (item) => change(key, operator, item));
+      });
+      pick.className = "pv-rule-value";
+      if (value && value.label.length > 18) pick.classList.add("pv-long-value");
+      pick.disabled = !key;
+      if (draft && key) {
+        const values = this.callbacks.source().properties.get(key.id)?.values;
+        if (!values?.size || values.size === 1 && values.has(emptyId)) {
+          pick.disabled = true;
+          noValues = true;
+        }
+      }
+    }
+    const remove = this.button(
+      row,
+      "\xD7",
+      draft ? "Cancel filter edit" : "Remove filter " + description,
+      () => draft ? this.cancel() : this.callbacks.change(i)
+    );
+    remove.className = "pv-rule-remove";
+    if (noValues) row.createEl("small", { text: "No values to choose. Try \u201Cis empty\u201D or \u201Cexists\u201D." });
+    if (this.draft && !draft) row.querySelectorAll("button,select").forEach((control) => control.setAttribute("disabled", ""));
+    if (draft && current) {
+      const previous = [current.propertyLabel, current.operator, "label" in current ? current.label : ""].join(" ").trim();
+      row.createEl("small", { text: "Still applied: " + previous });
+    }
   }
 };
 
@@ -1087,6 +1113,90 @@ var BulkPropertiesService = class {
 
 // src/bulk-properties-modal.ts
 var import_obsidian4 = require("obsidian");
+
+// src/mobile-layout.ts
+function usesTouchLayout(element) {
+  return element.ownerDocument.body.classList.contains("is-mobile") || !!element.ownerDocument.defaultView?.matchMedia?.("(pointer: coarse)").matches;
+}
+function fitVisibleViewport(element) {
+  const win = element.ownerDocument.defaultView;
+  if (!win) return () => {
+  };
+  let frame;
+  const viewport = win.visualViewport;
+  const update = () => {
+    frame = void 0;
+    if (!usesTouchLayout(element) || viewport && viewport.scale !== 1) {
+      element.style.removeProperty("--pv-visible-height");
+      return;
+    }
+    const bottom = viewport ? viewport.offsetTop + viewport.height : win.innerHeight;
+    const height = Math.max(0, Math.floor(bottom - element.getBoundingClientRect().top));
+    element.style.setProperty("--pv-visible-height", `${height}px`);
+  };
+  const schedule = () => {
+    if (frame !== void 0) win.cancelAnimationFrame(frame);
+    frame = win.requestAnimationFrame(update);
+  };
+  win.addEventListener("resize", schedule);
+  viewport?.addEventListener("resize", schedule);
+  viewport?.addEventListener("scroll", schedule);
+  element.addEventListener("focusin", schedule);
+  element.addEventListener("focusout", schedule);
+  const observer = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver(schedule);
+  if (element.parentElement) observer?.observe(element.parentElement);
+  schedule();
+  return () => {
+    if (frame !== void 0) win.cancelAnimationFrame(frame);
+    win.removeEventListener("resize", schedule);
+    viewport?.removeEventListener("resize", schedule);
+    viewport?.removeEventListener("scroll", schedule);
+    element.removeEventListener("focusin", schedule);
+    element.removeEventListener("focusout", schedule);
+    observer?.disconnect();
+    element.style.removeProperty("--pv-visible-height");
+  };
+}
+
+// src/modal-layout.ts
+function fitModalViewport(container) {
+  const win = container.ownerDocument.defaultView;
+  if (!win) return () => {
+  };
+  const viewport = win.visualViewport;
+  let frame;
+  const clear = () => {
+    container.classList.remove("pv-touch-modal");
+    container.style.removeProperty("--pv-dialog-height");
+    container.style.removeProperty("--pv-dialog-top");
+  };
+  const update = () => {
+    frame = void 0;
+    if (!usesTouchLayout(container)) {
+      clear();
+      return;
+    }
+    if (viewport && viewport.scale !== 1) return;
+    container.classList.add("pv-touch-modal");
+    container.style.setProperty("--pv-dialog-height", `${Math.max(0, Math.floor(viewport?.height ?? win.innerHeight))}px`);
+    container.style.setProperty("--pv-dialog-top", `${Math.max(0, Math.floor(viewport?.offsetTop ?? 0))}px`);
+  };
+  const schedule = () => {
+    if (frame !== void 0) win.cancelAnimationFrame(frame);
+    frame = win.requestAnimationFrame(update);
+  };
+  win.addEventListener("resize", schedule);
+  viewport?.addEventListener("resize", schedule);
+  viewport?.addEventListener("scroll", schedule);
+  update();
+  return () => {
+    if (frame !== void 0) win.cancelAnimationFrame(frame);
+    win.removeEventListener("resize", schedule);
+    viewport?.removeEventListener("resize", schedule);
+    viewport?.removeEventListener("scroll", schedule);
+    clear();
+  };
+}
 
 // src/bulk-property-suggest.ts
 var import_obsidian3 = require("obsidian");
@@ -4706,7 +4816,6 @@ var PropertiesView = class extends import_obsidian18.ItemView {
     this.filter = null;
     this.inlineView = false;
     this.inlineExpanded = [];
-    this.filtersCollapsed = false;
     this.orderDisposers = [];
     this.orderDragging = false;
     this.orderRenderPending = false;
@@ -4779,6 +4888,7 @@ var PropertiesView = class extends import_obsidian18.ItemView {
       this.inlineView = (value === "inline" || value.startsWith("inline:")) && this.plugin.prefs.showInlineProperties;
       if (wasInline !== this.inlineView) {
         this.filter = null;
+        this.filterEditor.reset();
         this.filterNoteList.reset();
         this.selectedNotes = void 0;
         this.noteAnchor = void 0;
@@ -4831,20 +4941,23 @@ var PropertiesView = class extends import_obsidian18.ItemView {
       void this.plugin.save();
       this.render();
     });
-    this.iconButton(actions, "Add value filter", "filter", () => this.editCondition());
+    const filterButton = this.iconButton(actions, "Filters", "list-filter", () => this.filterEditor.togglePanel());
     this.searchToggle = this.iconButton(actions, "Toggle search", "search", () => this.toggleSearch(this.searchHeader.hidden));
     this.searchToggle.setAttribute("aria-expanded", "false");
     this.scopePanel = el2(toolbar, "div", "pv-scope-panel");
     this.scopePanel.hidden = true;
-    this.filterBar = el2(this.contentEl, "div", "pv-filter-bar");
-    this.filterBar.hidden = true;
-    this.filterControls = el2(this.filterBar, "div", "pv-filter-controls");
-    this.renderedFilter = void 0;
-    const filterActions = el2(this.filterBar, "div", "pv-filter-actions");
-    this.button(filterActions, "+ Add filter", "Add filter", () => this.editCondition());
-    const clearFilter = this.button(filterActions, "Clear", "Clear property filter", () => this.setFilter(null));
+    const filterBar = el2(this.contentEl, "div", "pv-filter-bar");
+    const controls = el2(filterBar, "div", "pv-filter-controls");
+    const actionsBar = el2(filterBar, "div", "pv-filter-actions");
+    const add = this.button(actionsBar, "+ Add filter", "Add filter", () => this.filterEditor.addRow());
+    const clearFilter = this.button(actionsBar, "Clear", "Clear property filter", () => this.setFilter(null));
+    this.filterEditor = new FilterEditor(this.app, filterBar, controls, filterButton, add, actionsBar, {
+      source: () => this.sourceIndex(),
+      change: (index, next) => this.updateCondition(index, next),
+      match: (filter) => this.setFilter(filter)
+    });
     const filterNotes = el2(this.contentEl, "div", "pv-filter-notes");
-    this.filterNoteList = new FilterNoteList(this.app, filterActions, filterNotes, clearFilter, this, VIEW, () => this.plugin.prefs.showTooltips !== false);
+    this.filterNoteList = new FilterNoteList(this.app, actionsBar, filterNotes, clearFilter, this, VIEW, () => this.plugin.prefs.showTooltips !== false);
     this.summary = el2(this.contentEl, "div", "pv-summary");
     this.summary.setAttribute("aria-live", "polite");
     this.selectionBar = el2(this.contentEl, "div", "pv-note-selection");
@@ -5355,70 +5468,12 @@ var PropertiesView = class extends import_obsidian18.ItemView {
     this.renderPathMatches?.set(node, paths);
     return paths;
   }
-  editCondition(i = this.filter?.conditions.length ?? 0) {
-    const inline = this.inlineView;
-    const filter = this.filter;
-    new ValueFilterDialog(this.app, this.sourceIndex(), filter?.conditions[i], (condition) => {
-      if (filter !== this.filter || inline !== this.inlineView) {
-        new import_obsidian18.Notice("The view changed. Open the filter again.");
-        return;
-      }
-      this.updateCondition(i, condition);
-    }).open();
-  }
   updateCondition(i, next) {
     if (next && this.filter?.conditions.some((c, j) => i !== j && c.property === next.property && c.operator === next.operator && (!("value" in c) || "value" in next && c.value === next.value))) {
       new import_obsidian18.Notice("This filter already exists.");
       return;
     }
-    this.filtersCollapsed = false;
     this.setFilter(changeCondition(this.filter, i, next));
-  }
-  renderFilters() {
-    const filter = this.filter;
-    this.filterBar.hidden = !filter;
-    if (filter === this.renderedFilter) return;
-    this.renderedFilter = filter;
-    const controls = this.filterControls;
-    controls.replaceChildren();
-    if (!filter) return;
-    const multiple = filter.conditions.length > 1;
-    const header = el2(controls, "div", "pv-condition-row");
-    const list = el2(controls, "div", "pv-condition-list");
-    if (multiple) {
-      const mode = filter.mode === "any" ? "Any (OR)" : "All (AND)";
-      const toggle = this.button(header, "", "Toggle filter conditions", () => {
-        this.filtersCollapsed = !this.filtersCollapsed;
-        refresh();
-      });
-      const modes = el2(header, "div", "pv-match-mode");
-      const refresh = () => {
-        toggle.setAttribute("aria-expanded", String(!this.filtersCollapsed));
-        toggle.textContent = (this.filtersCollapsed ? "\u25B8 " : "\u25BE ") + filter.conditions.length + " filters" + (this.filtersCollapsed ? " \xB7 " + mode : "");
-        list.hidden = modes.hidden = this.filtersCollapsed;
-      };
-      for (const match of ["any", "all"]) {
-        const label = match === "any" ? "Any (OR)" : "All (AND)";
-        const button = this.button(modes, label, "Match " + label, () => {
-          this.setFilter({ ...filter, mode: match, manual: true });
-          controls.querySelector('[aria-pressed="true"]')?.focus();
-        });
-        button.setAttribute("aria-pressed", String(filter.mode === match));
-      }
-      refresh();
-    } else header.hidden = true;
-    filter.conditions.forEach((condition, i) => {
-      const row = el2(list, "div", "pv-condition-row");
-      const description = condition.propertyLabel + " " + condition.operator + ("label" in condition ? " " + condition.label : "");
-      const edit = () => this.editCondition(i);
-      const label = el2(row, "div", "pv-filter-label");
-      this.button(label, condition.propertyLabel, "Edit filter " + description, edit);
-      if ("value" in condition) {
-        this.button(label, condition.operator, "Negate filter " + description, () => this.updateCondition(i, { ...condition, operator: condition.operator === "is" ? "is not" : "is" })).className = "pv-condition-op";
-        this.button(label, condition.label, "Edit value for " + description, edit);
-      } else this.button(label, condition.operator, "Edit condition " + description, edit).className = "pv-condition-op";
-      this.iconButton(row, "Remove filter " + description, "x", () => this.updateCondition(i));
-    });
   }
   setFilter(filter) {
     this.filter = filter;
@@ -5523,6 +5578,7 @@ var PropertiesView = class extends import_obsidian18.ItemView {
     if (this.inlineView && !this.plugin.prefs.showInlineProperties) {
       this.inlineView = false;
       this.filter = null;
+      this.filterEditor.reset();
       this.filterNoteList.reset();
       this.selectedNotes = void 0;
       this.noteAnchor = void 0;
@@ -5649,7 +5705,7 @@ var PropertiesView = class extends import_obsidian18.ItemView {
     const displayedPaths = (this.filter || this.folders.length) && this.query ? searchPaths : valuePaths;
     const n = displayedPaths?.size ?? 0;
     const noteCount = `${n} ${n === 1 ? "note" : "notes"}`;
-    this.renderFilters();
+    this.filterEditor.sync(this.filter);
     this.filterNoteList.update(this.filter ? displayedPaths : null, !!this.query && !!valuePaths?.size);
     this.summary.textContent = `${visible} properties \xB7 ${this.filter || this.folders.length ? `Filtered (${noteCount})` : scope === null ? "Entire vault" : "Custom selection"}`;
     if (this.inlineView) {
