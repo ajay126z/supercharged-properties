@@ -82,6 +82,33 @@ it('scopes the browser to selected properties, including none and all', () => {
   click('Show all properties'); expect(plugin.prefs.scope).toBeNull();
   expect(document.querySelector('.pv-tree')!.textContent).toContain('tags');
 });
+it('restores the last search mode in a new pane without restoring text or changing other panes', async () => {
+  click('Toggle search'); click('Search in: Search everything');
+  (Menu as any).items.find((item:any) => item.title === 'Property names').run();
+  const input = view.contentEl.querySelector<HTMLInputElement>('.pv-filter')!;
+  input.value = 'status'; input.dispatchEvent(new Event('input'));
+  expect(plugin.save).toHaveBeenCalledOnce();
+  expect(plugin.prefs.searchScope).toBe('key');
+  const other = new PropertiesView({app:view.app} as any, plugin);
+  document.body.append(other.contentEl);
+  await other.onOpen();
+  try {
+    const search = other.contentEl.querySelector<HTMLInputElement>('.pv-filter')!;
+    expect(search.value).toBe('');
+    const button = other.contentEl.querySelector<HTMLButtonElement>('[aria-label="Search in: Property names"]')!;
+    expect(button.dataset.filtered).toBe('true');
+    other.contentEl.querySelector<HTMLButtonElement>('[aria-label="Toggle search"]')!.click();
+    search.value = 'Done'; search.dispatchEvent(new Event('input'));
+    expect(other.contentEl.querySelectorAll('.pv-property-row')).toHaveLength(0);
+    button.click();
+    (Menu as any).items.find((item:any) => item.title === 'Search everything').run();
+    expect(plugin.prefs.searchScope).toBe('any');
+    expect(other.contentEl.querySelectorAll('.pv-property-row')).toHaveLength(1);
+    view.render();
+    expect(view.contentEl.querySelector('[aria-label="Search in: Property names"]')).not.toBeNull();
+    expect(input.value).toBe('status');
+  } finally { await other.onClose(); other.contentEl.remove(); }
+});
 it('filters notes by path and automatically reveals the matching branch', () => {
   click('Toggle search'); click('Search in: Search everything');
   (Menu as any).items.find((item: any) => item.title === 'Note names / paths').run();

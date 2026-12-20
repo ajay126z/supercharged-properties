@@ -4447,7 +4447,13 @@ function normalizeExplorerCounts(raw) {
 
 // src/main.ts
 var VIEW = "supercharged-properties";
-var defaults = { ...bulkSettings({}), showTooltips: true, inlineViews: loadViewState(null), showInlineProperties: false, counts: true, sort: "name", hidden: "", excludedFolders: "", expanded: [], pinned: [], scope: null, profiles: [], activeProfile: null };
+var searchScopes = [
+  ["any", "Search everything", "Find properties, values, notes\u2026"],
+  ["key", "Property names", "Find property names\u2026"],
+  ["value", "Values", "Find values\u2026"],
+  ["note", "Note names / paths", "Find note names or paths\u2026"]
+];
+var defaults = { ...bulkSettings({}), searchScope: "any", showTooltips: true, inlineViews: loadViewState(null), showInlineProperties: false, counts: true, sort: "name", hidden: "", excludedFolders: "", expanded: [], pinned: [], scope: null, profiles: [], activeProfile: null };
 var SuperchargedPropertiesPlugin = class extends import_obsidian18.Plugin {
   constructor() {
     super(...arguments);
@@ -4461,6 +4467,7 @@ var SuperchargedPropertiesPlugin = class extends import_obsidian18.Plugin {
     const profiles = loadProfiles(saved?.profiles);
     this.prefs = {
       ...bulkSettings(saved),
+      searchScope: searchScopes.find(([id]) => id === saved.searchScope)?.[0] ?? defaults.searchScope,
       showInlineProperties: saved.showInlineProperties === true,
       showTooltips: saved.showTooltips !== false,
       inlineViews: loadViewState(saved.inlineViews),
@@ -4807,7 +4814,7 @@ var PropertiesView = class extends import_obsidian18.ItemView {
     this.renderedNotes = /* @__PURE__ */ new Map();
     this.noteMenuDisposers = [];
     this.query = "";
-    this.searchScope = "any";
+    this.searchScope = defaults.searchScope;
     this.searchExpanded = true;
     this.autoExpandSearchNotes = true;
     this.searchPropertyExpansion = /* @__PURE__ */ new Map();
@@ -4856,14 +4863,14 @@ var PropertiesView = class extends import_obsidian18.ItemView {
     (0, import_obsidian18.setIcon)(el2(search, "span", "pv-icon"), "search");
     this.input = el2(search, "input", "pv-filter");
     this.input.type = "search";
-    this.input.placeholder = "Find properties, values, notes\u2026";
     this.input.setAttribute("aria-label", "Filter properties and values");
     this.input.addEventListener("input", () => {
       this.query = fold(this.input.value);
       this.scheduleSearchRender();
     });
-    this.searchScopeButton = this.iconButton(this.searchHeader, "Search in: Search everything", "sliders-horizontal", () => this.openSearchScopeMenu());
+    this.searchScopeButton = this.iconButton(this.searchHeader, "Search in", "sliders-horizontal", () => this.openSearchScopeMenu());
     this.searchScopeButton.setAttribute("aria-haspopup", "menu");
+    this.setSearchScope(this.plugin.prefs.searchScope);
     this.input.addEventListener("keydown", (event) => {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -5034,14 +5041,23 @@ var PropertiesView = class extends import_obsidian18.ItemView {
       this.searchToggle.focus();
     }
   }
+  setSearchScope(scope) {
+    const [id, label, placeholder] = searchScopes.find(([value]) => value === scope) ?? searchScopes[0];
+    this.searchScope = id;
+    this.input.placeholder = placeholder;
+    this.searchScopeButton.title = `Search in: ${label}`;
+    this.searchScopeButton.setAttribute("aria-label", `Search in: ${label}`);
+    this.searchScopeButton.setAttribute("data-filtered", String(id !== "any"));
+  }
   openSearchScopeMenu() {
     const menu = new import_obsidian18.Menu();
-    for (const [value, label] of [["any", "Search everything"], ["key", "Property names"], ["value", "Values"], ["note", "Note names / paths"]]) {
+    for (const [value, label] of searchScopes) {
       menu.addItem((item) => item.setTitle(label).setChecked(this.searchScope === value).onClick(() => {
-        this.searchScope = value;
-        this.searchScopeButton.title = `Search in: ${label}`;
-        this.searchScopeButton.setAttribute("aria-label", `Search in: ${label}`);
-        this.searchScopeButton.setAttribute("data-filtered", String(value !== "any"));
+        this.setSearchScope(value);
+        if (this.plugin.prefs.searchScope !== value) {
+          this.plugin.prefs.searchScope = value;
+          void this.plugin.save();
+        }
         this.render();
         this.input.focus();
       }));

@@ -106,6 +106,8 @@ Within nonempty lists, null entries contribute to `(empty)`; blank text and empt
 2. Enter part of a property name, value, note name, or path.
 3. Use the sliders button beside the input to choose a search scope.
 
+**Search everything** is the initial default. The plugin remembers the last scope you choose in this vault, including after restarting Obsidian. New panes use that scope for both YAML and Inline Properties. Existing panes keep their current scope. Search text stays temporary. To reset the default, choose **Search everything** from the sliders menu.
+
 For large trees, Search everything and Note names / paths wait briefly after typing before refreshing results. Press Enter for an immediate refresh. Small-tree searches and clearing the search remain immediate. Search branches load as they approach the visible area, so offscreen note rows do not hold up typing. Counts and property-removal scope still use the full matching subset, including results not yet drawn. Keyboard navigation and range selection load the complete property branch when needed.
 
 | Scope | Searches |

@@ -44,9 +44,16 @@ import { ExplorerCounts, explorerCountsSettingDefinitions } from './explorer-cou
 import { DEFAULT_EXPLORER_COUNTS, normalizeExplorerCounts, type ExplorerCountsSettings } from './explorer-counts/settings';
 
 const VIEW = 'supercharged-properties';
-interface Preferences extends BulkSettings { lastAutomaticSort?: SortOrder; manualOrder?: string[]; customOrder?: string[]; explorerCounts?: ExplorerCountsSettings; folders?: string[]; customPinOverrides?: Record<string, boolean>; showTooltips: boolean; inlineViews: PropertyViewState; showInlineProperties: boolean; counts: boolean; sort: SortOrder; hidden: string; excludedFolders: string; expanded: string[]; pinned: string[]; scope: string[] | null; profiles: PropertyProfile[]; activeProfile: string | null }
+const searchScopes = [
+  ['any', 'Search everything', 'Find properties, values, notes…'],
+  ['key', 'Property names', 'Find property names…'],
+  ['value', 'Values', 'Find values…'],
+  ['note', 'Note names / paths', 'Find note names or paths…']
+] as const;
+type SearchScope = typeof searchScopes[number][0];
+interface Preferences extends BulkSettings { searchScope: SearchScope; lastAutomaticSort?: SortOrder; manualOrder?: string[]; customOrder?: string[]; explorerCounts?: ExplorerCountsSettings; folders?: string[]; customPinOverrides?: Record<string, boolean>; showTooltips: boolean; inlineViews: PropertyViewState; showInlineProperties: boolean; counts: boolean; sort: SortOrder; hidden: string; excludedFolders: string; expanded: string[]; pinned: string[]; scope: string[] | null; profiles: PropertyProfile[]; activeProfile: string | null }
 
-const defaults: Preferences = { ...bulkSettings({}), showTooltips: true, inlineViews: loadViewState(null), showInlineProperties: false, counts: true, sort: 'name', hidden: '', excludedFolders: '', expanded: [], pinned: [], scope: null, profiles: [], activeProfile: null };
+const defaults: Preferences = { ...bulkSettings({}), searchScope: 'any', showTooltips: true, inlineViews: loadViewState(null), showInlineProperties: false, counts: true, sort: 'name', hidden: '', excludedFolders: '', expanded: [], pinned: [], scope: null, profiles: [], activeProfile: null };
 
 export default class SuperchargedPropertiesPlugin extends Plugin {
   index = new PropertyIndex();
@@ -67,6 +74,7 @@ export default class SuperchargedPropertiesPlugin extends Plugin {
     const profiles = loadProfiles(saved?.profiles);
     this.prefs = {
       ...bulkSettings(saved),
+      searchScope: searchScopes.find(([id]) => id === saved.searchScope)?.[0] ?? defaults.searchScope,
       showInlineProperties: saved.showInlineProperties === true,
       showTooltips: saved.showTooltips !== false,
       inlineViews: loadViewState(saved.inlineViews),
@@ -404,7 +412,7 @@ export class PropertiesView extends ItemView {
   private searchTree?: SearchTreeRenderer;
   private renderTextMatches?: Map<string, boolean>;
   private renderPathMatches?: Map<ValueNode, Set<string>>;
-  private searchScope = 'any';
+  private searchScope: SearchScope = defaults.searchScope;
   private searchExpanded = true;
   private autoExpandSearchNotes = true;
   private searchPropertyExpansion = new Map<string, boolean>();
@@ -462,11 +470,12 @@ export class PropertiesView extends ItemView {
     const search = el(this.searchHeader, 'div', 'pv-search');
     setIcon(el(search, 'span', 'pv-icon'), 'search');
     this.input = el(search, 'input', 'pv-filter');
-    this.input.type = 'search'; this.input.placeholder = 'Find properties, values, notes…';
+    this.input.type = 'search';
     this.input.setAttribute('aria-label', 'Filter properties and values');
     this.input.addEventListener('input', () => { this.query = fold(this.input.value); this.scheduleSearchRender(); });
-    this.searchScopeButton = this.iconButton(this.searchHeader, 'Search in: Search everything', 'sliders-horizontal', () => this.openSearchScopeMenu());
+    this.searchScopeButton = this.iconButton(this.searchHeader, 'Search in', 'sliders-horizontal', () => this.openSearchScopeMenu());
     this.searchScopeButton.setAttribute('aria-haspopup', 'menu');
+    this.setSearchScope(this.plugin.prefs.searchScope);
     this.input.addEventListener('keydown', event => {
       if (event.key === 'Escape') { event.preventDefault(); this.toggleSearch(false); }
       else if (event.key === 'Enter' && this.searchTimer !== undefined) { event.preventDefault(); this.render(); }
@@ -605,14 +614,24 @@ export class PropertiesView extends ItemView {
       this.query = ''; this.input.value = ''; this.render(); this.searchToggle.focus();
     }
   }
+  private setSearchScope(scope: SearchScope): void {
+    const [id, label, placeholder] = searchScopes.find(([value]) => value === scope) ?? searchScopes[0];
+    this.searchScope = id;
+    this.input.placeholder = placeholder;
+    this.searchScopeButton.title = `Search in: ${label}`;
+    this.searchScopeButton.setAttribute('aria-label', `Search in: ${label}`);
+    this.searchScopeButton.setAttribute('data-filtered', String(id !== 'any'));
+  }
+
   private openSearchScopeMenu(): void {
     const menu = new Menu();
-    for (const [value, label] of [['any', 'Search everything'], ['key', 'Property names'], ['value', 'Values'], ['note', 'Note names / paths']]) {
+    for (const [value, label] of searchScopes) {
       menu.addItem(item => item.setTitle(label).setChecked(this.searchScope === value).onClick(() => {
-        this.searchScope = value;
-        this.searchScopeButton.title = `Search in: ${label}`;
-        this.searchScopeButton.setAttribute('aria-label', `Search in: ${label}`);
-        this.searchScopeButton.setAttribute('data-filtered', String(value !== 'any'));
+        this.setSearchScope(value);
+        if (this.plugin.prefs.searchScope !== value) {
+          this.plugin.prefs.searchScope = value;
+          void this.plugin.save();
+        }
         this.render(); this.input.focus();
       }));
     }

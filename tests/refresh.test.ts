@@ -290,3 +290,17 @@ it('offers a full manual refresh from both settings and the command palette', as
   command.callback!();
   expect(rebuild.mock.calls).toEqual([[true], [true]]);
 });
+
+it.each(['key', 'value', 'note', 'any'] as const)('restores the saved %s search scope after plugin reload', async scope => {
+  const { plugin } = await setup();
+  const saveData = vi.fn().mockResolvedValue(undefined);
+  (plugin as any).saveData = saveData;
+  plugin.prefs.searchScope = scope;
+  await plugin.save();
+  const restored = await setup(saveData.mock.calls[0][0]);
+  expect(restored.plugin.prefs.searchScope).toBe(scope);
+});
+it.each([{}, { searchScope: 'unknown' }, { searchScope: ['key'] }])('defaults to searching everything for legacy or invalid preferences %j', async saved => {
+  const { plugin } = await setup(saved);
+  expect(plugin.prefs.searchScope).toBe('any');
+});

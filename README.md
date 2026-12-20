@@ -10,7 +10,7 @@ Go from “show me everything marked `active`” to the notes, authors, and topi
 
 ## Find notes without remembering filenames
 
-Start with what you know about a note - its status, author, rating, or topic. Expand a property to see its values, then open the notes that use them. Search property names, values, note names, or paths to find what you need.
+Start with what you know about a note - its status, author, rating, or topic. Expand a property to see its values, then open the notes that use them. Search property names, values, note names, or paths to find what you need. The sidebar remembers your last search mode in this vault after a restart.
 
 ## Explore notes sharing a value
 

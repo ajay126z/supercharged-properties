@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- Remember the last tree search mode for each vault across restarts. New panes open with a blank search field and a hint for the selected mode.
+
 - Move **Refresh property index** from the toolbar to plugin settings. The command palette shortcut and automatic updates remain available.
 
 - Use a funnel icon for Filters and paired chevrons for Expand all and Collapse all. The funnel stays highlighted while filters are active.
