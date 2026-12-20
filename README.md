@@ -6,7 +6,7 @@ Your vault already knows which books you’re reading, which projects are active
 
 Go from “show me everything marked `active`” to the notes, authors, and topics behind that value. When it’s time to make changes, review exactly which notes will change before confirming, with session undo for the last successful batch.
 
-[Get started](#get-started) · [User guide](docs/USER-GUIDE.md) · [Latest release](https://github.com/ajay126z/supercharged-properties/releases/latest)
+[Get started](#get-started) · [User guide](docs/USER-GUIDE.md) · [Latest release](https://github.com/ajay126z/supercharged-properties/releases/latest) · [What’s new in 1.7.1](docs/releases/1.7.1.md)
 
 ## Find notes without remembering filenames
 
@@ -14,7 +14,7 @@ Start with what you know about a note - its status, author, rating, or topic. Ex
 
 ## Explore notes sharing a value
 
-Select the funnel icon in the toolbar, then choose a property, operator, and value directly in the sidebar. To find notes marked `active` or `todo`, choose **+ Add filter**, pick the second status, and keep **Any (OR)**. Choose **All (AND)** to narrow active projects to those with high priority. You can also exclude values and find empty or missing fields in YAML and Inline views. [Learn how to combine filters](docs/USER-GUIDE.md#combine-conditions).
+Select the funnel icon in the toolbar, then choose a property, operator, and value directly in the sidebar. To find notes marked `active` or `todo`, start with `status is active`. Select **+ Add filter**, choose `todo` for the preselected status property, and keep **Any (OR)**. Choose **All (AND)** to narrow active projects to those with high priority. You can also exclude values and find empty or missing fields in YAML and Inline views. [Learn how to combine filters](docs/USER-GUIDE.md#combine-conditions).
 
 **Use one shared value to explore and clean up the rest of a group’s metadata.**
 

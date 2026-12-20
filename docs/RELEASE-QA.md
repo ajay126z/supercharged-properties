@@ -61,10 +61,12 @@ Run this checklist against a build candidate before publishing. Automated checks
 
 - [ ] Search finds property names, values, note names, and paths.
 - [ ] Scope switching between everything, property names, values, and notes behaves correctly.
+- [ ] Choose Property names, enter a query, and restart Obsidian. Confirm the search field is blank, the hint describes property names, and the selected scope still restricts matches. Repeat after choosing Search everything.
+- [ ] Verify that a new pane uses the latest scope, an already-open pane keeps its own mode, and changing the scope in one vault leaves another vault unchanged.
 - [ ] Matching branches expand automatically.
 - [ ] Clearing search restores the previous tree without stale filtering.
-- [ ] Hiding search clears the filter and returns focus to the toggle.
-- [ ] Escape closes search and clears the filter.
+- [ ] Hiding search clears the query and returns focus to the toggle.
+- [ ] Escape in the search field closes search and clears the query. The selected mode and active value filters remain in place.
 - [ ] Search text with quotes, backslashes, and newlines does not break query actions.
 
 ## Property picker and saved views
@@ -225,7 +227,7 @@ Run this checklist against a build candidate before publishing. Automated checks
 | Result | Pass / Fail |
 | Notes | |
 
-## Value filters (1.7.0)
+## Value filters and sidebar editor (1.7.1)
 
 - Open **Filters** on desktop and mobile. Check the inline property, operator and value controls, live results, and long labels. Confirm the value picker disappears for empty and existence checks. Use **+ Add filter** to reuse a property. Cancel a partial edit and verify the original scope stays active.
 - Add a second status outside the first result set. Check the default Any mode and switch to All. Verify that a manual override survives edits while at least two conditions remain.

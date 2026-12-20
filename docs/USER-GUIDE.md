@@ -4,7 +4,7 @@ Supercharged Properties displays your vault's YAML frontmatter as a tree of **pr
 
 Browsing, searching, sorting, and saving views do not modify notes. YAML edits write frontmatter; inline edits write note-body fields. Both require preview and confirmation.
 
-This guide covers **1.7.0**. See the [release notes](releases/1.7.0.md) for the new filtering options. The shared YAML undo command is **Undo last property edit**; inline-field edits use **Undo last inline property edit**.
+This guide covers **1.7.1**. See the [release notes](releases/1.7.1.md) for sidebar filtering, toolbar changes, and saved search modes. The shared YAML undo command is **Undo last property edit**; inline-field edits use **Undo last inline property edit**.
 
 ## Contents
 
@@ -196,6 +196,8 @@ Use a Value filter to answer questions such as “Which topics appear in complet
 For example, with three recipes and two tasks, filter `type = recipe` to compare only recipe statuses and cuisines. Renaming a `wip` status while this filter is active changes matching recipes, leaving tasks untouched. Property-name renames and property deletions also respect the filtered group. Merge targets come from values present in that group. As always, inspect the before/after preview before confirming. The dialog previews the paths from the row you opened; subsequent edits still use the existing value/conflict safeguards and undo.
 
 ### Combine conditions
+
+Starting in **1.7.1**, you can edit the rows in the sidebar while watching the matching notes. The funnel stays highlighted when conditions are active.
 
 1. Choose the **Filters** funnel icon in the toolbar to open a row directly in the sidebar. You can also right-click a value (long-press on mobile) and choose **Filter by Value** or **Exclude this Value**.
 2. Choose the property, open the operator menu, then choose a value if needed. The results update as soon as the condition is complete. The last four operators below need no value.

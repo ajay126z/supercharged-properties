@@ -2,7 +2,7 @@
 
 ## For users
 
-These guides cover **1.7.0** on desktop and mobile. Start with the user guide to explore properties, then choose an editing guide for previews, conflict handling, and undo.
+These guides cover **1.7.1** on desktop and mobile. Start with the user guide to explore properties, then choose an editing guide for previews, conflict handling, and undo.
 
 | Guide | Covers |
 | --- | --- |
@@ -12,7 +12,7 @@ These guides cover **1.7.0** on desktop and mobile. Start with the user guide to
 | [Bulk value editing](BULK-EDITING.md) | Rename, delete, merge, wikilink conversion, text-only splitting, eligibility, preview, confirmation, conflicts, and one-step undo. |
 | [Property-name renaming](PROPERTY-RENAMING.md) | Key renaming and deletion, case corrections, collision handling, preserved values, preference updates, and shared undo. |
 
-New in **1.7.0** — [combine filters](USER-GUIDE.md#combine-conditions) to match any or all conditions, exclude values, and find empty or missing properties. [Read the release notes](releases/1.7.0.md).
+In **1.7.1**, [edit filters directly in the sidebar](USER-GUIDE.md#combine-conditions) and [choose a search mode](USER-GUIDE.md#search-the-tree) that stays selected after a restart. [See all changes](releases/1.7.1.md).
 
 ### Common tasks
 
@@ -52,6 +52,7 @@ New in **1.7.0** — [combine filters](USER-GUIDE.md#combine-conditions) to matc
 
 ## Release notes
 
+- [1.7.1 — Sidebar filters, toolbar changes, and saved search mode](releases/1.7.1.md)
 - [1.7.0 — Combine value filters](releases/1.7.0.md)
 - [1.6.1: compatibility and privacy documentation](releases/1.6.1.md)
 - [1.6.0: bulk properties, Explorer counts, Manual ordering, and fixes](releases/1.6.0.md)
