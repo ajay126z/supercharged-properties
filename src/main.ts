@@ -1,5 +1,7 @@
 import { normalizeOrder, sortByOrder, materializeOrder, moveWithinGroup, placeInGroup, type MoveAction } from './manual-order';
 import { attachManualOrderDrag } from './manual-order-drag';
+import { ValueFilterDialog } from './value-filter-dialog';
+import { changeCondition, fromValue, matchingNotes, type Condition, type ValueFilter } from './value-filter';
 import { SearchTreeRenderer } from './search-tree-renderer';
 import {bulkSettings,validDelimiter,type BulkSettings} from './bulk-properties';
 import {resolveSelectionScope,resolveTreeScope,type BulkScope} from './bulk-scope';
@@ -43,7 +45,7 @@ import { DEFAULT_EXPLORER_COUNTS, normalizeExplorerCounts, type ExplorerCountsSe
 
 const VIEW = 'supercharged-properties';
 interface Preferences extends BulkSettings { lastAutomaticSort?: SortOrder; manualOrder?: string[]; customOrder?: string[]; explorerCounts?: ExplorerCountsSettings; folders?: string[]; customPinOverrides?: Record<string, boolean>; showTooltips: boolean; inlineViews: PropertyViewState; showInlineProperties: boolean; counts: boolean; sort: SortOrder; hidden: string; excludedFolders: string; expanded: string[]; pinned: string[]; scope: string[] | null; profiles: PropertyProfile[]; activeProfile: string | null }
-interface ValueFilter { property: string; value: string; propertyLabel: string; label: string }
+
 const defaults: Preferences = { ...bulkSettings({}), showTooltips: true, inlineViews: loadViewState(null), showInlineProperties: false, counts: true, sort: 'name', hidden: '', excludedFolders: '', expanded: [], pinned: [], scope: null, profiles: [], activeProfile: null };
 
 export default class SuperchargedPropertiesPlugin extends Plugin {
@@ -417,7 +419,9 @@ export class PropertiesView extends ItemView {
   private inlineView = false;
   private inlineExpanded: string[] = [];
   private filterBar!: HTMLElement;
-  private filterLabel!: HTMLElement;
+  private filterControls!: HTMLElement;
+  private renderedFilter?: ValueFilter | null;
+  private filtersCollapsed = false;
   private filterNoteList!: FilterNoteList;
   private scopeButton!: HTMLButtonElement;
   private scopePanel!: HTMLElement;
@@ -521,13 +525,16 @@ export class PropertiesView extends ItemView {
       }
       void this.plugin.save(); this.render();
     });
+    this.iconButton(actions, 'Add value filter', 'filter', () => this.editCondition());
     this.searchToggle = this.iconButton(actions, 'Toggle search', 'search', () => this.toggleSearch(this.searchHeader.hidden));
     this.searchToggle.setAttribute('aria-expanded', 'false');
     this.scopePanel = el(toolbar, 'div', 'pv-scope-panel'); this.scopePanel.hidden = true;
     this.filterBar = el(this.contentEl, 'div', 'pv-filter-bar');
     this.filterBar.hidden = true;
-    this.filterLabel = el(this.filterBar, 'span', 'pv-filter-label');
+    this.filterControls = el(this.filterBar, 'div', 'pv-filter-controls');
+    this.renderedFilter = undefined;
     const filterActions = el(this.filterBar, 'div', 'pv-filter-actions');
+    this.button(filterActions, '+ Add filter', 'Add filter', () => this.editCondition());
     const clearFilter = this.button(filterActions, 'Clear', 'Clear property filter', () => this.setFilter(null));
     const filterNotes = el(this.contentEl, 'div', 'pv-filter-notes');
     this.filterNoteList = new FilterNoteList(this.app, filterActions, filterNotes, clearFilter, this, VIEW, () => this.plugin.prefs.showTooltips !== false);
@@ -880,7 +887,7 @@ export class PropertiesView extends ItemView {
     // Keep absent saved keys editable only without a folder filter. Folder-scoped
     // pickers must not reintroduce properties that have no notes in those folders.
     for (const key of this.folders.length ? [] : this.viewPrefs.scope ?? []) {
-      if (key !== this.filter?.property && !choices.has(key)) choices.set(key, { id: key, label: key, paths: new Set(), values: new Map() });
+      if (!this.filter?.conditions.some(c => c.property === key) && !choices.has(key)) choices.set(key, { id: key, label: key, paths: new Set(), values: new Map() });
     }
     const properties = this.sorted(choices.values()).filter(property => fold(property.label).includes(fold(this.scopeQuery)));
     for (const property of properties) {
@@ -920,6 +927,77 @@ export class PropertiesView extends ItemView {
     this.renderPathMatches?.set(node, paths);
     return paths;
   }
+  private editCondition(i = this.filter?.conditions.length ?? 0): void {
+    const inline = this.inlineView;
+    const filter = this.filter;
+    new ValueFilterDialog(this.app, this.sourceIndex(), filter?.conditions[i], condition => {
+      if (filter !== this.filter || inline !== this.inlineView) {
+        new Notice('The view changed. Open the filter again.');
+        return;
+      }
+      this.updateCondition(i, condition);
+    }).open();
+  }
+
+  private updateCondition(i: number, next?: Condition): void {
+    if (next && this.filter?.conditions.some((c, j) => i !== j && c.property === next.property &&
+      c.operator === next.operator && (!('value' in c) || ('value' in next && c.value === next.value)))) {
+      new Notice('This filter already exists.');
+      return;
+    }
+    this.filtersCollapsed = false;
+    this.setFilter(changeCondition(this.filter, i, next));
+  }
+
+  private renderFilters(): void {
+    const filter = this.filter;
+    this.filterBar.hidden = !filter;
+    if (filter === this.renderedFilter) return;
+    this.renderedFilter = filter;
+    const controls = this.filterControls;
+    controls.replaceChildren();
+    if (!filter) return;
+    const multiple = filter.conditions.length > 1;
+    const header = el(controls, 'div', 'pv-condition-row');
+    const list = el(controls, 'div', 'pv-condition-list');
+    if (multiple) {
+      const mode = filter.mode === 'any' ? 'Any (OR)' : 'All (AND)';
+      const toggle = this.button(header, '', 'Toggle filter conditions', () => {
+        this.filtersCollapsed = !this.filtersCollapsed;
+        refresh();
+      });
+      const modes = el(header, 'div', 'pv-match-mode');
+      const refresh = () => {
+        toggle.setAttribute('aria-expanded', String(!this.filtersCollapsed));
+        toggle.textContent = (this.filtersCollapsed ? '▸ ' : '▾ ') + filter.conditions.length + ' filters' +
+          (this.filtersCollapsed ? ' · ' + mode : '');
+        list.hidden = modes.hidden = this.filtersCollapsed;
+      };
+      for (const match of ['any', 'all'] as const) {
+        const label = match === 'any' ? 'Any (OR)' : 'All (AND)';
+        const button = this.button(modes, label, 'Match ' + label, () => {
+          this.setFilter({ ...filter, mode: match, manual: true });
+          controls.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+        });
+        button.setAttribute('aria-pressed', String(filter.mode === match));
+      }
+      refresh();
+    } else header.hidden = true;
+    filter.conditions.forEach((condition, i) => {
+      const row = el(list, 'div', 'pv-condition-row');
+      const description = condition.propertyLabel + ' ' + condition.operator + ('label' in condition ? ' ' + condition.label : '');
+      const edit = () => this.editCondition(i);
+      const label = el(row, 'div', 'pv-filter-label');
+      this.button(label, condition.propertyLabel, 'Edit filter ' + description, edit);
+      if ('value' in condition) {
+        this.button(label, condition.operator, 'Negate filter ' + description, () =>
+          this.updateCondition(i, { ...condition, operator: condition.operator === 'is' ? 'is not' : 'is' })).className = 'pv-condition-op';
+        this.button(label, condition.label, 'Edit value for ' + description, edit);
+      } else this.button(label, condition.operator, 'Edit condition ' + description, edit).className = 'pv-condition-op';
+      this.iconButton(row, 'Remove filter ' + description, 'x', () => this.updateCondition(i));
+    });
+  }
+
   private setFilter(filter: ValueFilter | null): void {
     this.filter = filter;
     this.filterNoteList.reset();
@@ -931,7 +1009,7 @@ export class PropertiesView extends ItemView {
 
   private get folders(): string[] { return normalizeFolders(this.viewPrefs.folders); }
   private selectedFolderPaths(): Set<string> | null {
-    return this.folders.length ? folderPaths(this.sourceIndex().paths(), this.folders, excludedFolders(this.plugin.prefs.excludedFolders ?? '')) : null;
+    return this.folders.length ? folderPaths(this.filter ? this.sourceIndex().indexedPaths() : this.sourceIndex().paths(), this.folders, excludedFolders(this.plugin.prefs.excludedFolders ?? '')) : null;
   }
   private setFolders(folders: string[]): void {
     const normalized = normalizeFolders(folders);
@@ -979,7 +1057,7 @@ export class PropertiesView extends ItemView {
   }
 
   private filterPaths(): Set<string> | null {
-    const values = this.filter ? this.sourceIndex().properties.get(this.filter.property)?.values.get(this.filter.value)?.paths ?? new Set<string>() : null;
+    const values = this.filter ? matchingNotes(this.sourceIndex(), this.filter) : null;
     return intersectPaths(this.selectedFolderPaths(), values);
   }
 
@@ -989,7 +1067,7 @@ export class PropertiesView extends ItemView {
 
   private activeIndex(paths = this.filterPaths()): PropertyIndex {
     const source = this.sourceIndex();
-    return paths ? source.scoped(paths, this.filter?.property) : source;
+    return paths ? source.scoped(paths, this.filter ? new Set(this.filter.conditions.map(c => c.property)) : undefined) : source;
   }
 
   render(): void {
@@ -1039,6 +1117,10 @@ export class PropertiesView extends ItemView {
     this.sortButton.title = `Sort: ${sortOptions[this.plugin.prefs.sort]}`;
     let visible = 0;
     const searchPaths = new Set<string>();
+    // A missing-key match may have no remaining property row to contribute its path.
+    if (this.filter && this.query && (this.searchScope === 'note' || this.searchScope === 'any')) {
+      for (const path of valuePaths ?? []) if (this.matches(path, 'note')) searchPaths.add(path);
+    }
     this.visibleKeys = [];
     for (const property of properties) {
       const keyMatches = !this.query || this.matches(property.label, 'key');
@@ -1119,12 +1201,7 @@ export class PropertiesView extends ItemView {
     const displayedPaths = (this.filter || this.folders.length) && this.query ? searchPaths : valuePaths;
     const n = displayedPaths?.size ?? 0;
     const noteCount = `${n} ${n === 1 ? 'note' : 'notes'}`;
-    this.filterBar.hidden = !this.filter;
-    if (this.filter) {
-      const text = `Filtered by ${this.filter.propertyLabel} = ${this.filter.label}`;
-      this.filterLabel.textContent = text;
-      this.filterLabel.title = this.filterBar.title = text;
-    }
+    this.renderFilters();
     this.filterNoteList.update(this.filter ? displayedPaths : null, !!this.query && !!valuePaths?.size);
     this.summary.textContent = `${visible} properties · ${this.filter || this.folders.length ? `Filtered (${noteCount})` : scope === null ? 'Entire vault' : 'Custom selection'}`;
     if (this.inlineView) {
@@ -1409,9 +1486,11 @@ export class PropertiesView extends ItemView {
     }));
     if (this.inlineView) menu.addItem(item => item.setTitle(node === property ? 'Replace selected values…' : 'Rename value…').setIcon('pencil').onClick(() => this.plugin.editInline(property, 'replace-values', node === property ? undefined : node)));
     if (node !== property) {
-      menu.addItem(item => item.setTitle('Filter by Value').setIcon('filter').onClick(() => {
-        this.setFilter({ property: property.id, value: node.id, propertyLabel: property.label, label: node.label });
-      }));
+      for (const exclude of [false, true]) {
+        menu.addItem(item => item.setTitle(exclude ? 'Exclude this Value' : 'Filter by Value')
+          .setIcon(exclude ? 'filter-x' : 'filter').onClick(() =>
+            this.updateCondition(this.filter?.conditions.length ?? 0, fromValue(property, node, exclude))));
+      }
       const [kind] = JSON.parse(node.id) as [PropertyValueKind, string];
       const addEdit = (title: string, mode: ValueEditMode, icon = 'pencil') => menu.addItem(item => item.setTitle(title).setIcon(icon).onClick(() => this.plugin.editValue(property, node, mode)));
       if (!this.inlineView && kind !== 'empty') {

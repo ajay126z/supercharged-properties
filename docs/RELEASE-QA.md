@@ -225,10 +225,13 @@ Run this checklist against a build candidate before publishing. Automated checks
 | Result | Pass / Fail |
 | Notes | |
 
-## Value filter (1.4.0)
+## Value filters
+
+- Check both sources with two alternative statuses, two tags required together, two exclusions, and an explicit mode override. Edit and remove conditions, collapse the bar, and check long values on mobile.
+- Compare an empty key, a missing key, a note without properties, and a populated list. Check the note disclosure, folder narrowing, copied links, and preview scope. Confirm an excluded note stays untouched through apply and undo.
 
 - Filter a value from its desktop, keyboard, and mobile long-press menus, including `(empty)`. Confirm the filter property disappears and counts shrink.
-- Clear and replace filters; confirm separate tabs stay independent and saved views retain their keys.
+- Clear and edit filters; confirm separate tabs stay independent and saved views retain their keys.
 - Search inside a filter and copy links; confirm outside notes are absent. Core Search queries remain vault-wide.
 - Preview and apply a filtered value edit, property rename, and property deletion; confirm outside notes are unchanged, then undo.
 - Change or delete the filter value externally; confirm live updates and the clearable zero-note state.

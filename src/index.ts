@@ -30,8 +30,9 @@ export class PropertyIndex {
 
   update(path: string, frontmatter?: Record<string, unknown>): void {
     this.remove(path);
-    if (!frontmatter) return;
     const membership = new Map<string, Set<string>>();
+    this.memberships.set(path, membership);
+    if (!frontmatter) return;
     for (const [rawKey, rawValue] of Object.entries(frontmatter)) {
       if (rawKey === 'position') continue; // Obsidian cache metadata, not a YAML property.
       const key = fold(rawKey);
@@ -56,17 +57,18 @@ export class PropertyIndex {
         values.add(id);
       }
     }
-    this.memberships.set(path, membership);
   }
+  /** Includes successfully indexed notes with no properties, for missing-key filters. */
+  indexedPaths(): Iterable<string> { return this.memberships.keys(); }
   /** Distinct note paths represented by properties, including in a scoped index. */
   paths(): Set<string> { return new Set([...this.properties.values()].flatMap(property => [...property.paths])); }
 
   /** Derive a read-only index for a note subset. Do not update the result. */
-  scoped(paths: ReadonlySet<string>, excludeKey?: string): PropertyIndex {
+  scoped(paths: ReadonlySet<string>, excludeKey?: string | ReadonlySet<string>): PropertyIndex {
     const result = new PropertyIndex();
     const intersect = (source: Set<string>) => new Set([...source].filter(path => paths.has(path)));
     for (const [key, property] of this.properties) {
-      if (key === excludeKey) continue;
+      if (typeof excludeKey === 'string' ? key === excludeKey : excludeKey?.has(key)) continue;
       const propertyPaths = intersect(property.paths);
       if (!propertyPaths.size) continue;
       const values = new Map<string, ValueNode>();

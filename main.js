@@ -123,8 +123,9 @@ var PropertyIndex = class _PropertyIndex {
   }
   update(path, frontmatter) {
     this.remove(path);
-    if (!frontmatter) return;
     const membership = /* @__PURE__ */ new Map();
+    this.memberships.set(path, membership);
+    if (!frontmatter) return;
     for (const [rawKey, rawValue] of Object.entries(frontmatter)) {
       if (rawKey === "position") continue;
       const key = fold(rawKey);
@@ -148,7 +149,10 @@ var PropertyIndex = class _PropertyIndex {
         values.add(id);
       }
     }
-    this.memberships.set(path, membership);
+  }
+  /** Includes successfully indexed notes with no properties, for missing-key filters. */
+  indexedPaths() {
+    return this.memberships.keys();
   }
   /** Distinct note paths represented by properties, including in a scoped index. */
   paths() {
@@ -159,7 +163,7 @@ var PropertyIndex = class _PropertyIndex {
     const result = new _PropertyIndex();
     const intersect = (source) => new Set([...source].filter((path) => paths.has(path)));
     for (const [key, property] of this.properties) {
-      if (key === excludeKey) continue;
+      if (typeof excludeKey === "string" ? key === excludeKey : excludeKey?.has(key)) continue;
       const propertyPaths = intersect(property.paths);
       if (!propertyPaths.size) continue;
       const values = /* @__PURE__ */ new Map();
@@ -349,6 +353,237 @@ function attachManualOrderDrag({ rows, keys, scrollEl, onDrop, onStart, onEnd })
     doc.removeEventListener("keydown", keydown, true);
   };
 }
+
+// src/value-filter-dialog.ts
+var import_obsidian = require("obsidian");
+
+// src/mobile-layout.ts
+function usesTouchLayout(element) {
+  return element.ownerDocument.body.classList.contains("is-mobile") || !!element.ownerDocument.defaultView?.matchMedia?.("(pointer: coarse)").matches;
+}
+function fitVisibleViewport(element) {
+  const win = element.ownerDocument.defaultView;
+  if (!win) return () => {
+  };
+  let frame;
+  const viewport = win.visualViewport;
+  const update = () => {
+    frame = void 0;
+    if (!usesTouchLayout(element) || viewport && viewport.scale !== 1) {
+      element.style.removeProperty("--pv-visible-height");
+      return;
+    }
+    const bottom = viewport ? viewport.offsetTop + viewport.height : win.innerHeight;
+    const height = Math.max(0, Math.floor(bottom - element.getBoundingClientRect().top));
+    element.style.setProperty("--pv-visible-height", `${height}px`);
+  };
+  const schedule = () => {
+    if (frame !== void 0) win.cancelAnimationFrame(frame);
+    frame = win.requestAnimationFrame(update);
+  };
+  win.addEventListener("resize", schedule);
+  viewport?.addEventListener("resize", schedule);
+  viewport?.addEventListener("scroll", schedule);
+  element.addEventListener("focusin", schedule);
+  element.addEventListener("focusout", schedule);
+  const observer = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver(schedule);
+  if (element.parentElement) observer?.observe(element.parentElement);
+  schedule();
+  return () => {
+    if (frame !== void 0) win.cancelAnimationFrame(frame);
+    win.removeEventListener("resize", schedule);
+    viewport?.removeEventListener("resize", schedule);
+    viewport?.removeEventListener("scroll", schedule);
+    element.removeEventListener("focusin", schedule);
+    element.removeEventListener("focusout", schedule);
+    observer?.disconnect();
+    element.style.removeProperty("--pv-visible-height");
+  };
+}
+
+// src/modal-layout.ts
+function fitModalViewport(container) {
+  const win = container.ownerDocument.defaultView;
+  if (!win) return () => {
+  };
+  const viewport = win.visualViewport;
+  let frame;
+  const clear = () => {
+    container.classList.remove("pv-touch-modal");
+    container.style.removeProperty("--pv-dialog-height");
+    container.style.removeProperty("--pv-dialog-top");
+  };
+  const update = () => {
+    frame = void 0;
+    if (!usesTouchLayout(container)) {
+      clear();
+      return;
+    }
+    if (viewport && viewport.scale !== 1) return;
+    container.classList.add("pv-touch-modal");
+    container.style.setProperty("--pv-dialog-height", `${Math.max(0, Math.floor(viewport?.height ?? win.innerHeight))}px`);
+    container.style.setProperty("--pv-dialog-top", `${Math.max(0, Math.floor(viewport?.offsetTop ?? 0))}px`);
+  };
+  const schedule = () => {
+    if (frame !== void 0) win.cancelAnimationFrame(frame);
+    frame = win.requestAnimationFrame(update);
+  };
+  win.addEventListener("resize", schedule);
+  viewport?.addEventListener("resize", schedule);
+  viewport?.addEventListener("scroll", schedule);
+  update();
+  return () => {
+    if (frame !== void 0) win.cancelAnimationFrame(frame);
+    win.removeEventListener("resize", schedule);
+    viewport?.removeEventListener("resize", schedule);
+    viewport?.removeEventListener("scroll", schedule);
+    clear();
+  };
+}
+
+// src/value-filter.ts
+var operators = ["is", "is not", "is empty", "is not empty", "exists", "does not exist"];
+var emptyId = JSON.stringify(["empty", ""]);
+function fromValue(property, node, exclude = false) {
+  const key = { property: property.id, propertyLabel: property.label };
+  return node.id === emptyId ? { ...key, operator: exclude ? "is not empty" : "is empty" } : { ...key, operator: exclude ? "is not" : "is", value: node.id, label: node.label };
+}
+function changeCondition(current, i, next) {
+  const conditions = current?.conditions.slice() ?? [];
+  if (next) conditions.splice(i, 1, next);
+  else conditions.splice(i, 1);
+  if (!conditions.length) return null;
+  if (conditions.length === 1) return { conditions, mode: "all" };
+  if (current?.manual) return { ...current, conditions };
+  const alternatives = conditions.every((c) => c.property === conditions[0].property && (c.operator === "is" || c.operator === "is empty"));
+  return { conditions, mode: alternatives ? "any" : "all" };
+}
+function matches(index, condition) {
+  const property = index.properties.get(condition.property);
+  const present = property?.paths ?? /* @__PURE__ */ new Set();
+  if ("value" in condition) {
+    const equal = property?.values.get(condition.value)?.paths ?? /* @__PURE__ */ new Set();
+    return condition.operator === "is" ? equal : new Set([...present].filter((path) => !equal.has(path)));
+  }
+  if (condition.operator === "exists") return present;
+  if (condition.operator === "does not exist")
+    return new Set([...index.indexedPaths()].filter((path) => !present.has(path)));
+  const populated = /* @__PURE__ */ new Set();
+  for (const value of property?.values.values() ?? []) {
+    if (value.id !== emptyId) for (const path of value.paths) populated.add(path);
+  }
+  if (condition.operator === "is not empty") return populated;
+  return new Set([...property?.values.get(emptyId)?.paths ?? []].filter((path) => !populated.has(path)));
+}
+function matchingNotes(index, filter) {
+  const sets = filter.conditions.map((condition) => matches(index, condition));
+  if (filter.mode === "any") {
+    const result = /* @__PURE__ */ new Set();
+    for (const set of sets) for (const path of set) result.add(path);
+    return result;
+  }
+  sets.sort((a, b) => a.size - b.size);
+  return new Set([...sets[0] ?? []].filter((path) => sets.every((set) => set.has(path))));
+}
+
+// src/value-filter-dialog.ts
+var ChoicePicker = class extends import_obsidian.FuzzySuggestModal {
+  constructor(app, choices, pick) {
+    super(app);
+    this.choices = choices;
+    this.pick = pick;
+  }
+  getItems() {
+    return this.choices;
+  }
+  getItemText(choice) {
+    return choice.description ?? choice.label;
+  }
+  onChooseItem(choice) {
+    this.pick(choice);
+  }
+};
+var ValueFilterDialog = class extends import_obsidian.Modal {
+  constructor(app, index, initial, apply) {
+    super(app);
+    this.index = index;
+    this.initial = initial;
+    this.apply = apply;
+  }
+  onOpen() {
+    const initial = this.initial;
+    const title = initial ? "Edit filter" : "Add filter";
+    this.titleEl.textContent = title;
+    this.containerEl.classList.add("pv-note-modal-container");
+    this.modalEl.classList.add("pv-note-value-modal", "pv-condition-modal");
+    this.dispose = fitModalViewport(this.containerEl);
+    this.contentEl.classList.add("pv-note-edit");
+    const fields2 = this.contentEl.createDiv({ cls: "pv-note-edit-scroll pv-condition-fields" });
+    let property = initial && { id: initial.property, label: initial.propertyLabel };
+    let value = initial && "value" in initial ? { id: initial.value, label: initial.label } : void 0;
+    const propertyButton = fields2.createEl("button");
+    propertyButton.setAttribute("aria-label", "Choose filter property");
+    const operator = fields2.createEl("select");
+    operator.setAttribute("aria-label", "Condition");
+    for (const name of operators) operator.createEl("option", { text: name }).value = name;
+    operator.value = initial?.operator ?? "is";
+    const valueButton = fields2.createEl("button");
+    valueButton.setAttribute("aria-label", "Choose filter value");
+    const hint = fields2.createEl("p", { cls: "pv-hint" });
+    const actions = this.contentEl.createDiv({ cls: "pv-edit-actions" });
+    actions.createEl("button", { text: "Cancel" }).onclick = () => this.close();
+    const save = actions.createEl("button", { text: initial ? "Save filter" : title, cls: "mod-cta" });
+    const refresh = () => {
+      const needsValue = operator.value === "is" || operator.value === "is not";
+      propertyButton.textContent = property?.label ?? "Choose property\u2026";
+      valueButton.hidden = !needsValue;
+      valueButton.disabled = !property;
+      valueButton.textContent = value?.description ?? value?.label ?? "Choose value\u2026";
+      hint.textContent = operator.value === "is not" ? "Requires the property and excludes notes containing this value." : operator.value === "does not exist" ? "Includes notes without this property." : needsValue && property && ![...this.index.properties.get(property.id)?.values.keys() ?? []].some((id) => id !== emptyId) ? "No values available. Try an empty or existence condition." : "";
+      save.disabled = !property || needsValue && !value;
+    };
+    propertyButton.onclick = () => {
+      const choices = [...this.index.properties.values()].sort((a, b) => natural(a.label, b.label));
+      const picker = new ChoicePicker(this.app, choices, (choice) => {
+        if (property?.id !== choice.id) value = void 0;
+        property = choice;
+        refresh();
+      });
+      picker.setPlaceholder("Find a property\u2026");
+      picker.open();
+    };
+    operator.onchange = refresh;
+    valueButton.onclick = () => {
+      if (!property) return;
+      const nodes = [...this.index.properties.get(property.id)?.values.values() ?? []].filter((item) => item.id !== emptyId);
+      const choices = nodes.map(({ id, label }) => {
+        const [kind] = JSON.parse(id);
+        return { id, label, description: kind === "string" ? label : label + " (" + kind + ")" };
+      }).sort((a, b) => natural(a.label, b.label));
+      const picker = new ChoicePicker(this.app, choices, (choice) => {
+        value = choice;
+        refresh();
+      });
+      picker.setPlaceholder("Find a value\u2026");
+      picker.open();
+    };
+    save.onclick = () => {
+      if (!property) return;
+      const key = { property: property.id, propertyLabel: property.label };
+      const op = operator.value;
+      if (op === "is" || op === "is not") {
+        if (!value) return;
+        this.apply({ ...key, operator: op, value: value.id, label: value.label });
+      } else this.apply({ ...key, operator: op });
+      this.close();
+    };
+    refresh();
+  }
+  onClose() {
+    this.dispose?.();
+    this.contentEl.replaceChildren();
+  }
+};
 
 // src/search-tree-renderer.ts
 var SearchTreeRenderer = class {
@@ -591,12 +826,12 @@ function previewAdd(path, fm, rows, mode, delimiter) {
   if (errors.size || rows.length > 20 || !rows.length)
     throw new Error([...errors.values()][0] ?? "Use 1 to 20 properties.");
   for (const row of rows) {
-    const matches2 = matchingKeys(fm, row.key);
-    if (matches2.length > 1) {
+    const matches3 = matchingKeys(fm, row.key);
+    if (matches3.length > 1) {
       result.skipped.push({ key: row.key, reason: "ambiguous-key" });
       continue;
     }
-    const key = matches2[0] ?? row.key.trim(), existed = !!matches2.length, before = existed ? fm[key] : void 0;
+    const key = matches3[0] ?? row.key.trim(), existed = !!matches3.length, before = existed ? fm[key] : void 0;
     const parsed = parseValue(row.type, row.value, delimiter);
     if (!parsed.ok)
       continue;
@@ -632,11 +867,11 @@ function previewRemove(path, fm, keys) {
   for (const requested of new Set(keys.map(fold))) {
     if (isReserved(requested))
       throw new Error(`${requested} is not supported yet`);
-    const matches2 = matchingKeys(fm, requested);
-    if (matches2.length > 1)
+    const matches3 = matchingKeys(fm, requested);
+    if (matches3.length > 1)
       result.skipped.push({ key: requested, reason: "ambiguous-key" });
-    else if (matches2.length === 1) {
-      const key = matches2[0];
+    else if (matches3.length === 1) {
+      const key = matches3[0];
       result.changes.push({ key, action: "remove", existed: true, before: cloneBulkValue(fm[key]), after: void 0 });
     }
   }
@@ -655,17 +890,17 @@ function bulkSettings(raw) {
 }
 
 // src/bulk-scope.ts
-var import_obsidian = require("obsidian");
+var import_obsidian2 = require("obsidian");
 function resolveSelectionScope(targets, recursive, includes) {
   const all = /* @__PURE__ */ new Map();
   const visited = /* @__PURE__ */ new Set();
   let folders = false;
   const visit = (file, depth) => {
-    if (file instanceof import_obsidian.TFile) {
+    if (file instanceof import_obsidian2.TFile) {
       all.set(file.path, file);
       return;
     }
-    if (!(file instanceof import_obsidian.TFolder) || visited.has(file.path))
+    if (!(file instanceof import_obsidian2.TFolder) || visited.has(file.path))
       return;
     if (depth > 0 && !recursive)
       return;
@@ -686,11 +921,11 @@ function resolveSelectionScope(targets, recursive, includes) {
     else
       paths.push(file.path);
   paths.sort();
-  const folder = targets.length === 1 && targets[0] instanceof import_obsidian.TFolder;
+  const folder = targets.length === 1 && targets[0] instanceof import_obsidian2.TFolder;
   return { kind: folder ? "folder" : "selection", label: folder ? targets[0].path : `${paths.length} selected notes`, paths, ...folders ? { includeSubfolders: recursive } : {}, skippedExcluded, skippedNonMarkdown };
 }
 function resolveTreeScope(vault, paths, label, includes, treeProperty) {
-  const files = [...new Set(paths)].map((path) => vault.getAbstractFileByPath(path)).filter((file) => file instanceof import_obsidian.TFile);
+  const files = [...new Set(paths)].map((path) => vault.getAbstractFileByPath(path)).filter((file) => file instanceof import_obsidian2.TFile);
   return { ...resolveSelectionScope(files, false, includes), kind: "tree", label, treeProperty };
 }
 
@@ -769,14 +1004,14 @@ var BulkPropertiesService = class {
               }
               const changes = [];
               for (const planned of note.changes) {
-                const matches2 = matchingKeys(fm, planned.key), current = matches2.length === 1 ? fm[matches2[0]] : void 0;
+                const matches3 = matchingKeys(fm, planned.key), current = matches3.length === 1 ? fm[matches3[0]] : void 0;
                 const requestKey = plan.keys.find((key) => matchingKeys({ [planned.key]: true }, key).length) ?? planned.key;
-                const reason = matches2.length > 1 ? "ambiguous-key" : matches2.length === 1 !== planned.existed || !sameBulkValue(current, planned.before) || this.host.configuredType(requestKey) !== plan.types.get(requestKey) ? "changed-since-preview" : void 0;
+                const reason = matches3.length > 1 ? "ambiguous-key" : matches3.length === 1 !== planned.existed || !sameBulkValue(current, planned.before) || this.host.configuredType(requestKey) !== plan.types.get(requestKey) ? "changed-since-preview" : void 0;
                 if (reason) {
                   result.skipped.push({ key: planned.key, reason });
                   continue;
                 }
-                changes.push({ ...planned, key: matches2[0] ?? planned.key, before: cloneBulkValue(current), after: cloneBulkValue(planned.after) });
+                changes.push({ ...planned, key: matches3[0] ?? planned.key, before: cloneBulkValue(current), after: cloneBulkValue(planned.after) });
               }
               if (!changes.length)
                 throw new NoChanges();
@@ -851,95 +1086,11 @@ var BulkPropertiesService = class {
 };
 
 // src/bulk-properties-modal.ts
-var import_obsidian3 = require("obsidian");
-
-// src/mobile-layout.ts
-function usesTouchLayout(element) {
-  return element.ownerDocument.body.classList.contains("is-mobile") || !!element.ownerDocument.defaultView?.matchMedia?.("(pointer: coarse)").matches;
-}
-function fitVisibleViewport(element) {
-  const win = element.ownerDocument.defaultView;
-  if (!win) return () => {
-  };
-  let frame;
-  const viewport = win.visualViewport;
-  const update = () => {
-    frame = void 0;
-    if (!usesTouchLayout(element) || viewport && viewport.scale !== 1) {
-      element.style.removeProperty("--pv-visible-height");
-      return;
-    }
-    const bottom = viewport ? viewport.offsetTop + viewport.height : win.innerHeight;
-    const height = Math.max(0, Math.floor(bottom - element.getBoundingClientRect().top));
-    element.style.setProperty("--pv-visible-height", `${height}px`);
-  };
-  const schedule = () => {
-    if (frame !== void 0) win.cancelAnimationFrame(frame);
-    frame = win.requestAnimationFrame(update);
-  };
-  win.addEventListener("resize", schedule);
-  viewport?.addEventListener("resize", schedule);
-  viewport?.addEventListener("scroll", schedule);
-  element.addEventListener("focusin", schedule);
-  element.addEventListener("focusout", schedule);
-  const observer = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver(schedule);
-  if (element.parentElement) observer?.observe(element.parentElement);
-  schedule();
-  return () => {
-    if (frame !== void 0) win.cancelAnimationFrame(frame);
-    win.removeEventListener("resize", schedule);
-    viewport?.removeEventListener("resize", schedule);
-    viewport?.removeEventListener("scroll", schedule);
-    element.removeEventListener("focusin", schedule);
-    element.removeEventListener("focusout", schedule);
-    observer?.disconnect();
-    element.style.removeProperty("--pv-visible-height");
-  };
-}
-
-// src/modal-layout.ts
-function fitModalViewport(container) {
-  const win = container.ownerDocument.defaultView;
-  if (!win) return () => {
-  };
-  const viewport = win.visualViewport;
-  let frame;
-  const clear = () => {
-    container.classList.remove("pv-touch-modal");
-    container.style.removeProperty("--pv-dialog-height");
-    container.style.removeProperty("--pv-dialog-top");
-  };
-  const update = () => {
-    frame = void 0;
-    if (!usesTouchLayout(container)) {
-      clear();
-      return;
-    }
-    if (viewport && viewport.scale !== 1) return;
-    container.classList.add("pv-touch-modal");
-    container.style.setProperty("--pv-dialog-height", `${Math.max(0, Math.floor(viewport?.height ?? win.innerHeight))}px`);
-    container.style.setProperty("--pv-dialog-top", `${Math.max(0, Math.floor(viewport?.offsetTop ?? 0))}px`);
-  };
-  const schedule = () => {
-    if (frame !== void 0) win.cancelAnimationFrame(frame);
-    frame = win.requestAnimationFrame(update);
-  };
-  win.addEventListener("resize", schedule);
-  viewport?.addEventListener("resize", schedule);
-  viewport?.addEventListener("scroll", schedule);
-  update();
-  return () => {
-    if (frame !== void 0) win.cancelAnimationFrame(frame);
-    win.removeEventListener("resize", schedule);
-    viewport?.removeEventListener("resize", schedule);
-    viewport?.removeEventListener("scroll", schedule);
-    clear();
-  };
-}
+var import_obsidian4 = require("obsidian");
 
 // src/bulk-property-suggest.ts
-var import_obsidian2 = require("obsidian");
-var BulkNameSuggest = class extends import_obsidian2.AbstractInputSuggest {
+var import_obsidian3 = require("obsidian");
+var BulkNameSuggest = class extends import_obsidian3.AbstractInputSuggest {
   constructor(app, input, choices, used, select) {
     super(app, input);
     this.choices = choices;
@@ -952,7 +1103,7 @@ var BulkNameSuggest = class extends import_obsidian2.AbstractInputSuggest {
   }
   renderSuggestion(choice, el3) {
     el3.classList.add("pv-bulk-suggestion");
-    (0, import_obsidian2.setIcon)(el3.createSpan(), typeIcons[choice.type]);
+    (0, import_obsidian3.setIcon)(el3.createSpan(), typeIcons[choice.type]);
     el3.createEl("strong", { text: choice.key });
     el3.createEl("small", { text: choice.disabledReason ?? (choice.inScope ? `${typeLabels[choice.type]} \xB7 ${choice.inScope} ${choice.inScope === 1 ? "note" : "notes"}` : "Not in these notes") });
     el3.setAttribute("aria-disabled", String(!!choice.disabledReason));
@@ -974,7 +1125,7 @@ function replaceListToken(raw, start, end, value, delimiter) {
   const text = prefix + value + raw.slice(right);
   return { text, cursor: prefix.length + value.length };
 }
-var BulkValueSuggest = class extends import_obsidian2.AbstractInputSuggest {
+var BulkValueSuggest = class extends import_obsidian3.AbstractInputSuggest {
   constructor(app, input, values, delimiter, changed) {
     super(app, input);
     this.input = input;
@@ -1027,7 +1178,7 @@ function displayValue(value) {
 }
 var rowId = 0;
 var blank = () => ({ id: `bulk-${++rowId}`, key: "", type: "text", value: "" });
-var BulkPropertiesModal = class extends import_obsidian3.Modal {
+var BulkPropertiesModal = class extends import_obsidian4.Modal {
   constructor(app, options) {
     super(app);
     this.options = options;
@@ -1131,7 +1282,7 @@ var BulkPropertiesModal = class extends import_obsidian3.Modal {
   }
   header() {
     const scope = this.body.createDiv({ cls: "pv-bulk-scope" });
-    (0, import_obsidian3.setIcon)(scope.createSpan(), this.bulkScope.kind === "tree" ? "filter" : "folder");
+    (0, import_obsidian4.setIcon)(scope.createSpan(), this.bulkScope.kind === "tree" ? "filter" : "folder");
     scope.createSpan({ text: this.bulkScope.label });
     scope.createEl("strong", { text: `${this.bulkScope.paths.length} ${this.bulkScope.paths.length === 1 ? "note" : "notes"}` });
     if (this.bulkScope.includeSubfolders !== void 0) {
@@ -1173,7 +1324,7 @@ var BulkPropertiesModal = class extends import_obsidian3.Modal {
       error.id = `${row.id}-error`;
       error.setAttribute("role", "alert");
       const type = this.button(grid, "", () => {
-        const menu = new import_obsidian3.Menu();
+        const menu = new import_obsidian4.Menu();
         for (const [key, label] of Object.entries(typeLabels))
           menu.addItem((item) => item.setTitle(label).setIcon(typeIcons[key]).setChecked(row.type === key).onClick(() => {
             row.type = key;
@@ -1207,7 +1358,7 @@ var BulkPropertiesModal = class extends import_obsidian3.Modal {
         if (!row.key.trim())
           return;
         if (!choice) {
-          (0, import_obsidian3.setIcon)(info.createSpan(), "plus");
+          (0, import_obsidian4.setIcon)(info.createSpan(), "plus");
           info.createSpan({ text: "New property" });
         } else {
           info.createSpan({ text: `Already on ${choice.inScope} of ${this.bulkScope.paths.length} notes` });
@@ -1220,7 +1371,7 @@ var BulkPropertiesModal = class extends import_obsidian3.Modal {
       const renderValue = () => {
         valueSuggester?.close();
         valueCell.replaceChildren();
-        (0, import_obsidian3.setIcon)(type, typeIcons[row.type]);
+        (0, import_obsidian4.setIcon)(type, typeIcons[row.type]);
         type.setAttribute("aria-label", `Property type: ${typeLabels[row.type]}`);
         type.setAttribute("aria-haspopup", "menu");
         type.title = typeLabels[row.type];
@@ -1396,7 +1547,7 @@ var BulkPropertiesModal = class extends import_obsidian3.Modal {
         check.disabled = added || !!choice.disabledReason;
         check.setAttribute("aria-label", `Choose ${choice.key}`);
         label.createEl("strong", { text: choice.key });
-        (0, import_obsidian3.setIcon)(label.createSpan(), typeIcons[choice.type]);
+        (0, import_obsidian4.setIcon)(label.createSpan(), typeIcons[choice.type]);
         label.createEl("small", { text: choice.disabledReason ?? (added ? "Added" : `${choice.inScope} of ${this.bulkScope.paths.length}`) });
         check.addEventListener("change", () => {
           if (check.checked && occupied + this.picked.size >= 20) {
@@ -1458,7 +1609,7 @@ var BulkPropertiesModal = class extends import_obsidian3.Modal {
         check.disabled = !!c.disabledReason;
         check.setAttribute("aria-label", `Remove ${c.key}`);
         label.createEl("strong", { text: c.key });
-        (0, import_obsidian3.setIcon)(label.createSpan(), typeIcons[c.type]);
+        (0, import_obsidian4.setIcon)(label.createSpan(), typeIcons[c.type]);
         label.createEl("small", { text: c.disabledReason ?? `${c.inScope} of ${this.bulkScope.paths.length}` });
         check.addEventListener("change", () => {
           if (check.checked)
@@ -1550,7 +1701,7 @@ var BulkPropertiesModal = class extends import_obsidian3.Modal {
       });
       this.screen = "done";
     } catch (error) {
-      new import_obsidian3.Notice(error instanceof Error ? error.message : String(error));
+      new import_obsidian4.Notice(error instanceof Error ? error.message : String(error));
     } finally {
       this.busy = false;
       this.render();
@@ -1602,7 +1753,7 @@ var BulkPropertiesModal = class extends import_obsidian3.Modal {
 };
 
 // src/explorer-menu.ts
-var import_obsidian4 = require("obsidian");
+var import_obsidian5 = require("obsidian");
 function registerBulkMenus(plugin, open) {
   const seen = /* @__PURE__ */ new WeakMap();
   const title = (mode, folder) => `${mode === "add" ? "Add properties to" : "Remove properties from"} ${folder ? "folder's notes" : "selected notes"}\u2026`;
@@ -1624,7 +1775,7 @@ function registerBulkMenus(plugin, open) {
       });
   };
   plugin.registerEvent(plugin.app.workspace.on("file-menu", (menu, file) => {
-    if (file instanceof import_obsidian4.TFolder)
+    if (file instanceof import_obsidian5.TFolder)
       add(menu, [file], true);
   }));
   plugin.registerEvent(plugin.app.workspace.on("files-menu", (menu, files) => {
@@ -1663,7 +1814,7 @@ function intersectPaths(left, right) {
 }
 
 // src/inline-conversion.ts
-var import_obsidian5 = require("obsidian");
+var import_obsidian6 = require("obsidian");
 
 // src/inline-properties.ts
 function parseInlineProperties(source) {
@@ -1802,7 +1953,7 @@ function transformInline(source, edit) {
   const parsed = parseInlineProperties(source);
   if (edit.mode === "rename-property" && fold(edit.replacement) !== fold(edit.property) && Object.keys(parsed).some((key) => fold(key) === fold(edit.replacement))) throw new Error("Destination inline property already exists.");
   const selected = new Set(edit.values?.map(fold));
-  const matches2 = fields(source, edit.property).filter((field) => edit.mode !== "replace-values" || selected.has(fold(field.value)));
+  const matches3 = fields(source, edit.property).filter((field) => edit.mode !== "replace-values" || selected.has(fold(field.value)));
   const expected = /* @__PURE__ */ Object.create(null);
   let expectedCount = 0;
   for (const [key, raw] of Object.entries(parsed)) {
@@ -1824,8 +1975,8 @@ function transformInline(source, edit) {
       return edit.replacement.trim();
     });
   }
-  if (expectedCount !== matches2.length) throw new Error("Some matching inline fields use unsupported or ambiguous formatting; note skipped.");
-  const replacements = matches2.map((field) => edit.mode === "delete-property" ? { start: field.start, end: field.end, text: "" } : edit.mode === "rename-property" ? { start: field.keyStart, end: field.keyEnd, text: edit.replacement.trim() } : { start: field.valueStart, end: field.valueEnd, text: edit.replacement.trim() }).sort((a, b) => b.start - a.start);
+  if (expectedCount !== matches3.length) throw new Error("Some matching inline fields use unsupported or ambiguous formatting; note skipped.");
+  const replacements = matches3.map((field) => edit.mode === "delete-property" ? { start: field.start, end: field.end, text: "" } : edit.mode === "rename-property" ? { start: field.keyStart, end: field.keyEnd, text: edit.replacement.trim() } : { start: field.valueStart, end: field.valueEnd, text: edit.replacement.trim() }).sort((a, b) => b.start - a.start);
   let output = source, last = source.length;
   for (const item of replacements) {
     if (item.end > last) throw new Error("Overlapping inline fields; note skipped.");
@@ -1903,7 +2054,7 @@ function transformValue(raw, request, inList) {
     }
     return changed ? { changed, value: value2 } : { changed: 0, value: raw };
   }
-  if (!matches(raw, request)) return { changed: 0, value: raw };
+  if (!matches2(raw, request)) return { changed: 0, value: raw };
   if (request.mode === "delete") return { changed: 1, value: raw, remove: true };
   const value = transformScalar(raw, request, inList);
   return sameValue(value, raw) ? { changed: 0, value: raw } : { changed: 1, value };
@@ -1917,7 +2068,7 @@ function deleteFromList(items, request) {
       changed += result.changed;
       if (result.remove) continue;
       value.push(result.value);
-    } else if (matches(item, request)) {
+    } else if (matches2(item, request)) {
       changed++;
     } else {
       value.push(item);
@@ -1925,7 +2076,7 @@ function deleteFromList(items, request) {
   }
   return changed ? { changed, value, remove: value.length === 0 } : { changed: 0, value: items };
 }
-function matches(raw, request) {
+function matches2(raw, request) {
   if (request.kind === "empty") return false;
   if (request.kind === "string") {
     return typeof raw === "string" && raw.trim() !== "" && fold(raw) === fold(request.value);
@@ -1968,8 +2119,8 @@ function coerce(kind, replacement) {
 
 // src/inline-conversion.ts
 function parts(source) {
-  const info = (0, import_obsidian5.getFrontMatterInfo)(source);
-  const raw = info.exists ? (0, import_obsidian5.parseYaml)(info.frontmatter) : {};
+  const info = (0, import_obsidian6.getFrontMatterInfo)(source);
+  const raw = info.exists ? (0, import_obsidian6.parseYaml)(info.frontmatter) : {};
   if (raw !== null && (typeof raw !== "object" || Array.isArray(raw))) throw new Error("Frontmatter must be a property mapping.");
   if (!info.exists && /^\uFEFF?---\s*(?:\r?\n|$)/.test(source)) throw new Error("Unclosed frontmatter.");
   return { body: source.slice(info.exists ? info.contentStart : 0), prefix: source.slice(0, info.exists ? info.contentStart : 0), frontmatter: raw ?? {} };
@@ -2129,8 +2280,8 @@ var InlineConverter = class {
 };
 
 // src/inline-conversion-dialog.ts
-var import_obsidian6 = require("obsidian");
-var InlineConversionModal = class extends import_obsidian6.Modal {
+var import_obsidian7 = require("obsidian");
+var InlineConversionModal = class extends import_obsidian7.Modal {
   constructor(app, options) {
     super(app);
     this.options = options;
@@ -2252,7 +2403,7 @@ ${change.afterBody.slice(0, 4e3)}` : "Inline fields kept." });
         input.disabled = true;
       });
       void this.options.apply(plan).then(() => this.close()).catch((error) => {
-        new import_obsidian6.Notice(error instanceof Error ? error.message : "Conversion failed.");
+        new import_obsidian7.Notice(error instanceof Error ? error.message : "Conversion failed.");
         invalidate();
         inspect.disabled = false;
         cancel.disabled = false;
@@ -2342,8 +2493,8 @@ var InlineEditor = class {
 };
 
 // src/inline-dialog.ts
-var import_obsidian7 = require("obsidian");
-var InlineEditModal = class extends import_obsidian7.Modal {
+var import_obsidian8 = require("obsidian");
+var InlineEditModal = class extends import_obsidian8.Modal {
   constructor(app, options) {
     super(app);
     this.options = options;
@@ -2438,7 +2589,7 @@ ${change.after}` });
       cancel.disabled = true;
       for (const input of inputs) input.disabled = true;
       void this.options.apply(plan).then(() => this.close()).catch((error) => {
-        new import_obsidian7.Notice(error instanceof Error ? error.message : "Could not edit inline properties.");
+        new import_obsidian8.Notice(error instanceof Error ? error.message : "Could not edit inline properties.");
         invalidate();
         inspect.disabled = false;
         cancel.disabled = false;
@@ -2477,7 +2628,7 @@ function applyTooltips(root, enabled) {
 }
 
 // src/main.ts
-var import_obsidian17 = require("obsidian");
+var import_obsidian18 = require("obsidian");
 
 // src/sorting.ts
 var sortOptions = {
@@ -2560,7 +2711,7 @@ function loadPinOverrides(raw) {
 }
 
 // src/property-types.ts
-var import_obsidian8 = require("obsidian");
+var import_obsidian9 = require("obsidian");
 var TYPE_ICONS = /* @__PURE__ */ new Map([
   ["text", "text"],
   ["multitext", "list"],
@@ -2585,7 +2736,7 @@ var PropertyTypeResolver = class {
   async load() {
     let raw;
     try {
-      const path = (0, import_obsidian8.normalizePath)(`${this.app.vault.configDir}/types.json`);
+      const path = (0, import_obsidian9.normalizePath)(`${this.app.vault.configDir}/types.json`);
       if (!await this.app.vault.adapter.exists(path)) {
         this.types.clear();
         return;
@@ -2628,7 +2779,7 @@ function supportsTextSplit(property, resolver) {
 }
 
 // src/value-editor.ts
-var import_obsidian9 = require("obsidian");
+var import_obsidian10 = require("obsidian");
 var ValueEditor = class {
   constructor(app, includesPath = () => true, noteEditType2 = () => "text") {
     this.app = app;
@@ -2878,7 +3029,7 @@ var ValueEditor = class {
   }
   file(path) {
     const file = this.app.vault.getAbstractFileByPath(path);
-    return file instanceof import_obsidian9.TFile ? file : void 0;
+    return file instanceof import_obsidian10.TFile ? file : void 0;
   }
   frontmatter(file) {
     return this.app.metadataCache.getFileCache(file)?.frontmatter;
@@ -2889,8 +3040,8 @@ function message(error) {
 }
 
 // src/property-rename-dialog.ts
-var import_obsidian10 = require("obsidian");
-var PropertyRenameModal = class extends import_obsidian10.Modal {
+var import_obsidian11 = require("obsidian");
+var PropertyRenameModal = class extends import_obsidian11.Modal {
   constructor(app, options) {
     super(app);
     this.options = options;
@@ -2949,7 +3100,7 @@ var PropertyRenameModal = class extends import_obsidian10.Modal {
         input.disabled = false;
         cancel.disabled = false;
         render();
-        new import_obsidian10.Notice("Could not rename properties.");
+        new import_obsidian11.Notice("Could not rename properties.");
       });
     });
     render();
@@ -2962,8 +3113,8 @@ var PropertyRenameModal = class extends import_obsidian10.Modal {
 };
 
 // src/property-delete-dialog.ts
-var import_obsidian11 = require("obsidian");
-var PropertyDeleteModal = class extends import_obsidian11.Modal {
+var import_obsidian12 = require("obsidian");
+var PropertyDeleteModal = class extends import_obsidian12.Modal {
   constructor(app, options) {
     super(app);
     this.options = options;
@@ -3007,7 +3158,7 @@ var PropertyDeleteModal = class extends import_obsidian11.Modal {
       void this.options.apply(this.displayed).then(() => this.close()).catch(() => {
         this.busy = false;
         cancel.disabled = false;
-        new import_obsidian11.Notice("Could not delete properties.");
+        new import_obsidian12.Notice("Could not delete properties.");
         render();
       });
     });
@@ -3020,8 +3171,8 @@ var PropertyDeleteModal = class extends import_obsidian11.Modal {
 };
 
 // src/value-dialog.ts
-var import_obsidian12 = require("obsidian");
-var ValueEditModal = class extends import_obsidian12.Modal {
+var import_obsidian13 = require("obsidian");
+var ValueEditModal = class extends import_obsidian13.Modal {
   constructor(app, options) {
     super(app);
     this.options = options;
@@ -3140,7 +3291,7 @@ var ValueEditModal = class extends import_obsidian12.Modal {
       if (this.select) this.select.disabled = false;
       this.applyButton.textContent = this.applyLabel(this.displayed?.total ?? 0);
       this.updatePreview();
-      new import_obsidian12.Notice("Could not update property values.");
+      new import_obsidian13.Notice("Could not update property values.");
     }
   }
 };
@@ -3163,7 +3314,7 @@ function el(parent, tag, cls = "", text = "") {
 }
 
 // src/note-value-dialog.ts
-var import_obsidian13 = require("obsidian");
+var import_obsidian14 = require("obsidian");
 
 // src/note-value-input.ts
 function createNoteValueInput(parent, options, changed) {
@@ -3274,7 +3425,7 @@ function createNoteValueInput(parent, options, changed) {
 }
 
 // src/note-value-dialog.ts
-var NoteValueModal = class extends import_obsidian13.Modal {
+var NoteValueModal = class extends import_obsidian14.Modal {
   constructor(app, options) {
     super(app);
     this.options = options;
@@ -3363,7 +3514,7 @@ var NoteValueModal = class extends import_obsidian13.Modal {
         editor.setDisabled(false);
         cancel.disabled = false;
         render();
-        new import_obsidian13.Notice("Could not change property values. Review the preview before retrying.");
+        new import_obsidian14.Notice("Could not change property values. Review the preview before retrying.");
       });
     });
     render();
@@ -3474,7 +3625,7 @@ var InlineIndex = class {
 };
 
 // src/view-picker.ts
-var import_obsidian14 = require("obsidian");
+var import_obsidian15 = require("obsidian");
 var ViewPicker = class {
   constructor(parent, change, showTooltips = () => true) {
     this.change = change;
@@ -3525,7 +3676,7 @@ var ViewPicker = class {
     };
     this.button = parent.createEl("button", { cls: "pv-profile-select", attr: { type: "button", "aria-label": "Property view", "aria-haspopup": "listbox", "aria-expanded": "false" } });
     this.label = this.button.createSpan({ cls: "pv-profile-label" });
-    (0, import_obsidian14.setIcon)(this.button.createSpan({ cls: "pv-profile-chevron" }), "chevron-down");
+    (0, import_obsidian15.setIcon)(this.button.createSpan({ cls: "pv-profile-chevron" }), "chevron-down");
     this.button.addEventListener("click", () => this.popup ? this.close() : this.open());
     this.button.addEventListener("keydown", (event) => {
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -3621,7 +3772,7 @@ var ViewPicker = class {
 };
 
 // src/filter-note-list.ts
-var import_obsidian15 = require("obsidian");
+var import_obsidian16 = require("obsidian");
 var nextListId = 0;
 var batchSize = 200;
 function noteRows(paths, descending = false) {
@@ -3690,7 +3841,7 @@ var FilterNoteList = class {
   openNote(path, event) {
     const file = this.app.vault.getFileByPath(path);
     if (!file) return;
-    void this.app.workspace.getLeaf(import_obsidian15.Keymap.isModEvent(event)).openFile(file).catch(() => new import_obsidian15.Notice("Could not open this note. It may have been moved or deleted."));
+    void this.app.workspace.getLeaf(import_obsidian16.Keymap.isModEvent(event)).openFile(file).catch(() => new import_obsidian16.Notice("Could not open this note. It may have been moved or deleted."));
   }
   render() {
     const active = this.panel.ownerDocument.activeElement;
@@ -3706,7 +3857,7 @@ var FilterNoteList = class {
     this.toggle.setAttribute("aria-expanded", String(this.open && n > 0));
     this.toggle.setAttribute("aria-label", `${this.open ? "Hide" : "Show"} ${n} filtered ${n === 1 ? "note" : "notes"}`);
     this.toggle.title = this.open ? "Hide matching notes" : "Show matching notes";
-    (0, import_obsidian15.setIcon)(this.icon, this.open ? "chevron-up" : "chevron-down");
+    (0, import_obsidian16.setIcon)(this.icon, this.open ? "chevron-up" : "chevron-down");
     applyTooltips(this.toggle, this.showTooltips());
     this.panel.hidden = !this.open || !n;
     this.panel.parentElement?.classList.toggle("pv-filter-notes-open", !this.panel.hidden);
@@ -3727,7 +3878,7 @@ var FilterNoteList = class {
       button.setAttribute("aria-label", `Open ${row.name}${row.folder ? ` in ${row.folder}` : ""}`);
       const icon = button.createSpan({ cls: "pv-icon" });
       icon.setAttribute("aria-hidden", "true");
-      (0, import_obsidian15.setIcon)(icon, "file-text");
+      (0, import_obsidian16.setIcon)(icon, "file-text");
       button.createSpan({ cls: "pv-filter-note-name", text: row.name });
       if (row.folder) button.createSpan({ cls: "pv-filter-note-folder", text: row.folder });
       button.addEventListener("click", (event) => this.openNote(row.path, event));
@@ -3876,7 +4027,7 @@ function attachNoteMenu(element, open) {
 }
 
 // src/explorer-counts/explorer-counts.ts
-var import_obsidian16 = require("obsidian");
+var import_obsidian17 = require("obsidian");
 
 // src/explorer-counts/counting.ts
 var ROOT_PATH = "/";
@@ -4097,7 +4248,7 @@ var ExplorerCounts = class {
     this.failed = true;
     console.error("[Supercharged Properties] Folder counts stopped after an error", error);
     this.stop();
-    new import_obsidian16.Notice("Folder counts were turned off for this session because the File explorer could not be updated.");
+    new import_obsidian17.Notice("Folder counts were turned off for this session because the File explorer could not be updated.");
     this.options.onFailure?.(error);
   }
 };
@@ -4187,7 +4338,7 @@ function normalizeExplorerCounts(raw) {
 // src/main.ts
 var VIEW = "supercharged-properties";
 var defaults = { ...bulkSettings({}), showTooltips: true, inlineViews: loadViewState(null), showInlineProperties: false, counts: true, sort: "name", hidden: "", excludedFolders: "", expanded: [], pinned: [], scope: null, profiles: [], activeProfile: null };
-var SuperchargedPropertiesPlugin = class extends import_obsidian17.Plugin {
+var SuperchargedPropertiesPlugin = class extends import_obsidian18.Plugin {
   constructor() {
     super(...arguments);
     this.index = new PropertyIndex();
@@ -4250,7 +4401,7 @@ var SuperchargedPropertiesPlugin = class extends import_obsidian17.Plugin {
     this.addCommand({ id: "undo-inline-edit", name: "Undo last inline property edit", checkCallback: (checking) => {
       if (!this.inlineEditor.canUndo()) return false;
       if (!checking) void this.inlineEditor.undo().then((result) => {
-        new import_obsidian17.Notice(`Restored ${result.updated} notes; skipped ${result.skipped}; ${result.failed} failed.`);
+        new import_obsidian18.Notice(`Restored ${result.updated} notes; skipped ${result.skipped}; ${result.failed} failed.`);
         this.rebuild(true);
       });
       return true;
@@ -4264,7 +4415,7 @@ var SuperchargedPropertiesPlugin = class extends import_obsidian17.Plugin {
     }));
     this.registerEvent(this.app.metadataCache.on("resolved", () => this.scheduleRebuild()));
     this.registerEvent(this.app.vault.on("create", (file) => {
-      if (file instanceof import_obsidian17.TFile && file.extension === "md" && this.includesPath(file.path)) {
+      if (file instanceof import_obsidian18.TFile && file.extension === "md" && this.includesPath(file.path)) {
         this.inline.update(file);
         const cache = this.app.metadataCache.getFileCache(file);
         if (cache) {
@@ -4274,17 +4425,17 @@ var SuperchargedPropertiesPlugin = class extends import_obsidian17.Plugin {
       }
     }));
     this.registerEvent(this.app.vault.on("modify", (file) => {
-      if (file instanceof import_obsidian17.TFile) this.inline.update(file);
+      if (file instanceof import_obsidian18.TFile) this.inline.update(file);
     }));
     this.registerEvent(this.app.vault.on("delete", (file) => {
-      if (file instanceof import_obsidian17.TFile) {
+      if (file instanceof import_obsidian18.TFile) {
         this.index.remove(file.path);
         this.inline.remove(file.path);
         this.refresh();
       } else this.scheduleRebuild();
     }));
     this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
-      if (file instanceof import_obsidian17.TFile) {
+      if (file instanceof import_obsidian18.TFile) {
         this.index.remove(oldPath);
         this.inline.remove(oldPath);
         this.inline.update(file);
@@ -4367,27 +4518,27 @@ var SuperchargedPropertiesPlugin = class extends import_obsidian17.Plugin {
   save() {
     const snapshot = JSON.parse(JSON.stringify(this.prefs));
     this.saveQueue = this.saveQueue.then(() => this.saveData(snapshot)).catch(() => {
-      new import_obsidian17.Notice("Could not save Supercharged Properties settings. Check vault permissions and available storage.");
+      new import_obsidian18.Notice("Could not save Supercharged Properties settings. Check vault permissions and available storage.");
     });
     this.refresh();
     return this.saveQueue;
   }
   async applyValueEdit(preview, verb = "Updated") {
     const result = await this.valueEditor.apply(preview);
-    new import_obsidian17.Notice(`${verb} ${result.updated} notes; skipped ${result.unchanged} changed notes; ${result.failures.length} failed. Undo last property edit is available in the command palette.`, 1e4);
-    for (const failure of result.failures) new import_obsidian17.Notice(`${failure.path}: ${failure.message}`, 1e4);
+    new import_obsidian18.Notice(`${verb} ${result.updated} notes; skipped ${result.unchanged} changed notes; ${result.failures.length} failed. Undo last property edit is available in the command palette.`, 1e4);
+    for (const failure of result.failures) new import_obsidian18.Notice(`${failure.path}: ${failure.message}`, 1e4);
     this.rebuild();
   }
   async undoValueEdit() {
     const result = await this.valueEditor.undo();
-    new import_obsidian17.Notice(`Restored ${result.restored} notes; skipped ${result.skipped} later edits; ${result.failures.length} failed.`, 1e4);
-    for (const failure of result.failures) new import_obsidian17.Notice(`${failure.path}: ${failure.message}`, 1e4);
+    new import_obsidian18.Notice(`Restored ${result.restored} notes; skipped ${result.skipped} later edits; ${result.failures.length} failed.`, 1e4);
+    for (const failure of result.failures) new import_obsidian18.Notice(`${failure.path}: ${failure.message}`, 1e4);
     this.rebuild();
   }
   openBulkProperties(mode, scope) {
     const fileAt = (path) => {
       const file = this.app.vault.getAbstractFileByPath(path);
-      return file instanceof import_obsidian17.TFile && file.extension.toLowerCase() === "md" ? file : void 0;
+      return file instanceof import_obsidian18.TFile && file.extension.toLowerCase() === "md" ? file : void 0;
     };
     const frontmatter = (path) => {
       const file = fileAt(path);
@@ -4420,7 +4571,7 @@ var SuperchargedPropertiesPlugin = class extends import_obsidian17.Plugin {
       preview: (options, selected) => this.inlineConverter.preview(options, selected),
       apply: async (plan) => {
         const result = await this.inlineConverter.apply(plan);
-        new import_obsidian17.Notice(`Converted ${result.updated} notes; skipped ${result.skipped}; ${result.failures.length} failed.${result.failures.length ? " " + result.failures.join("\n") : ""}`);
+        new import_obsidian18.Notice(`Converted ${result.updated} notes; skipped ${result.skipped}; ${result.failures.length} failed.${result.failures.length ? " " + result.failures.join("\n") : ""}`);
         this.rebuild(true);
       }
     }).open();
@@ -4440,7 +4591,7 @@ var SuperchargedPropertiesPlugin = class extends import_obsidian17.Plugin {
           Object.assign(state, { scope: prefs.scope, pinned: prefs.pinned, hidden: prefs.hidden });
           await this.save();
         }
-        new import_obsidian17.Notice(`Updated ${result.updated} notes; skipped ${result.skipped}; ${result.failed} failed. Use Undo last inline property edit to restore the last batch.`, 1e4);
+        new import_obsidian18.Notice(`Updated ${result.updated} notes; skipped ${result.skipped}; ${result.failed} failed. Use Undo last inline property edit to restore the last batch.`, 1e4);
         this.rebuild(true);
       }
     }).open();
@@ -4455,8 +4606,8 @@ var SuperchargedPropertiesPlugin = class extends import_obsidian17.Plugin {
           includeRenamedProperty(this.prefs, preview.source, preview.target);
           await this.save();
         }
-        new import_obsidian17.Notice(`Renamed in ${result.updated} notes; skipped ${preview.conflicts.length + result.unchanged}; ${result.failures.length} failed. Use Undo last property edit to restore the last batch.`, 1e4);
-        for (const failure of result.failures) new import_obsidian17.Notice(`${failure.path}: ${failure.message}`, 1e4);
+        new import_obsidian18.Notice(`Renamed in ${result.updated} notes; skipped ${preview.conflicts.length + result.unchanged}; ${result.failures.length} failed. Use Undo last property edit to restore the last batch.`, 1e4);
+        for (const failure of result.failures) new import_obsidian18.Notice(`${failure.path}: ${failure.message}`, 1e4);
         this.rebuild();
       }
     }).open();
@@ -4467,8 +4618,8 @@ var SuperchargedPropertiesPlugin = class extends import_obsidian17.Plugin {
       preview: () => this.valueEditor.previewPropertyDelete(property.id, property.paths),
       apply: async (preview) => {
         const result = await this.valueEditor.apply(preview);
-        new import_obsidian17.Notice(`Deleted ${property.label} from ${result.updated} notes; skipped ${preview.conflicts.length + result.unchanged}; ${result.failures.length} failed. Use Undo last property edit to restore the last batch.`, 1e4);
-        for (const failure of result.failures) new import_obsidian17.Notice(`${failure.path}: ${failure.message}`, 1e4);
+        new import_obsidian18.Notice(`Deleted ${property.label} from ${result.updated} notes; skipped ${preview.conflicts.length + result.unchanged}; ${result.failures.length} failed. Use Undo last property edit to restore the last batch.`, 1e4);
+        for (const failure of result.failures) new import_obsidian18.Notice(`${failure.path}: ${failure.message}`, 1e4);
         this.rebuild();
       }
     }).open();
@@ -4497,8 +4648,8 @@ var SuperchargedPropertiesPlugin = class extends import_obsidian17.Plugin {
         await this.typeResolver.load();
         const result = await this.valueEditor.apply(preview);
         const action = preview.changes.some((change) => change.remove) ? "Removed property from" : "Updated";
-        new import_obsidian17.Notice(`${action} ${result.updated} notes; ${preview.unchanged} already matched; skipped ${preview.conflicts.length + result.unchanged}; ${result.failures.length} failed. Undo last property edit is available for successful changes.`, 1e4);
-        for (const failure of result.failures) new import_obsidian17.Notice(`${failure.path}: ${failure.message}`, 1e4);
+        new import_obsidian18.Notice(`${action} ${result.updated} notes; ${preview.unchanged} already matched; skipped ${preview.conflicts.length + result.unchanged}; ${result.failures.length} failed. Undo last property edit is available for successful changes.`, 1e4);
+        for (const failure of result.failures) new import_obsidian18.Notice(`${failure.path}: ${failure.message}`, 1e4);
         this.rebuild();
         complete();
       }
@@ -4515,7 +4666,7 @@ var SuperchargedPropertiesPlugin = class extends import_obsidian17.Plugin {
       preview: (edit) => edit.mode === "split" && !supportsTextSplit(property, this.typeResolver) ? { total: 0, changes: [] } : this.valueEditor.preview(edit, node.paths),
       apply: (preview) => {
         if (mode === "split" && !supportsTextSplit(property, this.typeResolver)) {
-          new import_obsidian17.Notice("Split into list is only available for text properties.");
+          new import_obsidian18.Notice("Split into list is only available for text properties.");
           return Promise.resolve();
         }
         return this.applyValueEdit(preview, mode === "delete" ? "Deleted from" : "Updated");
@@ -4539,7 +4690,7 @@ var SuperchargedPropertiesPlugin = class extends import_obsidian17.Plugin {
 function el2(parent, tag, cls = "", text = "") {
   return parent.createEl(tag, { cls, text });
 }
-var PropertiesView = class extends import_obsidian17.ItemView {
+var PropertiesView = class extends import_obsidian18.ItemView {
   constructor(leaf, plugin) {
     super(leaf);
     this.plugin = plugin;
@@ -4555,6 +4706,7 @@ var PropertiesView = class extends import_obsidian17.ItemView {
     this.filter = null;
     this.inlineView = false;
     this.inlineExpanded = [];
+    this.filtersCollapsed = false;
     this.orderDisposers = [];
     this.orderDragging = false;
     this.orderRenderPending = false;
@@ -4592,7 +4744,7 @@ var PropertiesView = class extends import_obsidian17.ItemView {
     this.searchHeader = el2(toolbar, "div", "pv-search-header");
     this.searchHeader.hidden = true;
     const search = el2(this.searchHeader, "div", "pv-search");
-    (0, import_obsidian17.setIcon)(el2(search, "span", "pv-icon"), "search");
+    (0, import_obsidian18.setIcon)(el2(search, "span", "pv-icon"), "search");
     this.input = el2(search, "input", "pv-filter");
     this.input.type = "search";
     this.input.placeholder = "Find properties, values, notes\u2026";
@@ -4679,14 +4831,17 @@ var PropertiesView = class extends import_obsidian17.ItemView {
       void this.plugin.save();
       this.render();
     });
+    this.iconButton(actions, "Add value filter", "filter", () => this.editCondition());
     this.searchToggle = this.iconButton(actions, "Toggle search", "search", () => this.toggleSearch(this.searchHeader.hidden));
     this.searchToggle.setAttribute("aria-expanded", "false");
     this.scopePanel = el2(toolbar, "div", "pv-scope-panel");
     this.scopePanel.hidden = true;
     this.filterBar = el2(this.contentEl, "div", "pv-filter-bar");
     this.filterBar.hidden = true;
-    this.filterLabel = el2(this.filterBar, "span", "pv-filter-label");
+    this.filterControls = el2(this.filterBar, "div", "pv-filter-controls");
+    this.renderedFilter = void 0;
     const filterActions = el2(this.filterBar, "div", "pv-filter-actions");
+    this.button(filterActions, "+ Add filter", "Add filter", () => this.editCondition());
     const clearFilter = this.button(filterActions, "Clear", "Clear property filter", () => this.setFilter(null));
     const filterNotes = el2(this.contentEl, "div", "pv-filter-notes");
     this.filterNoteList = new FilterNoteList(this.app, filterActions, filterNotes, clearFilter, this, VIEW, () => this.plugin.prefs.showTooltips !== false);
@@ -4767,7 +4922,7 @@ var PropertiesView = class extends import_obsidian17.ItemView {
     }
   }
   openSearchScopeMenu() {
-    const menu = new import_obsidian17.Menu();
+    const menu = new import_obsidian18.Menu();
     for (const [value, label] of [["any", "Search everything"], ["key", "Property names"], ["value", "Values"], ["note", "Note names / paths"]]) {
       menu.addItem((item) => item.setTitle(label).setChecked(this.searchScope === value).onClick(() => {
         this.searchScope = value;
@@ -4792,11 +4947,11 @@ var PropertiesView = class extends import_obsidian17.ItemView {
   iconButton(parent, title, icon, run) {
     const button = this.button(parent, "", title, run);
     button.className = "pv-icon-button";
-    (0, import_obsidian17.setIcon)(button, icon);
+    (0, import_obsidian18.setIcon)(button, icon);
     return button;
   }
   openSortMenu() {
-    const menu = new import_obsidian17.Menu();
+    const menu = new import_obsidian18.Menu();
     for (const [value, label] of Object.entries(sortOptions)) {
       menu.addItem((item) => item.setTitle(label).setChecked(this.plugin.prefs.sort === value).onClick(() => {
         this.orderSession = void 0;
@@ -4853,7 +5008,7 @@ var PropertiesView = class extends import_obsidian17.ItemView {
     this.orderSession = { target, field, original: target[field] ? [...target[field]] : void 0, previousSort: this.plugin.prefs.lastAutomaticSort };
     this.plugin.prefs.sort = "manual";
     if (!this.manualHintShown) {
-      new import_obsidian17.Notice("Drag the handle or use the property menu to reorder.");
+      new import_obsidian18.Notice("Drag the handle or use the property menu to reorder.");
       this.manualHintShown = true;
     }
     void this.plugin.save();
@@ -5018,7 +5173,7 @@ var PropertiesView = class extends import_obsidian17.ItemView {
     this.folderRow = el2(this.scopePanel, "div", "pv-folder-row");
     this.renderFolders();
     const search = el2(this.scopePanel, "div", "pv-search pv-picker-search");
-    (0, import_obsidian17.setIcon)(el2(search, "span", "pv-icon"), "search");
+    (0, import_obsidian18.setIcon)(el2(search, "span", "pv-icon"), "search");
     const input = el2(search, "input", "pv-filter");
     input.type = "search";
     input.placeholder = "Find a property\u2026";
@@ -5097,30 +5252,30 @@ var PropertiesView = class extends import_obsidian17.ItemView {
     const folders = normalizeFolders(prefs.folders);
     if (action === "new" || action === "update") {
       if (!keys.length && !(prefs.scope === null && folders.length)) {
-        new import_obsidian17.Notice("Please select at least one property.");
+        new import_obsidian18.Notice("Please select at least one property.");
         return;
       }
       if (!folders.length && (prefs.scope === null || sameKeys(keys, [...this.sourceIndex().properties.keys()]))) {
-        new import_obsidian17.Notice(this.inlineView ? "Inline Properties View already exists." : "All properties View already exists.");
+        new import_obsidian18.Notice(this.inlineView ? "Inline Properties View already exists." : "All properties View already exists.");
         return;
       }
     }
     if (action === "new" || action === "rename") {
       if (!name) {
-        new import_obsidian17.Notice("Enter a name for this view.");
+        new import_obsidian18.Notice("Enter a name for this view.");
         this.profileName.focus();
         return;
       }
       if (fold(name) === "all properties") {
-        new import_obsidian17.Notice("All properties View already exists.");
+        new import_obsidian18.Notice("All properties View already exists.");
         return;
       }
       if (fold(name) === "inline properties") {
-        new import_obsidian17.Notice("Inline Properties is a built-in view. Choose another name.");
+        new import_obsidian18.Notice("Inline Properties is a built-in view. Choose another name.");
         return;
       }
       if (prefs.profiles.some((profile) => fold(profile.name) === fold(name) && (action === "new" || profile !== active))) {
-        new import_obsidian17.Notice("A view with that name already exists.");
+        new import_obsidian18.Notice("A view with that name already exists.");
         return;
       }
     }
@@ -5156,7 +5311,7 @@ var PropertiesView = class extends import_obsidian17.ItemView {
     this.scopeChoices.replaceChildren();
     const choices = new Map([...index.properties.values()].map((property) => [property.id, property]));
     for (const key of this.folders.length ? [] : this.viewPrefs.scope ?? []) {
-      if (key !== this.filter?.property && !choices.has(key)) choices.set(key, { id: key, label: key, paths: /* @__PURE__ */ new Set(), values: /* @__PURE__ */ new Map() });
+      if (!this.filter?.conditions.some((c) => c.property === key) && !choices.has(key)) choices.set(key, { id: key, label: key, paths: /* @__PURE__ */ new Set(), values: /* @__PURE__ */ new Map() });
     }
     const properties = this.sorted(choices.values()).filter((property) => fold(property.label).includes(fold(this.scopeQuery)));
     for (const property of properties) {
@@ -5200,6 +5355,71 @@ var PropertiesView = class extends import_obsidian17.ItemView {
     this.renderPathMatches?.set(node, paths);
     return paths;
   }
+  editCondition(i = this.filter?.conditions.length ?? 0) {
+    const inline = this.inlineView;
+    const filter = this.filter;
+    new ValueFilterDialog(this.app, this.sourceIndex(), filter?.conditions[i], (condition) => {
+      if (filter !== this.filter || inline !== this.inlineView) {
+        new import_obsidian18.Notice("The view changed. Open the filter again.");
+        return;
+      }
+      this.updateCondition(i, condition);
+    }).open();
+  }
+  updateCondition(i, next) {
+    if (next && this.filter?.conditions.some((c, j) => i !== j && c.property === next.property && c.operator === next.operator && (!("value" in c) || "value" in next && c.value === next.value))) {
+      new import_obsidian18.Notice("This filter already exists.");
+      return;
+    }
+    this.filtersCollapsed = false;
+    this.setFilter(changeCondition(this.filter, i, next));
+  }
+  renderFilters() {
+    const filter = this.filter;
+    this.filterBar.hidden = !filter;
+    if (filter === this.renderedFilter) return;
+    this.renderedFilter = filter;
+    const controls = this.filterControls;
+    controls.replaceChildren();
+    if (!filter) return;
+    const multiple = filter.conditions.length > 1;
+    const header = el2(controls, "div", "pv-condition-row");
+    const list = el2(controls, "div", "pv-condition-list");
+    if (multiple) {
+      const mode = filter.mode === "any" ? "Any (OR)" : "All (AND)";
+      const toggle = this.button(header, "", "Toggle filter conditions", () => {
+        this.filtersCollapsed = !this.filtersCollapsed;
+        refresh();
+      });
+      const modes = el2(header, "div", "pv-match-mode");
+      const refresh = () => {
+        toggle.setAttribute("aria-expanded", String(!this.filtersCollapsed));
+        toggle.textContent = (this.filtersCollapsed ? "\u25B8 " : "\u25BE ") + filter.conditions.length + " filters" + (this.filtersCollapsed ? " \xB7 " + mode : "");
+        list.hidden = modes.hidden = this.filtersCollapsed;
+      };
+      for (const match of ["any", "all"]) {
+        const label = match === "any" ? "Any (OR)" : "All (AND)";
+        const button = this.button(modes, label, "Match " + label, () => {
+          this.setFilter({ ...filter, mode: match, manual: true });
+          controls.querySelector('[aria-pressed="true"]')?.focus();
+        });
+        button.setAttribute("aria-pressed", String(filter.mode === match));
+      }
+      refresh();
+    } else header.hidden = true;
+    filter.conditions.forEach((condition, i) => {
+      const row = el2(list, "div", "pv-condition-row");
+      const description = condition.propertyLabel + " " + condition.operator + ("label" in condition ? " " + condition.label : "");
+      const edit = () => this.editCondition(i);
+      const label = el2(row, "div", "pv-filter-label");
+      this.button(label, condition.propertyLabel, "Edit filter " + description, edit);
+      if ("value" in condition) {
+        this.button(label, condition.operator, "Negate filter " + description, () => this.updateCondition(i, { ...condition, operator: condition.operator === "is" ? "is not" : "is" })).className = "pv-condition-op";
+        this.button(label, condition.label, "Edit value for " + description, edit);
+      } else this.button(label, condition.operator, "Edit condition " + description, edit).className = "pv-condition-op";
+      this.iconButton(row, "Remove filter " + description, "x", () => this.updateCondition(i));
+    });
+  }
   setFilter(filter) {
     this.filter = filter;
     this.filterNoteList.reset();
@@ -5212,7 +5432,7 @@ var PropertiesView = class extends import_obsidian17.ItemView {
     return normalizeFolders(this.viewPrefs.folders);
   }
   selectedFolderPaths() {
-    return this.folders.length ? folderPaths(this.sourceIndex().paths(), this.folders, excludedFolders(this.plugin.prefs.excludedFolders ?? "")) : null;
+    return this.folders.length ? folderPaths(this.filter ? this.sourceIndex().indexedPaths() : this.sourceIndex().paths(), this.folders, excludedFolders(this.plugin.prefs.excludedFolders ?? "")) : null;
   }
   setFolders(folders) {
     const normalized2 = normalizeFolders(folders);
@@ -5227,7 +5447,7 @@ var PropertiesView = class extends import_obsidian17.ItemView {
   addFolder() {
     const items = () => folderChoices(this.app.vault.getAllFolders().map((folder) => folder.path), this.folders, excludedFolders(this.plugin.prefs.excludedFolders ?? ""));
     const choose = (path) => this.setFolders([...this.folders, path]);
-    class FolderSuggest extends import_obsidian17.FuzzySuggestModal {
+    class FolderSuggest extends import_obsidian18.FuzzySuggestModal {
       getItems() {
         return items();
       }
@@ -5275,7 +5495,7 @@ var PropertiesView = class extends import_obsidian17.ItemView {
     }
   }
   filterPaths() {
-    const values = this.filter ? this.sourceIndex().properties.get(this.filter.property)?.values.get(this.filter.value)?.paths ?? /* @__PURE__ */ new Set() : null;
+    const values = this.filter ? matchingNotes(this.sourceIndex(), this.filter) : null;
     return intersectPaths(this.selectedFolderPaths(), values);
   }
   sourceIndex() {
@@ -5286,7 +5506,7 @@ var PropertiesView = class extends import_obsidian17.ItemView {
   }
   activeIndex(paths = this.filterPaths()) {
     const source = this.sourceIndex();
-    return paths ? source.scoped(paths, this.filter?.property) : source;
+    return paths ? source.scoped(paths, this.filter ? new Set(this.filter.conditions.map((c) => c.property)) : void 0) : source;
   }
   render() {
     if (!this.body) return;
@@ -5342,6 +5562,9 @@ var PropertiesView = class extends import_obsidian17.ItemView {
     this.sortButton.title = `Sort: ${sortOptions[this.plugin.prefs.sort]}`;
     let visible = 0;
     const searchPaths = /* @__PURE__ */ new Set();
+    if (this.filter && this.query && (this.searchScope === "note" || this.searchScope === "any")) {
+      for (const path of valuePaths ?? []) if (this.matches(path, "note")) searchPaths.add(path);
+    }
     this.visibleKeys = [];
     for (const property of properties) {
       const keyMatches = !this.query || this.matches(property.label, "key");
@@ -5422,16 +5645,11 @@ var PropertiesView = class extends import_obsidian17.ItemView {
     this.expandToggle.setAttribute("aria-label", toggleLabel);
     this.expandToggle.setAttribute("aria-pressed", String(this.allExpanded));
     this.expandToggle.disabled = this.visibleKeys.length === 0;
-    (0, import_obsidian17.setIcon)(this.expandToggle, this.allExpanded ? "fold-vertical" : "list-tree");
+    (0, import_obsidian18.setIcon)(this.expandToggle, this.allExpanded ? "fold-vertical" : "list-tree");
     const displayedPaths = (this.filter || this.folders.length) && this.query ? searchPaths : valuePaths;
     const n = displayedPaths?.size ?? 0;
     const noteCount = `${n} ${n === 1 ? "note" : "notes"}`;
-    this.filterBar.hidden = !this.filter;
-    if (this.filter) {
-      const text = `Filtered by ${this.filter.propertyLabel} = ${this.filter.label}`;
-      this.filterLabel.textContent = text;
-      this.filterLabel.title = this.filterBar.title = text;
-    }
+    this.renderFilters();
     this.filterNoteList.update(this.filter ? displayedPaths : null, !!this.query && !!valuePaths?.size);
     this.summary.textContent = `${visible} properties \xB7 ${this.filter || this.folders.length ? `Filtered (${noteCount})` : scope === null ? "Entire vault" : "Custom selection"}`;
     if (this.inlineView) {
@@ -5461,10 +5679,10 @@ var PropertiesView = class extends import_obsidian17.ItemView {
       const icon = el2(button, "span", "pv-icon pv-type-icon");
       icon.title = `Type: ${type}`;
       icon.setAttribute("aria-hidden", "true");
-      (0, import_obsidian17.setIcon)(icon, this.inlineView ? "text" : this.plugin.typeResolver.iconFor(property));
+      (0, import_obsidian18.setIcon)(icon, this.inlineView ? "text" : this.plugin.typeResolver.iconFor(property));
     }
     el2(button, "span", "pv-label", node.label);
-    if (isKey && this.effectivePins().has(property.id)) (0, import_obsidian17.setIcon)(el2(button, "span", "pv-pin"), "pin");
+    if (isKey && this.effectivePins().has(property.id)) (0, import_obsidian18.setIcon)(el2(button, "span", "pv-pin"), "pin");
     if (!isKey) {
       const kind = JSON.parse(node.id)[0];
       if (kind !== "string") el2(button, "span", "pv-kind", kind);
@@ -5530,7 +5748,7 @@ var PropertiesView = class extends import_obsidian17.ItemView {
           Array.from(this.body.querySelectorAll(".pv-file")).find((note) => note.dataset.pvFocus === next.row)?.focus();
         });
       }
-      (0, import_obsidian17.setIcon)(el2(button, "span", "pv-icon"), "file-text");
+      (0, import_obsidian18.setIcon)(el2(button, "span", "pv-icon"), "file-text");
       el2(button, "span", "pv-note-name", path.split("/").pop()?.replace(/\.md$/, "") ?? path);
       const folder = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
       if (folder) el2(button, "small", "pv-note-path", folder);
@@ -5559,7 +5777,7 @@ var PropertiesView = class extends import_obsidian17.ItemView {
         this.selectedNotes = void 0;
         this.render();
         const file = this.app.vault.getAbstractFileByPath(path);
-        if (file instanceof import_obsidian17.TFile) void this.app.workspace.getLeaf(event.ctrlKey || event.metaKey).openFile(file).catch(() => new import_obsidian17.Notice("Unable to open note."));
+        if (file instanceof import_obsidian18.TFile) void this.app.workspace.getLeaf(event.ctrlKey || event.metaKey).openFile(file).catch(() => new import_obsidian18.Notice("Unable to open note."));
       });
     }
     if (paths.length > limit) this.button(notes, "Show more notes", "Show 100 more notes", () => {
@@ -5623,7 +5841,7 @@ var PropertiesView = class extends import_obsidian17.ItemView {
     });
   }
   showNoteMenu(point, property, path, row) {
-    const menu = new import_obsidian17.Menu();
+    const menu = new import_obsidian18.Menu();
     const selection = this.selectedNotes;
     const paths = selection?.property === property.id && selection.paths.has(path) ? [...selection.paths] : [path];
     menu.addItem((item) => item.setTitle(`Change ${property.label}\u2026`).setIcon("pencil").onClick(() => {
@@ -5649,9 +5867,9 @@ var PropertiesView = class extends import_obsidian17.ItemView {
   async copy(text) {
     try {
       await this.contentEl.ownerDocument.defaultView.navigator.clipboard.writeText(text);
-      new import_obsidian17.Notice("Copied to clipboard.");
+      new import_obsidian18.Notice("Copied to clipboard.");
     } catch {
-      new import_obsidian17.Notice("Clipboard unavailable.");
+      new import_obsidian18.Notice("Clipboard unavailable.");
     }
   }
   async search(property, node) {
@@ -5670,27 +5888,27 @@ var PropertiesView = class extends import_obsidian17.ItemView {
       if (typeof view.setQuery !== "function") {
         created?.detach();
         created = null;
-        new import_obsidian17.Notice("Enable the Search core plugin to use Open in Search.");
+        new import_obsidian18.Notice("Enable the Search core plugin to use Open in Search.");
         return;
       }
       view.setQuery(query);
       created = null;
-      if (this.inlineView) new import_obsidian17.Notice("Inline Search matches text on the same line and can include code examples or other fields.");
+      if (this.inlineView) new import_obsidian18.Notice("Inline Search matches text on the same line and can include code examples or other fields.");
       if (!this.inlineView && node !== property && JSON.parse(node.id)[0] === "empty") {
-        new import_obsidian17.Notice("Search matches null properties; the local empty row also includes blank strings and empty lists.");
+        new import_obsidian18.Notice("Search matches null properties; the local empty row also includes blank strings and empty lists.");
       }
     } catch {
       if (created) {
         created.detach();
         created = null;
-        new import_obsidian17.Notice("Enable the Search core plugin to use Open in Search.");
+        new import_obsidian18.Notice("Enable the Search core plugin to use Open in Search.");
         return;
       }
-      new import_obsidian17.Notice("Could not open Search. Your notes remain available in the property tree.");
+      new import_obsidian18.Notice("Could not open Search. Your notes remain available in the property tree.");
     }
   }
   showMenu(event, property, node) {
-    const menu = new import_obsidian17.Menu();
+    const menu = new import_obsidian18.Menu();
     menu.addItem((item) => item.setTitle("Open in Search").setIcon("search").onClick(() => {
       void this.search(property, node);
     }));
@@ -5725,7 +5943,7 @@ ${property.label}`;
 ${property.label}`;
         void this.plugin.save();
         this.render();
-        new import_obsidian17.Notice("Property hidden. Restore it in Supercharged Properties settings.");
+        new import_obsidian18.Notice("Property hidden. Restore it in Supercharged Properties settings.");
       }));
     }
     if (this.inlineView) menu.addItem((item) => item.setTitle("Convert to YAML property\u2026").setIcon("arrow-right-left").onClick(() => {
@@ -5734,9 +5952,9 @@ ${property.label}`;
     }));
     if (this.inlineView) menu.addItem((item) => item.setTitle(node === property ? "Replace selected values\u2026" : "Rename value\u2026").setIcon("pencil").onClick(() => this.plugin.editInline(property, "replace-values", node === property ? void 0 : node)));
     if (node !== property) {
-      menu.addItem((item) => item.setTitle("Filter by Value").setIcon("filter").onClick(() => {
-        this.setFilter({ property: property.id, value: node.id, propertyLabel: property.label, label: node.label });
-      }));
+      for (const exclude of [false, true]) {
+        menu.addItem((item) => item.setTitle(exclude ? "Exclude this Value" : "Filter by Value").setIcon(exclude ? "filter-x" : "filter").onClick(() => this.updateCondition(this.filter?.conditions.length ?? 0, fromValue(property, node, exclude))));
+      }
       const [kind] = JSON.parse(node.id);
       const addEdit = (title, mode, icon = "pencil") => menu.addItem((item) => item.setTitle(title).setIcon(icon).onClick(() => this.plugin.editValue(property, node, mode)));
       if (!this.inlineView && kind !== "empty") {
@@ -5752,7 +5970,7 @@ ${property.label}`;
     menu.showAtMouseEvent(event);
   }
 };
-var PreferencesTab = class extends import_obsidian17.PluginSettingTab {
+var PreferencesTab = class extends import_obsidian18.PluginSettingTab {
   constructor(plugin) {
     super(plugin.app, plugin);
     this.plugin = plugin;
@@ -5775,7 +5993,7 @@ var PreferencesTab = class extends import_obsidian17.PluginSettingTab {
         setting.addText((text) => text.setValue(this.plugin.prefs.bulkListDelimiter).onChange(async (value) => {
           if (!validDelimiter(value)) {
             text.setValue(this.plugin.prefs.bulkListDelimiter);
-            new import_obsidian17.Notice("Use exactly one character.");
+            new import_obsidian18.Notice("Use exactly one character.");
             return;
           }
           this.plugin.prefs.bulkListDelimiter = value;
@@ -5830,7 +6048,7 @@ var PreferencesTab = class extends import_obsidian17.PluginSettingTab {
   display() {
     this.containerEl.replaceChildren();
     for (const definition of this.getSettingDefinitions()) {
-      const setting = new import_obsidian17.Setting(this.containerEl).setName(definition.name);
+      const setting = new import_obsidian18.Setting(this.containerEl).setName(definition.name);
       if (definition.desc) setting.setDesc(definition.desc);
       definition.render(setting);
     }

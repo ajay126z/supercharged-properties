@@ -21,7 +21,8 @@ it.each(['value', 'rename', 'remove'])('keeps filtered %s writes and undo inside
     'recipe.md': { type: 'recipe', status: 'wip' },
     'other-recipe.md': { type: 'recipe', status: 'done' },
     'task.md': { type: 'task', status: 'wip' },
-    'other-task.md': { type: 'task', status: 'archived' }
+    'other-task.md': { type: 'task', status: 'archived' },
+    'excluded.md': { type: 'recipe', status: 'wip', visibility: 'private' }
   };
   const original = structuredClone(data);
   const files = Object.fromEntries(Object.keys(data).map(path => [path, Object.assign(new TFile(), { path })]));
@@ -34,7 +35,9 @@ it.each(['value', 'rename', 'remove'])('keeps filtered %s writes and undo inside
     view.contentEl.querySelector(`[aria-label="${label}"]`)!.dispatchEvent(new MouseEvent('contextmenu'));
     (Menu as any).items.find((item: any) => item.title === action).run();
   };
-  menu('Show notes with type: recipe (2)', 'Filter by Value');
+  menu('Show notes with type: recipe (3)', 'Filter by Value');
+  (view as any).updateCondition(1,{property:'visibility',propertyLabel:'visibility',operator:'does not exist'});
+  expect(view.contentEl.querySelector('.pv-filter-toggle')!.textContent).toBe('2 notes');
   if (mode === 'value') {
     menu('Show notes with status: wip (1)', 'Rename value…');
     expect(dialogs.value.siblings).toEqual(['done']);
@@ -51,6 +54,7 @@ it.each(['value', 'rename', 'remove'])('keeps filtered %s writes and undo inside
     expect(data['recipe.md']).toEqual({ type: 'recipe' });
     expect(data['other-recipe.md']).toEqual({ type: 'recipe' });
   }
+  expect(data['excluded.md']).toEqual(original['excluded.md']);
   expect(data['task.md']).toEqual(original['task.md']);
   expect(data['other-task.md']).toEqual(original['other-task.md']);
   await plugin.valueEditor.undo(); expect(data).toEqual(original);

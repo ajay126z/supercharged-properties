@@ -193,7 +193,26 @@ Use a Value filter to answer cross-property questions, such as “Which topics a
 
 For example, with three recipes and two tasks, filter `type = recipe` to compare only recipe statuses and cuisines. Renaming a `wip` status while this filter is active changes matching recipes, leaving tasks untouched. Property-name renames and property deletions also respect the filtered group. Merge targets come from values present in that group. As always, inspect the before/after preview before confirming. The dialog previews the paths from the row you opened; subsequent edits still use the existing value/conflict safeguards and undo.
 
-Only one condition is active. Choosing another value replaces the condition and resolves its matches across all included notes; it does not intersect with the previous filter. Separate tabs have independent filters. Saved views retain their complete property selections and do not save the condition. Closing and recreating the view or reloading the plugin clears it.
+### Combine conditions
+
+Use the toolbar’s **Add value filter** button to start, or right-click a value and choose **Filter by Value** or **Exclude this Value**. On mobile, long-press the value. Each shortcut adds a condition. Use **+ Add filter** to search all indexed properties and values for the current source, including alternatives outside your current results. Choose the property, operator and value, then press **Add filter**. The last four operators below need no value.
+
+| Operator | Matching notes |
+| --- | --- |
+| **is** | The property equals the chosen value or contains it in a list. |
+| **is not** | The property exists and none of its values match. Missing properties are excluded. |
+| **is empty** | The property has an indexed empty value, such as null, blank text or an empty list, with no populated items. |
+| **is not empty** | The property has at least one populated value, including zero or false. |
+| **exists** | The property is present, even if empty. |
+| **does not exist** | The property is absent. Includes indexed notes without any properties in this source. |
+
+**Any (OR)** matches at least one condition. Adding `status is active` and `status is todo` defaults to Any. **All (AND)** requires every condition. Use it to find notes with both `tags is work` and `tags is project`, or exclude both `status is done` and `status is archived` by choosing **is not** for each. A single text field cannot equal two different values at once.
+
+The plugin suggests Any for alternative values of the same property and All for other combinations, including exclusions. You can override the suggestion. Your choice sticks while at least two conditions remain. One mode applies to the entire group. Folder filters always narrow the combined result.
+
+Select a property name or value to edit a condition. Tap **is** or **is not** to switch between them. Choose **×** to remove one condition, the filter count to collapse or expand the group, or **Clear** to remove all conditions. Filtered properties disappear from the tree and property picker. Expand the note count to see matching notes even if no other properties remain.
+
+Filters work independently in each tab. Switching between YAML and Inline clears the conditions. Saved views keep their property selections without saving these temporary filters. Closing and recreating the view or reloading the plugin clears them.
 
 Counts are distinct note paths, not property assignments or list items. For one note with `author: AJ`, `rating: 4`, and `topic: design`, filtering `author = AJ` shows **1 note** in the bar and **2 properties · Filtered (1 note)** in the summary. The two properties are rating and topic.
 
@@ -209,7 +228,7 @@ The list keeps its scroll position and focused path when results update. If the 
 
 On mobile, note rows have larger touch targets. The list scrolls within a limited part of the pane, leaving space for the property tree even when the keyboard reduces the available height.
 
-Results follow the live index: notes enter or leave the group as metadata changes. If the filtered value disappears, the filter remains visible with **0 notes** and **No notes match this filter.** Choose Clear or restore the value. When notes match but their other properties are hidden or excluded by search/selection, the tree instead says **No matching properties. Adjust your search or selection.**
+Results follow the live index: notes enter or leave the group as metadata changes. If no notes satisfy the conditions, the filter remains visible with **0 notes** and **No notes match this filter.** Choose Clear or restore the value. When notes match but their other properties are hidden or excluded by search/selection, the tree instead says **No matching properties. Adjust your search or selection.**
 
 Filtering and clearing return keyboard focus to the property-picker button and clear note selection. Live updates remove selected notes that no longer match. The filter label wraps to show the full property and value. On narrow screens, the note-count and Clear buttons move below the label when needed, so they do not cover the text.
 

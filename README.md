@@ -14,6 +14,8 @@ Start with what you know about a note - its status, author, rating, or topic. Ex
 
 ## Explore notes sharing a value
 
+Combine conditions with **+ Add filter** in the sidebar. Choose **Any (OR)** for notes with either `status = active` or `status = todo`. Choose **All (AND)** for active projects that also have high priority. **Exclude this Value** leaves out notes containing a particular value. You can also find empty or missing properties in YAML and Inline views.
+
 **Use one shared value to explore and clean up the rest of a group’s metadata.**
 
 Filter `status: active` to see which topics, authors, and other properties occur across your active notes. The tree and counts now describe that group, helping you spot inconsistent values or outdated fields without mixing in the rest of your vault.

@@ -2,7 +2,12 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 vi.mock('obsidian', () => ({
   AbstractInputSuggest: class {close(){}}, TFolder: class {},
-  Modal: class {},
+  Modal: class {
+    containerEl=document.createElement('div');modalEl=document.createElement('div');contentEl=document.createElement('div');titleEl=document.createElement('h1');
+    constructor(public app:any){}
+    open(){this.containerEl.append(this.modalEl);this.modalEl.append(this.titleEl,this.contentEl);document.body.append(this.containerEl);(this as any).onOpen();}
+    close(){(this as any).onClose();this.containerEl.remove();}
+  },
   FuzzySuggestModal: class { static last:any; constructor(){(this.constructor as any).last=this;} setPlaceholder(){} open(){(globalThis as any).folderSuggester=this;} },
   ItemView: class { contentEl = document.createElement('div'); app: unknown; constructor(leaf: any) { this.app = leaf.app; } },
   Menu: class {
@@ -306,7 +311,7 @@ it('keeps the default header to action/profile rows and toggles search without h
   const header = document.querySelector('.pv-search-header') as HTMLElement;
   expect(header.hidden).toBe(true);
   expect(document.querySelector('.pv-controls')).toBeNull();
-  expect(document.querySelectorAll('.pv-nav-actions button')).toHaveLength(4);
+  expect(document.querySelectorAll('.pv-nav-actions button')).toHaveLength(5);
   const picker = document.querySelector('[aria-label="Choose properties to show"]')!;
   expect(picker.parentElement).toBe(document.querySelector('[aria-label="Property view"]')!.parentElement);
   click('Toggle search'); expect(header.hidden).toBe(false);
@@ -677,7 +682,7 @@ it('filters counts, picker and links, preserves profiles, and clears with focus 
   plugin.prefs.profiles = [{ id: 'test', name: 'Test', keys: ['status', 'tags'] }];
   plugin.prefs.activeProfile = 'test';
   view.render(); click('Expand status'); filterValue('Show notes with status: Done (1)');
-  expect(document.querySelector('.pv-filter-bar')!.textContent).toContain('status = Done');
+  expect(document.querySelector('[aria-label="Edit filter status is Done"]')).not.toBeNull();
   expect(document.querySelector('.pv-summary')!.textContent).toBe('1 properties · Filtered (1 note)');
   expect(document.querySelector('[aria-label="Toggle status (1)"]')).toBeNull();
   expect(document.querySelector('[aria-label="Toggle tags (1)"]')).not.toBeNull();
@@ -702,7 +707,7 @@ it('keeps a missing filter clearable and distinguishes no other visible properti
   expect(document.querySelector('.pv-empty')!.textContent).toBe('No notes match this filter.');
   expect(document.querySelector('.pv-filter-bar')!.textContent).toContain('0 notes');
 });
-it('replaces rather than intersects filters and searches only the subset', () => {
+it('combines value menu filters and searches only the subset', () => {
   plugin.index.update('Two.md', { status: 'Pending', tags: ['work'] }); view.render();
   click('Expand status'); filterValue('Show notes with status: Done (1)');
   click('Toggle search'); const input = document.querySelector('.pv-filter') as HTMLInputElement;
@@ -710,7 +715,9 @@ it('replaces rather than intersects filters and searches only the subset', () =>
   expect(document.querySelector('.pv-empty')).not.toBeNull();
   input.value = ''; input.dispatchEvent(new Event('input'));
   click('Expand tags'); filterValue('Show notes with tags: work (1)');
-  expect(document.querySelector('.pv-filter-bar')!.textContent).toContain('tags = work');
+  expect(document.querySelector('[aria-label="Edit filter tags is work"]')).not.toBeNull();
+  expect(document.querySelector('.pv-filter-toggle')!.textContent).toBe('1 note');
+  click('Remove filter status is Done');
   expect(document.querySelector('[aria-label="Toggle status (2)"]')).not.toBeNull();
 });
 it('offers keyboard filtering on empty values but not property rows, independently per view', async () => {
@@ -720,7 +727,7 @@ it('offers keyboard filtering on empty values but not property rows, independent
   const button = document.querySelector('[aria-label="Show notes with status: (empty) (1)"]') as HTMLElement;
   button.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true }));
   (Menu as any).items.find((item: any) => item.title === 'Filter by Value').run();
-  expect(document.querySelector('.pv-filter-bar')!.textContent).toContain('(empty)');
+  expect(document.querySelector('.pv-filter-bar')!.textContent).toContain('is empty');
   const other = new PropertiesView({ app: view.app } as any, plugin); await other.onOpen();
   expect((other.contentEl.querySelector('.pv-filter-bar') as HTMLElement).hidden).toBe(true);
   await other.onClose();
@@ -760,12 +767,12 @@ it('shows one filtered note, separately from its two remaining properties', () =
   view.render(); click('Expand author');
   expect(document.querySelector('[aria-label="Show notes with author: AJ (1)"]')).not.toBeNull();
   filterValue('Show notes with author: AJ (1)');
-  expect(document.querySelector('.pv-filter-label')!.textContent).toBe('Filtered by author = AJ');
+  expect(document.querySelector('[aria-label="Edit filter author is AJ"]')).not.toBeNull();
   expect(document.querySelector('.pv-summary')!.textContent).toBe('2 properties · Filtered (1 note)');
   expect(document.querySelector('[aria-label="Toggle rating (1)"]')).not.toBeNull();
   expect(document.querySelector('[aria-label="Toggle topic (1)"]')).not.toBeNull();
   plugin.index.remove('Note-A.md'); plugin.index.update('Renamed.md', fm); view.render();
-  expect(document.querySelector('.pv-filter-label')!.textContent).toBe('Filtered by author = AJ');
+  expect(document.querySelector('[aria-label="Edit filter author is AJ"]')).not.toBeNull();
   expect(document.querySelector('.pv-summary')!.textContent).toBe('2 properties · Filtered (1 note)');
   // A genuinely different matching path counts once, even if its author is a list.
   plugin.index.update('Note-B.md', { ...fm, author: ['AJ', 'AJ'] }); view.render();
@@ -851,7 +858,7 @@ it('offers separate inline search and edit actions without YAML note editing', (
   document.querySelector('[aria-label="Toggle status (1)"]')!.dispatchEvent(new MouseEvent('contextmenu'));
   expect((Menu as any).items.map((i:any)=>i.title)).toEqual(['Open in Search','Copy search query','Copy matching note links','Rename property…','Delete property…','Pin property','Hide property','Convert to YAML property…','Replace selected values…']);
   document.querySelector('[aria-label="Show notes with status: inline only (1)"]')!.dispatchEvent(new MouseEvent('contextmenu'));
-  expect((Menu as any).items.map((i:any)=>i.title)).toEqual(['Open in Search','Copy search query','Copy matching note links','Convert to YAML property…','Rename value…','Filter by Value']);
+  expect((Menu as any).items.map((i:any)=>i.title)).toEqual(['Open in Search','Copy search query','Copy matching note links','Convert to YAML property…','Rename value…','Filter by Value','Exclude this Value']);
   view.render(); click('Show notes with status: inline only (1)');
   const note=document.querySelector<HTMLButtonElement>('.pv-file')!;expect(note.hasAttribute('aria-haspopup')).toBe(false);note.click();expect(openFile).toHaveBeenCalledOnce();
 });
@@ -1147,10 +1154,10 @@ it('scopes inline conversion to Value and folder filters while tree search stays
   plugin.inline.index.update('Books/A.md',{author:['AJ'],status:['active']});
   plugin.inline.index.update('Books/B.md',{author:['AJ'],status:['closed']});
   plugin.inline.index.update('Other/C.md',{author:['AJ'],status:['active']});
-  (view as any).filter={property:'status',value:JSON.stringify(['string','active']),propertyLabel:'status',label:'active'};
+  (view as any).updateCondition(0,{operator:'is',property:'status',value:JSON.stringify(['string','active']),propertyLabel:'status',label:'active'});
   // Inline text IDs use the same typed identity as the index.
   const status=plugin.inline.index.properties.get('status')!;
-  (view as any).filter.value=[...status.values.values()].find((v:any)=>v.label==='active')!.id;
+  (view as any).filter.conditions[0].value=[...status.values.values()].find((v:any)=>v.label==='active')!.id;
   (view as any).setFolders(['Books']);
   (view as any).searchScope='note';(view as any).query='unmatched';view.render();
   const property=(view as any).activeIndex().properties.get('author');
@@ -1392,7 +1399,7 @@ it('keeps Value-filter keys and out-of-folder properties in the full stored orde
  plugin.index=new PropertyIndex();plugin.index.update('Projects/A.md',{status:'active',alpha:'a',beta:'b',gamma:'g'});plugin.index.update('Other/B.md',{status:'closed',outside:'o'});
  plugin.prefs.sort='manual';plugin.prefs.manualOrder=['status','alpha','outside','beta','gamma'];plugin.prefs.folders=['Projects'];
  const status=plugin.index.properties.get('status'),value=[...status.values.values()].find((v:any)=>v.label==='active');
- (view as any).setFilter({property:status.id,propertyLabel:status.label,value:value.id,label:value.label});
+ (view as any).updateCondition(0,{operator:'is',property:status.id,propertyLabel:status.label,value:value.id,label:value.label});
  expect(propertyOrder()).toEqual(['alpha','beta','gamma']);moveGrip('gamma','ArrowUp');
  expect(plugin.prefs.customOrder).toEqual(['status','alpha','outside','gamma','beta']);expect(plugin.prefs.manualOrder).toEqual(['status','alpha','outside','beta','gamma']);
  (view as any).filter=null;plugin.prefs.folders=[];plugin.prefs.scope=['status','alpha','outside','beta','gamma'];view.render();expect(propertyOrder()).toEqual(['status','alpha','outside','gamma','beta']);
@@ -1470,7 +1477,7 @@ it('counts each profile using its own folders while ignoring temporary search an
  plugin.prefs.profiles=[{id:'books',name:'Books',keys:['status','author','topic','missing'],folders:['Books']},{id:'other',name:'Other',keys:['status','author','topic'],folders:['Other']}];view.render();
  const labels=()=>{click('Property view');const result=Array.from(document.querySelectorAll('.pv-view-option')).map(e=>e.textContent);(view as any).profilePicker.close(false);return result;};
  const expected=['All properties (4)','Books (2)','Other (2)'];expect(labels()).toEqual(expected);chooseView('profile:books');
- const status=plugin.index.properties.get('status'),value=[...status.values.values()].find((v:any)=>v.label==='active');(view as any).setFilter({property:status.id,propertyLabel:status.label,value:value.id,label:value.label});(view as any).query='author';(view as any).searchScope='key';view.render();expect(labels()).toEqual(expected);
+ const status=plugin.index.properties.get('status'),value=[...status.values.values()].find((v:any)=>v.label==='active');(view as any).updateCondition(0,{operator:'is',property:status.id,propertyLabel:status.label,value:value.id,label:value.label});(view as any).query='author';(view as any).searchScope='key';view.render();expect(labels()).toEqual(expected);
  expect(propertyOrder()).toEqual(['author']);expect(document.querySelector('.pv-summary')?.textContent).toBe('1 properties · Filtered (1 note)');
  plugin.prefs.hidden='author';view.render();expect(labels()).toEqual(['All properties (3)','Books (1)','Other (2)']);
  plugin.index.update('Books/New.md',{topic:'added'});view.render();expect(labels()).toEqual(['All properties (3)','Books (2)','Other (2)']);
@@ -1499,4 +1506,59 @@ it.each([false,true])('keeps folder-scoped property choices local when switching
  expect(document.querySelector('.pv-profile-select')!.textContent).not.toContain('modified');
  setFolders(['Missing']);expect(document.querySelectorAll('.pv-scope-choice')).toHaveLength(0);
  setFolders([]);expect(document.querySelector<HTMLInputElement>('[aria-label="Include week-note"]')?.checked).toBe(true);
+});
+
+function pickFilterChoice(label:string, id:string) {
+  click(label);
+  const modal=(globalThis as any).folderSuggester;
+  const item=modal.getItems().find((item:any)=>item.label===id);
+  expect(item).toBeDefined();
+  modal.onChooseItem(item);
+}
+function submitFilter() { document.querySelector<HTMLButtonElement>('.pv-condition-modal .mod-cta')!.click(); }
+it.each([false,true])('offers the full value list, supports OR, editing, collapse, manual mode and removal (inline=%s)',inline=>{
+  if(inline) enableInlineView();
+  const index=new PropertyIndex();
+  index.update('A.md',{status:'active',topic:'design'});index.update('B.md',{status:'todo',topic:'work'});
+  index.update('C.md',{status:'done',topic:'work'});
+  if(inline)plugin.inline.index=index;else plugin.index=index;
+  view.render();click('Expand status');filterValue('Show notes with status: active (1)');
+  click('Add filter');pickFilterChoice('Choose filter property','status');pickFilterChoice('Choose filter value','todo');submitFilter();
+  expect(document.querySelector('[aria-label="Match Any (OR)"]')?.getAttribute('aria-pressed')).toBe('true');
+  expect(document.querySelector('.pv-filter-toggle')!.textContent).toBe('2 notes');
+  click('Toggle filter conditions');expect(document.querySelector<HTMLElement>('.pv-condition-list')!.hidden).toBe(true);
+  click('Toggle filter conditions');click('Match All (AND)');
+  expect(document.querySelector('.pv-filter-toggle')!.textContent).toBe('0 notes');
+  click('Negate filter status is todo');expect(document.querySelector('.pv-filter-toggle')!.textContent).toBe('1 note');
+  click('Edit filter status is not todo');pickFilterChoice('Choose filter value','done');submitFilter();
+  expect(document.querySelector('[aria-label="Match All (AND)"]')?.getAttribute('aria-pressed')).toBe('true');
+  click('Remove filter status is active');expect(document.querySelector('.pv-filter-toggle')!.textContent).toBe('2 notes');
+  click('Remove filter status is not done');expect(document.querySelector<HTMLElement>('.pv-filter-bar')!.hidden).toBe(true);
+});
+it('offers missing-key filters from the toolbar and includes notes without frontmatter in the folder',()=>{
+  plugin.index.update('Projects/Blank.md');plugin.index.update('Other/Blank.md');setFolders(['Projects']);
+  click('Add value filter');pickFilterChoice('Choose filter property','status');
+  const select=document.querySelector<HTMLSelectElement>('.pv-condition-fields select')!;
+  select.value='does not exist';select.dispatchEvent(new Event('change'));
+  expect(document.querySelector<HTMLButtonElement>('[aria-label="Choose filter value"]')!.hidden).toBe(true);submitFilter();
+  expect((view as any).filterPaths()).toEqual(new Set(['Projects/Blank.md']));
+  click('Show 1 filtered note');expect(document.querySelector('.pv-filter-note')!.textContent).toContain('Blank');
+  click('Toggle search');
+  const search=document.querySelector<HTMLInputElement>('[aria-label="Filter properties and values"]')!;
+  search.value='Blank.md';search.dispatchEvent(new Event('input'));
+  expect(document.querySelector('.pv-filter-toggle')!.textContent).toBe('1 note');
+  plugin.index.update('Projects/Blank.md',{status:'done'});view.render();
+  expect(document.querySelector('.pv-filter-toggle')!.textContent).toBe('0 notes');
+});
+
+it('excludes a value through its context menu, requiring the key, and prevents duplicate conditions',()=>{
+  plugin.index.update('Missing.md',{tags:['other']});view.render();click('Expand status');
+  document.querySelector('[aria-label="Show notes with status: Done (1)"]')!.dispatchEvent(new MouseEvent('contextmenu'));
+  (Menu as any).items.find((item:any)=>item.title==='Exclude this Value').run();
+  expect((view as any).filterPaths()).toEqual(new Set(['Two.md']));
+  click('Add filter');pickFilterChoice('Choose filter property','status');pickFilterChoice('Choose filter value','Done');
+  const select=document.querySelector<HTMLSelectElement>('.pv-condition-fields select')!;
+  select.value='is not';select.dispatchEvent(new Event('change'));submitFilter();
+  expect((Notice as any).messages).toContain('This filter already exists.');
+  expect(document.querySelectorAll('.pv-filter-label')).toHaveLength(1);
 });

@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Combine temporary YAML and Inline filters with Any (OR) or All (AND), smart defaults, searchable choices, and six operators for values, exclusions, emptiness, and property presence.
+- Edit, collapse, or remove conditions in the sidebar and use Exclude this Value from a value menu. Matching notes, links, counts, and tree edits follow the combined filter within the selected folders.
+
 ## [1.6.1] - 2026-11-28
 
 ### Documentation
