@@ -1612,3 +1612,106 @@ it('allows editing a unary condition and cancels a blank row with Escape',()=>{
   changeOperator(1,'is');pickFilterChoice('Choose filter value','work');
   expect((view as any).filterPaths()).toEqual(new Set(['Projects/One.md']));
 });
+
+function filterInput(text:string) {
+  const input = document.querySelector<HTMLInputElement>('input.pv-rule-value')!;
+  input.value = text;
+  input.dispatchEvent(new Event('input'));
+  return input;
+}
+
+it('offers numeric bounds and preserves the live filter during invalid or cancelled edits',()=>{
+  plugin.index.update('One.md',{rating:4});
+  plugin.index.update('Low.md',{rating:0});
+  plugin.index.update('Quoted.md',{rating:'9'});
+  plugin.typeResolver.configuredTypeFor = (key:string)=>key==='rating'?'number':'text';
+  view.render();
+  click('Filters');pickFilterChoice('Choose filter property','rating');
+  expect(document.querySelector('option[value="contains"]')).toBeNull();
+  changeOperator(1,'≥');
+  filterInput('3.5').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+  expect((view as any).filterPaths()).toEqual(new Set(['One.md']));
+  click('Edit value for rating ≥ 3.5');
+  expect(document.querySelector<HTMLInputElement>('input.pv-rule-value')!.value).toBe('3.5');
+  for(const invalid of ['','3oops','Infinity','1e999']) {
+    filterInput(invalid);
+    expect(document.querySelector<HTMLButtonElement>('.pv-rule-apply')!.disabled).toBe(true);
+  }
+  filterInput('0');
+  expect((view as any).filterPaths()).toEqual(new Set(['One.md']));
+  click('Cancel filter edit');
+  changeOperator(1,'<');
+  expect((view as any).filterPaths()).toEqual(new Set(['Low.md']));
+  pickFilterChoice('Edit filter rating < 3.5','status');
+  expect(document.querySelector<HTMLSelectElement>('[aria-label="Condition 1"]')!.value).toBe('is');
+  expect((view as any).filterPaths()).toEqual(new Set(['Low.md']));
+});
+
+it.each([false,true])('uses text input independently of exact IDs and YAML numeric configuration (inline=%s)',inline=>{
+  if(inline) {
+    enableInlineView();
+    plugin.typeResolver.configuredTypeFor=()=> 'number';
+    plugin.inline.index = new PropertyIndex();
+    plugin.inline.index.update('Projects/One.md',{status:'Done'});
+    plugin.inline.index.update('Two.md',{status:'Pending'});
+    view.render();
+  }
+  click('Filters');pickFilterChoice('Choose filter property','status');
+  pickFilterChoice('Choose filter value','Done');
+  expect(document.querySelector('.pv-filter-label option[value="≥"]')).toBeNull();
+  changeOperator(1,'contains');
+  expect(document.querySelector<HTMLInputElement>('input.pv-rule-value')!.value).toBe('');
+  filterInput('END');click('Apply filter value');
+  expect((view as any).filterPaths()).toEqual(new Set(['Two.md']));
+  changeOperator(1,'does not contain');
+  expect((view as any).filterPaths()).toEqual(new Set(['Projects/One.md']));
+  changeOperator(1,'is');
+  expect(document.querySelector('[aria-label="Choose filter value"]')).toBeTruthy();
+});
+
+function setDateControl(label:string,value:string) {
+  const field=document.querySelector<HTMLInputElement | HTMLSelectElement>('.pv-date-filter [aria-label="'+label+'"]')!;
+  field.value=value;
+  field.dispatchEvent(new Event(field.tagName==='SELECT'?'change':'input'));
+}
+it('edits an inclusive date and time range and cancels a reversed interval',()=>{
+  plugin.typeResolver.configuredTypeFor=()=> 'datetime';
+  plugin.index.update('A.md',{due:'2024-02-29T17:30:10'});
+  plugin.index.update('B.md',{due:'2024-02-29T18:00'});
+  view.render();
+  click('Filters');pickFilterChoice('Choose filter property','due');changeOperator(1,'is between');
+  expect(document.querySelectorAll('.pv-date-filter input[type="datetime-local"]')).toHaveLength(2);
+  setDateControl('Start date','2024-02-29T17:00');
+  setDateControl('End date','2024-02-29T17:30');
+  click('Apply filter value');
+  expect((view as any).filterPaths()).toEqual(new Set(['A.md']));
+  click('Edit value for due is between 2024-02-29 17:00 – 2024-02-29 17:30');
+  setDateControl('End date','2024-02-29T16:00');
+  expect(document.querySelector<HTMLButtonElement>('.pv-rule-apply')!.disabled).toBe(true);
+  click('Cancel filter edit');
+  expect((view as any).filterPaths()).toEqual(new Set(['A.md']));
+});
+it('refreshes relative dates at local midnight and stops on clear',()=>{
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date(2024,11,31,23,59,59));
+    plugin.typeResolver.configuredTypeFor=()=> 'date';
+    plugin.index.update('A.md',{due:'2024-12-31'});
+    plugin.index.update('B.md',{due:'2025-01-01'});
+    view.render();
+    click('Filters');pickFilterChoice('Choose filter property','due');changeOperator(1,'is on');
+    expect(document.querySelector('.pv-date-filter input[type="date"]')).toBeTruthy();
+    setDateControl('Filter date choice','Past N days');
+    setDateControl('Filter date number of days','1');
+    click('Apply filter value');
+    expect((view as any).filterPaths()).toEqual(new Set(['A.md']));
+    const render=vi.spyOn(view,'render');
+    vi.advanceTimersByTime(1000);
+    expect(render).toHaveBeenCalled();
+    expect((view as any).filterPaths()).toEqual(new Set(['B.md']));
+    click('Clear property filter');
+    render.mockClear();
+    vi.advanceTimersByTime(86400000);
+    expect(render).not.toHaveBeenCalled();
+  } finally {vi.useRealTimers();}
+});

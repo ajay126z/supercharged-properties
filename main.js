@@ -357,8 +357,249 @@ function attachManualOrderDrag({ rows, keys, scrollEl, onDrop, onStart, onEnd })
 // src/filter-editor.ts
 var import_obsidian = require("obsidian");
 
+// src/note-value-operations.ts
+function textOnlyList(property) {
+  return ["aliases", "cssclasses"].includes(fold(property));
+}
+function parseNoteNumber(text) {
+  const value = text.trim();
+  if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(value)) return void 0;
+  const number = Number(value);
+  if (!Number.isFinite(number) || Number.isInteger(number) && !Number.isSafeInteger(number)) return void 0;
+  return number === 0 ? 0 : number;
+}
+function validNoteDate(text, withTime = false) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?)?$/.exec(text);
+  if (!match || withTime !== (match[4] !== void 0)) return false;
+  const [, yearText, monthText, dayText, hours, minutes, seconds] = match;
+  const year = Number(yearText), month = Number(monthText), day = Number(dayText);
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return year >= 1 && month >= 1 && month <= 12 && day >= 1 && day <= days[month - 1] && (!withTime || Number(hours) < 24 && Number(minutes) < 60 && Number(seconds ?? 0) < 60);
+}
+function noteEditError(edit, property) {
+  if (edit.mode === "delete") return;
+  if (edit.type === "list") {
+    if (!["add", "remove"].includes(edit.mode) || !edit.values.length) return "Choose at least one list value.";
+    if (edit.values.some((value) => typeof value === "string" ? !value.trim() || value.includes("\0") : typeof value !== "number" || !Number.isFinite(value))) return "Use nonblank text or finite numbers for list values.";
+    if (textOnlyList(property) && edit.values.some((value) => typeof value !== "string")) return "Aliases and CSS classes require text list values.";
+    return;
+  }
+  if (edit.mode !== "set") return "Choose a supported property operation.";
+  if (edit.value === null) return;
+  switch (edit.type) {
+    case "text":
+      return typeof edit.value === "string" && !!edit.value.trim() && !edit.value.includes("\0") ? void 0 : "Enter text or choose Set empty.";
+    case "checkbox":
+      return typeof edit.value === "boolean" ? void 0 : "Choose true, false, or Set empty.";
+    case "number":
+      return typeof edit.value === "number" && Number.isFinite(edit.value) && (!Number.isInteger(edit.value) || Number.isSafeInteger(edit.value)) ? void 0 : "Enter a finite number within the supported precision.";
+    case "date":
+      return typeof edit.value === "string" && validNoteDate(edit.value) ? void 0 : "Choose a valid date (YYYY-MM-DD).";
+    case "datetime":
+      return typeof edit.value === "string" && validNoteDate(edit.value, true) ? void 0 : "Choose a valid local date and time.";
+  }
+}
+function transformNoteValue(original, edit, property) {
+  const error = noteEditError(edit, property);
+  if (error) return { error };
+  if (edit.mode === "delete") return { remove: true };
+  if (edit.type === "list") {
+    const empty2 = original === null || original === "";
+    if (!empty2 && (!Array.isArray(original) || !original.every((item) => typeof item === "string" || typeof item === "number" && Number.isFinite(item)))) return { error: "Only flat text/number lists or empty values are supported." };
+    const items = empty2 ? [] : original;
+    if (textOnlyList(property) && items.some((item) => typeof item !== "string")) return { error: "This property requires a text list." };
+    if (edit.mode === "remove") return { value: empty2 ? original : items.filter((item) => !edit.values.includes(item)) };
+    const result = [...items];
+    for (const item of edit.values) if (!result.includes(item)) result.push(item);
+    return { value: result };
+  }
+  const empty = original === null || original === "";
+  const compatible = edit.type === "number" ? typeof original === "number" && Number.isFinite(original) : edit.type === "checkbox" ? typeof original === "boolean" : typeof original === "string";
+  if (!empty && !compatible) return { error: `Stored value does not match the ${edit.type} property type.` };
+  return { value: edit.value };
+}
+
+// src/date-filter.ts
+var dateOperators = ["is on", "is before", "is after", "is on or before", "is on or after", "is between"];
+var presets = [
+  "Specific date",
+  "Today",
+  "Yesterday",
+  "Tomorrow",
+  "This week",
+  "Last week",
+  "Next week",
+  "This month",
+  "Last month",
+  "Next month",
+  "Past N days",
+  "Next N days"
+];
+function isDateOperator(op) {
+  return dateOperators.some((item) => item === op);
+}
+function targetLabel({ preset, value }) {
+  if (preset === "Specific date") return value.replace("T", " ");
+  if (preset === "Past N days" || preset === "Next N days")
+    return preset.replace("N days", value + (value === "1" ? " day" : " days"));
+  return preset;
+}
+function isRelative(rule) {
+  return rule.start.preset !== "Specific date" || !!rule.end && rule.end.preset !== "Specific date";
+}
+function bounds(target, withTime, now) {
+  const { preset, value } = target;
+  if (preset === "Specific date") {
+    if (!validNoteDate(value, withTime)) return;
+    const key = value.slice(0, 16);
+    return [key, key];
+  }
+  const day = (offset, months = 0, first = false) => {
+    const date = /* @__PURE__ */ new Date(0);
+    date.setUTCFullYear(now.getFullYear(), now.getMonth() + months, (first ? 1 : now.getDate()) + offset);
+    return date.toISOString().slice(0, 10);
+  };
+  let start, end;
+  switch (preset) {
+    case "Today":
+    case "Yesterday":
+    case "Tomorrow":
+      start = end = day(preset === "Today" ? 0 : preset === "Yesterday" ? -1 : 1);
+      break;
+    case "Last week":
+    case "This week":
+    case "Next week": {
+      const monday = -(now.getDay() + 6) % 7 + (preset === "Last week" ? -7 : preset === "Next week" ? 7 : 0);
+      start = day(monday);
+      end = day(monday + 6);
+      break;
+    }
+    case "Last month":
+    case "This month":
+    case "Next month": {
+      const month = preset === "Last month" ? -1 : preset === "Next month" ? 1 : 0;
+      start = day(0, month, true);
+      end = day(-1, month + 1, true);
+      break;
+    }
+    case "Past N days":
+    case "Next N days": {
+      const n = Number(value);
+      if (!Number.isInteger(n) || n < 1 || n > 365e3) return;
+      start = day(preset === "Past N days" ? 1 - n : 0);
+      end = day(preset === "Next N days" ? n - 1 : 0);
+      break;
+    }
+  }
+  return withTime ? [start + "T00:00", end + "T23:59"] : [start, end];
+}
+function datePredicate(op, rule, now) {
+  const first = bounds(rule.start, rule.withTime, now);
+  const last = op === "is between" ? rule.end && bounds(rule.end, rule.withTime, now) : first;
+  if (!first || !last || first[0] > last[1]) return;
+  const low = first[0], high = last[1];
+  return (value) => {
+    if (!validNoteDate(value, rule.withTime)) return false;
+    const key = value.slice(0, 16);
+    switch (op) {
+      case "is before":
+        return key < low;
+      case "is after":
+        return key > high;
+      case "is on or before":
+        return key <= high;
+      case "is on or after":
+        return key >= low;
+      default:
+        return key >= low && key <= high;
+    }
+  };
+}
+
+// src/date-filter-input.ts
+function dateFilterInput(parent, op, withTime, initial, commit) {
+  const group = parent.createDiv({ cls: "pv-date-filter" });
+  const range = op === "is between";
+  function endpoint(name, previous) {
+    const select = group.createEl("select", { cls: "pv-rule-value" });
+    select.setAttribute("aria-label", name + " choice");
+    for (const preset of presets) select.createEl("option", { text: preset }).value = preset;
+    select.value = previous?.preset ?? "Specific date";
+    const field = group.createEl("input");
+    const configure = () => {
+      const absolute = select.value === "Specific date";
+      field.hidden = !absolute && !select.value.includes("N days");
+      field.type = absolute ? withTime ? "datetime-local" : "date" : "number";
+      field.setAttribute("aria-label", absolute ? name : name + " number of days");
+      field.min = absolute ? "" : "1";
+      field.step = absolute && withTime ? "60" : "1";
+      field.value = previous?.preset === select.value ? previous.value : absolute ? "" : "7";
+    };
+    configure();
+    select.onchange = () => {
+      configure();
+      validate();
+    };
+    field.oninput = () => validate();
+    return () => ({ preset: select.value, value: field.hidden ? "" : field.value });
+  }
+  const start = endpoint(range ? "Start date" : "Filter date", initial?.start);
+  if (range) group.createSpan({ text: "Through" });
+  const end = range ? endpoint("End date", initial?.end) : void 0;
+  const read = () => ({ withTime, start: start(), end: end?.() });
+  const error = group.createEl("small");
+  const apply = group.createEl("button", { text: "Apply", cls: "pv-rule-apply" });
+  apply.type = "button";
+  apply.setAttribute("aria-label", "Apply filter value");
+  function validate() {
+    const rule = read();
+    apply.disabled = !datePredicate(op, rule, /* @__PURE__ */ new Date());
+    error.hidden = !apply.disabled || [rule.start, rule.end].some((t) => t?.preset === "Specific date" && !t.value);
+    error.textContent = range ? "Check the dates, day counts and range order." : "Choose a valid date or positive whole day count.";
+    return !apply.disabled;
+  }
+  validate();
+  apply.onclick = () => {
+    if (!validate()) return;
+    const rule = read();
+    commit({ id: JSON.stringify(rule), label: targetLabel(rule.start) + (rule.end ? " \u2013 " + targetLabel(rule.end) : "") });
+  };
+  group.onkeydown = (event) => {
+    if (event.key === "Enter" && !event.isComposing && event.target?.tagName === "INPUT") {
+      event.preventDefault();
+      apply.click();
+    }
+  };
+}
+
 // src/value-filter.ts
-var operators = ["is", "is not", "is empty", "is not empty", "exists", "does not exist"];
+var exact = ["is", "is not"];
+var textOps = ["contains", "does not contain"];
+var numberOps = [">", "\u2265", "<", "\u2264"];
+var unary = ["is empty", "is not empty", "exists", "does not exist"];
+function needsValue(op) {
+  return !unary.some((item) => item === op);
+}
+function inputKind(op) {
+  if (isDateOperator(op)) return "date";
+  if (textOps.some((item) => item === op)) return "text";
+  if (numberOps.some((item) => item === op)) return "number";
+}
+function operatorsFor(property, configured) {
+  if (configured === "date" || configured === "datetime") return [...exact, ...dateOperators, ...unary];
+  let text = configured === "text" || configured === "multitext" || configured === "aliases" || configured === "tags";
+  let number = configured === "number";
+  if (!configured || configured === "multitext") {
+    for (const id of property?.values.keys() ?? []) {
+      const [kind] = JSON.parse(id);
+      if (kind === "string") text = true;
+      if (kind === "number") number = true;
+      if (text && number) break;
+    }
+  }
+  return [...exact, ...text ? textOps : [], ...number ? numberOps : [], ...unary];
+}
 var emptyId = JSON.stringify(["empty", ""]);
 function fromValue(property, node, exclude = false) {
   const key = { property: property.id, propertyLabel: property.label };
@@ -371,13 +612,63 @@ function changeCondition(current, i, next) {
   if (!conditions.length) return null;
   if (conditions.length === 1) return { conditions, mode: "all" };
   if (current?.manual) return { ...current, conditions };
-  const alternatives = conditions.every((c) => c.property === conditions[0].property && (c.operator === "is" || c.operator === "is empty"));
+  const alternatives = conditions.every((c) => c.property === conditions[0].property && (c.operator === "is" || c.operator === "contains" || c.operator === "is on" || c.operator === "is empty"));
   return { conditions, mode: alternatives ? "any" : "all" };
 }
-function matches(index, condition) {
+function compareValues(property, op, value) {
+  const result = /* @__PURE__ */ new Set();
+  const needle = fold(value);
+  const limit = Number(needle);
+  const negative = op === "does not contain";
+  const candidates = /* @__PURE__ */ new Set();
+  if (!needle) return result;
+  for (const node of property?.values.values() ?? []) {
+    const [kind, text] = JSON.parse(node.id);
+    let hit = false;
+    if (op === "contains" || negative) {
+      if (kind !== "string") continue;
+      if (negative) for (const path of node.paths) candidates.add(path);
+      hit = text.includes(needle);
+    } else if (kind === "number") {
+      const n = Number(text);
+      switch (op) {
+        case ">":
+          hit = n > limit;
+          break;
+        case "\u2265":
+          hit = n >= limit;
+          break;
+        case "<":
+          hit = n < limit;
+          break;
+        case "\u2264":
+          hit = n <= limit;
+          break;
+      }
+    }
+    if (hit) for (const path of node.paths) result.add(path);
+  }
+  if (!negative) return result;
+  for (const path of result) candidates.delete(path);
+  return candidates;
+}
+function hasRelativeDates(filter) {
+  return !!filter?.conditions.some((c) => "value" in c && isDateOperator(c.operator) && isRelative(JSON.parse(c.value)));
+}
+function matches(index, condition, now) {
   const property = index.properties.get(condition.property);
   const present = property?.paths ?? /* @__PURE__ */ new Set();
   if ("value" in condition) {
+    if (isDateOperator(condition.operator)) {
+      const test = datePredicate(condition.operator, JSON.parse(condition.value), now);
+      const result = /* @__PURE__ */ new Set();
+      if (test) for (const node of property?.values.values() ?? []) {
+        if (test(node.label)) for (const path of node.paths) result.add(path);
+      }
+      return result;
+    }
+    if (condition.operator !== "is" && condition.operator !== "is not")
+      return compareValues(property, condition.operator, condition.value);
     const equal = property?.values.get(condition.value)?.paths ?? /* @__PURE__ */ new Set();
     return condition.operator === "is" ? equal : new Set([...present].filter((path) => !equal.has(path)));
   }
@@ -391,8 +682,8 @@ function matches(index, condition) {
   if (condition.operator === "is not empty") return populated;
   return new Set([...property?.values.get(emptyId)?.paths ?? []].filter((path) => !populated.has(path)));
 }
-function matchingNotes(index, filter) {
-  const sets = filter.conditions.map((condition) => matches(index, condition));
+function matchingNotes(index, filter, now = /* @__PURE__ */ new Date()) {
+  const sets = filter.conditions.map((condition) => matches(index, condition, now));
   if (filter.mode === "any") {
     const result = /* @__PURE__ */ new Set();
     for (const set of sets) for (const path of set) result.add(path);
@@ -538,6 +829,36 @@ var FilterEditor = class {
     this.list.scrollTop = scroll;
     if (this.draft?.index === count) this.list.scrollTop = this.list.scrollHeight;
   }
+  options(key) {
+    return key ? operatorsFor(this.callbacks.source().properties.get(key.id), this.callbacks.configuredType(key.id)) : operatorsFor();
+  }
+  input(parent, kind, initial, commit) {
+    const field = parent.createEl("input", { cls: "pv-rule-value", type: "text" });
+    field.placeholder = kind === "number" ? "Number\u2026" : "Text\u2026";
+    field.setAttribute("aria-label", kind === "number" ? "Filter number" : "Filter text");
+    field.enterKeyHint = "done";
+    field.value = initial;
+    const apply = this.button(parent, "Apply", "Apply filter value", () => {
+      const label = field.value.trim();
+      const id = kind === "number" ? parseNoteNumber(label)?.toString() : fold(label);
+      if (id) commit({ id, label });
+    });
+    apply.className = "pv-rule-apply";
+    const validate = () => {
+      const invalid = kind === "number" && parseNoteNumber(field.value) === void 0;
+      apply.disabled = !field.value.trim() || invalid;
+      field.setAttribute("aria-invalid", String(!!field.value.trim() && invalid));
+    };
+    field.oninput = validate;
+    validate();
+    field.onkeydown = (event) => {
+      if (event.key === "Enter" && !event.isComposing) {
+        event.preventDefault();
+        event.stopPropagation();
+        apply.click();
+      }
+    };
+  }
   row(i, current) {
     const draft = this.draft?.index === i ? this.draft : void 0;
     const key = draft ? draft.key : current && { id: current.property, label: current.propertyLabel };
@@ -548,14 +869,14 @@ var FilterEditor = class {
     const label = row.createDiv({ cls: "pv-filter-label" });
     const description = [key?.label, operator, value?.label].filter(Boolean).join(" ");
     const change = (choice, op, item) => {
-      if (!choice || (op === "is" || op === "is not") && !item) {
+      if (!choice || needsValue(op) && !item) {
         this.draft = { index: i, operator: op, key: choice };
         this.draw();
         this.controls.querySelector(choice ? ".pv-draft .pv-rule-value" : ".pv-draft .pv-rule-key")?.focus();
         return;
       }
       const property = { property: choice.id, propertyLabel: choice.label };
-      if (op === "is" || op === "is not") {
+      if (needsValue(op)) {
         if (item) this.callbacks.change(i, { ...property, operator: op, value: item.id, label: item.label });
       } else this.callbacks.change(i, { ...property, operator: op });
       if (row.isConnected) this.draw();
@@ -563,24 +884,48 @@ var FilterEditor = class {
     };
     const name = this.button(label, key?.label ?? "Property\u2026", draft ? "Choose filter property" : "Edit filter " + description, () => {
       this.choose("Find a property\u2026", [...this.callbacks.source().properties.values()], (choice) => {
-        if (choice.id !== key?.id) change(choice, operator);
+        if (choice.id !== key?.id) change(choice, this.options(choice).includes(operator) ? operator : "is");
       });
     });
     name.className = "pv-rule-key";
     const select = label.createEl("select");
     select.setAttribute("aria-label", "Condition " + (i + 1));
-    for (const op of operators) select.createEl("option", { text: op }).value = op;
+    const options = this.options(key);
+    if (!options.includes(operator)) options.push(operator);
+    for (const op of options) select.createEl("option", { text: op }).value = op;
     select.value = operator;
     select.classList.toggle("pv-binary", operator === "is" || operator === "is not");
-    select.onchange = () => change(key, select.value, value);
+    const kind = inputKind(operator);
+    select.onchange = () => {
+      const next = select.value;
+      const sameShape = operator === "is between" === (next === "is between");
+      change(key, next, sameShape && inputKind(next) === kind ? value : void 0);
+    };
     let noValues = false;
-    if (operator === "is" || operator === "is not") {
+    if (kind === "date" && draft && key && isDateOperator(operator)) {
+      this.list.classList.add("pv-editing-date");
+      const initial = current && current.property === key.id && "value" in current && isDateOperator(current.operator) ? JSON.parse(current.value) : void 0;
+      dateFilterInput(
+        label,
+        operator,
+        this.callbacks.configuredType(key.id) === "datetime",
+        initial,
+        (item) => change(key, operator, item)
+      );
+    } else if (kind && kind !== "date" && draft) {
+      const initial = current && current.property === key?.id && "label" in current && inputKind(current.operator) === kind ? current.label : "";
+      this.input(label, kind, initial, (item) => change(key, operator, item));
+    } else if (needsValue(operator)) {
       const pick = this.button(label, value?.label ?? "Value\u2026", draft ? "Choose filter value" : "Edit value for " + description, () => {
         if (!key) return;
+        if (kind) {
+          change(key, operator);
+          return;
+        }
         const values = this.callbacks.source().properties.get(key.id)?.values;
         const choices = [...values?.values() ?? []].filter((v) => v.id !== emptyId).map(({ id, label: label2 }) => {
-          const [kind] = JSON.parse(id);
-          return { id, label: label2, description: kind === "string" ? label2 : label2 + " (" + kind + ")" };
+          const [kind2] = JSON.parse(id);
+          return { id, label: label2, description: kind2 === "string" ? label2 : label2 + " (" + kind2 + ")" };
         });
         this.choose("Find a value\u2026", choices, (item) => change(key, operator, item));
       });
@@ -730,69 +1075,6 @@ function includeRenamedProperty(prefs, source, target) {
     carryPins(profile.pinOverrides);
     carryOrder(profile.order);
   }
-}
-
-// src/note-value-operations.ts
-function textOnlyList(property) {
-  return ["aliases", "cssclasses"].includes(fold(property));
-}
-function parseNoteNumber(text) {
-  const value = text.trim();
-  if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(value)) return void 0;
-  const number = Number(value);
-  if (!Number.isFinite(number) || Number.isInteger(number) && !Number.isSafeInteger(number)) return void 0;
-  return number === 0 ? 0 : number;
-}
-function validNoteDate(text, withTime = false) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?)?$/.exec(text);
-  if (!match || withTime !== (match[4] !== void 0)) return false;
-  const [, yearText, monthText, dayText, hours, minutes, seconds] = match;
-  const year = Number(yearText), month = Number(monthText), day = Number(dayText);
-  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-  return year >= 1 && month >= 1 && month <= 12 && day >= 1 && day <= days[month - 1] && (!withTime || Number(hours) < 24 && Number(minutes) < 60 && Number(seconds ?? 0) < 60);
-}
-function noteEditError(edit, property) {
-  if (edit.mode === "delete") return;
-  if (edit.type === "list") {
-    if (!["add", "remove"].includes(edit.mode) || !edit.values.length) return "Choose at least one list value.";
-    if (edit.values.some((value) => typeof value === "string" ? !value.trim() || value.includes("\0") : typeof value !== "number" || !Number.isFinite(value))) return "Use nonblank text or finite numbers for list values.";
-    if (textOnlyList(property) && edit.values.some((value) => typeof value !== "string")) return "Aliases and CSS classes require text list values.";
-    return;
-  }
-  if (edit.mode !== "set") return "Choose a supported property operation.";
-  if (edit.value === null) return;
-  switch (edit.type) {
-    case "text":
-      return typeof edit.value === "string" && !!edit.value.trim() && !edit.value.includes("\0") ? void 0 : "Enter text or choose Set empty.";
-    case "checkbox":
-      return typeof edit.value === "boolean" ? void 0 : "Choose true, false, or Set empty.";
-    case "number":
-      return typeof edit.value === "number" && Number.isFinite(edit.value) && (!Number.isInteger(edit.value) || Number.isSafeInteger(edit.value)) ? void 0 : "Enter a finite number within the supported precision.";
-    case "date":
-      return typeof edit.value === "string" && validNoteDate(edit.value) ? void 0 : "Choose a valid date (YYYY-MM-DD).";
-    case "datetime":
-      return typeof edit.value === "string" && validNoteDate(edit.value, true) ? void 0 : "Choose a valid local date and time.";
-  }
-}
-function transformNoteValue(original, edit, property) {
-  const error = noteEditError(edit, property);
-  if (error) return { error };
-  if (edit.mode === "delete") return { remove: true };
-  if (edit.type === "list") {
-    const empty2 = original === null || original === "";
-    if (!empty2 && (!Array.isArray(original) || !original.every((item) => typeof item === "string" || typeof item === "number" && Number.isFinite(item)))) return { error: "Only flat text/number lists or empty values are supported." };
-    const items = empty2 ? [] : original;
-    if (textOnlyList(property) && items.some((item) => typeof item !== "string")) return { error: "This property requires a text list." };
-    if (edit.mode === "remove") return { value: empty2 ? original : items.filter((item) => !edit.values.includes(item)) };
-    const result = [...items];
-    for (const item of edit.values) if (!result.includes(item)) result.push(item);
-    return { value: result };
-  }
-  const empty = original === null || original === "";
-  const compatible = edit.type === "number" ? typeof original === "number" && Number.isFinite(original) : edit.type === "checkbox" ? typeof original === "boolean" : typeof original === "string";
-  if (!empty && !compatible) return { error: `Stored value does not match the ${edit.type} property type.` };
-  return { value: edit.value };
 }
 
 // src/bulk-properties.ts
@@ -4960,6 +5242,7 @@ var PropertiesView = class extends import_obsidian18.ItemView {
     const clearFilter = this.button(actionsBar, "Clear", "Clear property filter", () => this.setFilter(null));
     this.filterEditor = new FilterEditor(this.app, filterBar, controls, filterButton, add, actionsBar, {
       source: () => this.sourceIndex(),
+      configuredType: (key) => this.inlineView ? "text" : this.plugin.typeResolver.configuredTypeFor?.(key),
       change: (index, next) => this.updateCondition(index, next),
       match: (filter) => this.setFilter(filter)
     });
@@ -4984,6 +5267,8 @@ var PropertiesView = class extends import_obsidian18.ItemView {
     this.render();
   }
   async onClose() {
+    this.stopDateRefresh?.();
+    this.stopDateRefresh = void 0;
     this.orderSession = void 0;
     this.orderRenderPending = false;
     this.orderDragging = false;
@@ -5491,6 +5776,36 @@ var PropertiesView = class extends import_obsidian18.ItemView {
     }
     this.setFilter(changeCondition(this.filter, i, next));
   }
+  syncDateRefresh() {
+    if (!hasRelativeDates(this.filter)) {
+      this.stopDateRefresh?.();
+      this.stopDateRefresh = void 0;
+      return;
+    }
+    if (this.stopDateRefresh) return;
+    const doc = this.contentEl.ownerDocument;
+    const win = doc.defaultView;
+    let timer;
+    let day = (/* @__PURE__ */ new Date()).toDateString();
+    const schedule = () => {
+      win.clearTimeout(timer);
+      const now = /* @__PURE__ */ new Date();
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      timer = win.setTimeout(schedule, midnight.getTime() - now.getTime());
+      if (day !== now.toDateString()) {
+        day = now.toDateString();
+        this.render();
+      }
+    };
+    schedule();
+    doc.addEventListener("visibilitychange", schedule);
+    win.addEventListener("focus", schedule);
+    this.stopDateRefresh = () => {
+      win.clearTimeout(timer);
+      doc.removeEventListener("visibilitychange", schedule);
+      win.removeEventListener("focus", schedule);
+    };
+  }
   setFilter(filter) {
     this.filter = filter;
     this.filterNoteList.reset();
@@ -5616,6 +5931,7 @@ var PropertiesView = class extends import_obsidian18.ItemView {
     }
     this.scopeButton.disabled = false;
     this.scopeButton.title = "Choose properties to show";
+    this.syncDateRefresh();
     const valuePaths = this.filterPaths();
     const index = this.activeIndex(valuePaths);
     this.syncProfiles();

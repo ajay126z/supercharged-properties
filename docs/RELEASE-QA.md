@@ -227,7 +227,10 @@ Run this checklist against a build candidate before publishing. Automated checks
 | Result | Pass / Fail |
 | Notes | |
 
-## Value filters and sidebar editor (1.7.1)
+## Value filters and sidebar editor
+
+- Test **Date** and **Date & time** on desktop and mobile. Apply an inclusive range, reject a reversed range, and check **Today**, **This week**, and **Past N days**. Check local midnight refresh and resume after sleep.
+- Check **contains** and **does not contain** with mixed-case tags and inline text. Check a numeric range with decimals, zero, and quoted digits. Verify invalid input keeps Apply disabled and Escape preserves the previous condition.
 
 - Open **Filters** on desktop and mobile. Check the inline property, operator and value controls, live results, and long labels. Confirm the value picker disappears for empty and existence checks. Use **+ Add filter** to reuse a property. Cancel a partial edit and verify the original scope stays active.
 - Add a second status outside the first result set. Check the default Any mode and switch to All. Verify that a manual override survives edits while at least two conditions remain.

@@ -14,7 +14,7 @@ Start with what you know about a note - its status, author, rating, or topic. Ex
 
 ## Explore notes sharing a value
 
-Select the funnel icon in the toolbar, then choose a property, operator, and value directly in the sidebar. To find notes marked `active` or `todo`, start with `status is active`. Select **+ Add filter**, choose `todo` for the preselected status property, and keep **Any (OR)**. Choose **All (AND)** to narrow active projects to those with high priority. You can also exclude values and find empty or missing fields in YAML and Inline views. [Learn how to combine filters](docs/USER-GUIDE.md#combine-conditions).
+Select the funnel icon in the toolbar, then choose a property, operator, and value directly in the sidebar. To find notes marked `active` or `todo`, start with `status is active`. Select **+ Add filter**, choose `todo` for the preselected status property, and keep **Any (OR)**. Choose **All (AND)** to narrow active projects to those with high priority. Use **contains** to find part of a title or tag. Combine `rating ≥ 4` and `rating < 5` with **All (AND)** to find ratings in a range. Find overdue work with `due is before Today`, or choose a date range. Relative dates update automatically. You can also exclude values and find empty or missing fields in YAML and Inline views. [Learn how to combine filters](docs/USER-GUIDE.md#combine-conditions).
 
 **Use one shared value to explore and clean up the rest of a group’s metadata.**
 

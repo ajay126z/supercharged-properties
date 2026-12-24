@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT
 import { FuzzySuggestModal, type App } from 'obsidian';
-import { natural, type PropertyIndex } from './index';
-import { emptyId, operators, type Condition, type Operator, type ValueFilter } from './value-filter';
+import { isDateOperator, type DateRule } from './date-filter';
+import { dateFilterInput } from './date-filter-input';
+import { parseNoteNumber } from './note-value-operations';
+import { fold, natural, type PropertyIndex } from './index';
+import { emptyId, inputKind, needsValue, operatorsFor, type Condition, type Operator, type ValueFilter } from './value-filter';
 
 interface Choice { id: string; label: string; description?: string }
 class ChoicePicker extends FuzzySuggestModal<Choice> {
@@ -17,6 +20,7 @@ class ChoicePicker extends FuzzySuggestModal<Choice> {
 interface Draft { index: number; key?: Choice; operator: Operator }
 interface Callbacks {
   source: () => PropertyIndex;
+  configuredType: (key: string) => string | undefined;
   change: (index: number, next?: Condition) => void;
   match: (filter: ValueFilter) => void;
 }
@@ -139,6 +143,39 @@ export class FilterEditor {
     if (this.draft?.index === count) this.list.scrollTop = this.list.scrollHeight;
   }
 
+  private options(key?: Choice): Operator[] {
+    return key ? operatorsFor(this.callbacks.source().properties.get(key.id), this.callbacks.configuredType(key.id))
+      : operatorsFor();
+  }
+
+  private input(parent: HTMLElement, kind: 'text' | 'number', initial: string, commit: (item: Choice) => void): void {
+    const field = parent.createEl('input', { cls:'pv-rule-value', type:'text' });
+    field.placeholder = kind === 'number' ? 'Number…' : 'Text…';
+    field.setAttribute('aria-label', kind === 'number' ? 'Filter number' : 'Filter text');
+    field.enterKeyHint = 'done';
+    field.value = initial;
+    const apply = this.button(parent, 'Apply', 'Apply filter value', () => {
+      const label = field.value.trim();
+      const id = kind === 'number' ? parseNoteNumber(label)?.toString() : fold(label);
+      if (id) commit({ id, label });
+    });
+    apply.className = 'pv-rule-apply';
+    const validate = () => {
+      const invalid = kind === 'number' && parseNoteNumber(field.value) === undefined;
+      apply.disabled = !field.value.trim() || invalid;
+      field.setAttribute('aria-invalid', String(!!field.value.trim() && invalid));
+    };
+    field.oninput = validate;
+    validate();
+    field.onkeydown = event => {
+      if (event.key === 'Enter' && !event.isComposing) {
+        event.preventDefault();
+        event.stopPropagation();
+        apply.click();
+      }
+    };
+  }
+
   private row(i: number, current?: Condition): void {
     const draft = this.draft?.index === i ? this.draft : undefined;
     const key = draft ? draft.key : current && {id:current.property,label:current.propertyLabel};
@@ -149,14 +186,14 @@ export class FilterEditor {
     const label = row.createDiv({ cls:'pv-filter-label' });
     const description = [key?.label, operator, value?.label].filter(Boolean).join(' ');
     const change = (choice: Choice | undefined, op: Operator, item?: Choice) => {
-      if (!choice || ((op === 'is' || op === 'is not') && !item)) {
+      if (!choice || (needsValue(op) && !item)) {
         this.draft = { index:i, operator:op, key:choice };
         this.draw();
         this.controls.querySelector<HTMLButtonElement>(choice ? '.pv-draft .pv-rule-value' : '.pv-draft .pv-rule-key')?.focus();
         return;
       }
       const property = {property:choice.id, propertyLabel:choice.label};
-      if (op === 'is' || op === 'is not') {
+      if (needsValue(op)) {
         if (item) this.callbacks.change(i,{ ...property, operator:op, value:item.id, label:item.label });
       } else this.callbacks.change(i,{ ...property, operator:op });
       if (row.isConnected) this.draw();
@@ -164,20 +201,38 @@ export class FilterEditor {
     };
     const name = this.button(label, key?.label ?? 'Property…', draft ? 'Choose filter property' : 'Edit filter ' + description, () => {
       this.choose('Find a property…', [...this.callbacks.source().properties.values()], choice => {
-        if (choice.id !== key?.id) change(choice,operator);
+        if (choice.id !== key?.id) change(choice,this.options(choice).includes(operator) ? operator : 'is');
       });
     });
     name.className = 'pv-rule-key';
     const select = label.createEl('select');
     select.setAttribute('aria-label', 'Condition ' + (i + 1));
-    for (const op of operators) select.createEl('option',{text:op}).value = op;
+    const options = this.options(key);
+    if (!options.includes(operator)) options.push(operator);
+    for (const op of options) select.createEl('option',{text:op}).value = op;
     select.value = operator;
     select.classList.toggle('pv-binary', operator === 'is' || operator === 'is not');
-    select.onchange = () => change(key,select.value as Operator,value);
+    const kind = inputKind(operator);
+    select.onchange = () => {
+      const next = select.value as Operator;
+      const sameShape = (operator === 'is between') === (next === 'is between');
+      change(key,next,sameShape && inputKind(next) === kind ? value : undefined);
+    };
     let noValues = false;
-    if (operator === 'is' || operator === 'is not') {
+    if (kind === 'date' && draft && key && isDateOperator(operator)) {
+      this.list.classList.add('pv-editing-date');
+      const initial = current && current.property === key.id && 'value' in current && isDateOperator(current.operator)
+        ? JSON.parse(current.value) as DateRule : undefined;
+      dateFilterInput(label,operator,this.callbacks.configuredType(key.id) === 'datetime',initial,
+        item => change(key,operator,item));
+    } else if (kind && kind !== 'date' && draft) {
+      const initial = current && current.property === key?.id && 'label' in current &&
+        inputKind(current.operator) === kind ? current.label : '';
+      this.input(label,kind,initial,item => change(key,operator,item));
+    } else if (needsValue(operator)) {
       const pick = this.button(label, value?.label ?? 'Value…', draft ? 'Choose filter value' : 'Edit value for ' + description, () => {
         if (!key) return;
+        if (kind) { change(key,operator); return; }
         const values = this.callbacks.source().properties.get(key.id)?.values;
         const choices = [...values?.values() ?? []].filter(v => v.id !== emptyId).map(({id,label}) => {
           const [kind] = JSON.parse(id) as string[];

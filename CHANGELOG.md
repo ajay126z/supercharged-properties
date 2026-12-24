@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Filter Date and Date & time properties by a specific date, inclusive range, or relative period such as **Today**, **This week**, or **Past 7 days**. Relative filters refresh at local midnight.
+
+- Filter text and list items with **contains** or **does not contain**. Compare YAML numbers with **>**, **≥**, **<**, and **≤**. The sidebar offers comparisons based on the property type.
+
 ## [1.7.1] - 2026-12-20
 
 ### Changed

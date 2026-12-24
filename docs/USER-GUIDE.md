@@ -200,7 +200,7 @@ For example, with three recipes and two tasks, filter `type = recipe` to compare
 Starting in **1.7.1**, you can edit the rows in the sidebar while watching the matching notes. The funnel stays highlighted when conditions are active.
 
 1. Choose the **Filters** funnel icon in the toolbar to open a row directly in the sidebar. You can also right-click a value (long-press on mobile) and choose **Filter by Value** or **Exclude this Value**.
-2. Choose the property, open the operator menu, then choose a value if needed. The results update as soon as the condition is complete. The last four operators below need no value.
+2. Choose the property, open the operator menu, then choose an exact value. For text, numeric or date comparisons, enter the value and choose **Apply**. The results update as soon as the condition is complete. The last four operators below need no value.
 3. Choose **+ Add filter** for another row. The previous property is preselected so you can pick another value immediately. To filter a different property, select its name first. Both pickers search the full index for this source, including values outside the current results.
 4. Select the filter count to collapse the rows. The note count remains available, and the filter stays active.
 
@@ -208,16 +208,40 @@ Starting in **1.7.1**, you can edit the rows in the sidebar while watching the m
 | --- | --- |
 | **is** | The property equals the chosen value or contains it in a list. |
 | **is not** | The property exists and none of its values match. Missing properties are excluded. |
+| **contains** | Text or at least one text list item includes the phrase, ignoring case. Punctuation matches literally. |
+| **does not contain** | The property has text and none of its text items include the phrase. Empty and missing properties are excluded. |
+| **>**, **≥**, **<**, **≤** | A YAML number or numeric list item is greater than, at least, less than, or at most the number you enter. |
+| **is on** | The date or time falls in the chosen minute, day, week, month or rolling period. |
+| **is before**, **is after** | The value falls strictly before the start or after the end of the chosen period. |
+| **is on or before**, **is on or after** | The comparison includes the chosen period. |
+| **is between** | The value falls between the two choices, including both endpoints. |
 | **is empty** | The property has an indexed empty value, such as null, blank text or an empty list, with no populated items. |
 | **is not empty** | The property has at least one populated value, including zero or false. |
 | **exists** | The property is present, even if empty. |
 | **does not exist** | The property is absent. Includes indexed notes without any properties in this source. |
 
+The menu uses the configured property type when available. Otherwise it uses the indexed values. Inline fields are always text. For example, `tags contains work` matches both `work/project` and `teamwork`. Use **is** for an exact tag.
+
+For a range, combine `rating ≥ 3.5` and `rating < 5` with **All (AND)**. Quoted YAML text such as `"4"` and checkboxes do not count as numbers. On lists, different items can satisfy the two conditions.
+
 **Any (OR)** matches at least one condition. Adding `status is active` and `status is todo` defaults to Any. **All (AND)** requires every condition. Use it to find notes with both `tags is work` and `tags is project`, or exclude both `status is done` and `status is archived` by choosing **is not** for each. A single text field cannot equal two different values at once.
 
-The plugin suggests Any when all conditions use **is** or **is empty** on the same property. It suggests All for other combinations, including exclusions. You can override the suggestion. Your choice sticks while at least two conditions remain. One mode applies to the entire group. Folder filters always narrow the combined result.
+The plugin suggests Any when all conditions use **is**, **is on**, **contains**, or **is empty** on the same property. It suggests All for other combinations, including exclusions. You can override the suggestion. Your choice sticks while at least two conditions remain. One mode applies to the entire group. Folder filters always narrow the combined result.
 
-Select a property name or value to change it. Open the operator menu to switch between all six comparisons. While a replacement is incomplete, the previous condition stays active. Choose **×** or press **Escape** to discard the unfinished row. On a completed row, **×** removes that condition. **Clear** removes all conditions. Filtered properties disappear from the tree and property picker. Expand the note count to see matching notes even if no other properties remain.
+Select a property name or value to change it. Open the operator menu to see comparisons for that property. While a replacement is incomplete, the previous condition stays active. Choose **×** or press **Escape** to discard the unfinished row. On a completed row, **×** removes that condition. **Clear** removes all conditions. Filtered properties disappear from the tree and property picker. Expand the note count to see matching notes even if no other properties remain.
+
+**Filtering by date and time**
+
+Choose a YAML property configured as **Date** or **Date & time**. For a fixed date, choose **Specific date** and use the calendar. Date & time also shows a time picker. Comparisons use local time to the minute, so 09:30 includes 09:30:45. Empty, missing and invalid values are skipped.
+
+For a moving date, open **Specific date** and choose a relative period.
+
+- **Today**, **Yesterday** and **Tomorrow** cover the full local day.
+- **This week**, **Last week** and **Next week** run Monday through Sunday.
+- **This month**, **Last month** and **Next month** use calendar months.
+- **Past N days** and **Next N days** both include today. Enter a positive whole number. For example, **Past 7 days** includes today and the six previous days.
+
+To find overdue work, combine `due is before Today` and `status is not Done` with **All (AND)**. To see everything due this week, use `due is on This week`. With **is between**, you can mix a fixed start date with a relative end such as **Today**. Choose **Apply** to update the results. Relative periods refresh at local midnight and when you return to the app after a date change.
 
 Filters work independently in each tab. Switching between YAML and Inline clears the conditions. Saved views keep their property selections without saving these temporary filters. Closing and recreating the view or reloading the plugin clears them.
 

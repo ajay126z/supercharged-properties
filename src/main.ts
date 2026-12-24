@@ -1,7 +1,7 @@
 import { normalizeOrder, sortByOrder, materializeOrder, moveWithinGroup, placeInGroup, type MoveAction } from './manual-order';
 import { attachManualOrderDrag } from './manual-order-drag';
 import { FilterEditor } from './filter-editor';
-import { changeCondition, fromValue, matchingNotes, type Condition, type ValueFilter } from './value-filter';
+import { changeCondition, fromValue, hasRelativeDates, matchingNotes, type Condition, type ValueFilter } from './value-filter';
 import { SearchTreeRenderer } from './search-tree-renderer';
 import {bulkSettings,validDelimiter,type BulkSettings} from './bulk-properties';
 import {resolveSelectionScope,resolveTreeScope,type BulkScope} from './bulk-scope';
@@ -542,6 +542,7 @@ export class PropertiesView extends ItemView {
     const clearFilter = this.button(actionsBar, 'Clear', 'Clear property filter', () => this.setFilter(null));
     this.filterEditor = new FilterEditor(this.app, filterBar, controls, filterButton, add, actionsBar, {
       source: () => this.sourceIndex(),
+      configuredType: key => this.inlineView ? 'text' : this.plugin.typeResolver.configuredTypeFor?.(key),
       change: (index, next) => this.updateCondition(index, next),
       match: filter => this.setFilter(filter)
     });
@@ -564,6 +565,8 @@ export class PropertiesView extends ItemView {
   }
 
   async onClose(): Promise<void> {
+    this.stopDateRefresh?.();
+    this.stopDateRefresh = undefined;
     this.orderSession = undefined;
     this.orderRenderPending = false; this.orderDragging = false;
     this.cancelSearchRender();
@@ -955,6 +958,39 @@ export class PropertiesView extends ItemView {
     this.setFilter(changeCondition(this.filter, i, next));
   }
 
+  private stopDateRefresh?: () => void;
+
+  private syncDateRefresh(): void {
+    if (!hasRelativeDates(this.filter)) {
+      this.stopDateRefresh?.();
+      this.stopDateRefresh = undefined;
+      return;
+    }
+    if (this.stopDateRefresh) return;
+    const doc = this.contentEl.ownerDocument;
+    const win = doc.defaultView!;
+    let timer: number;
+    let day = new Date().toDateString();
+    const schedule = () => {
+      win.clearTimeout(timer);
+      const now = new Date();
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      timer = win.setTimeout(schedule, midnight.getTime() - now.getTime());
+      if (day !== now.toDateString()) {
+        day = now.toDateString();
+        this.render();
+      }
+    };
+    schedule();
+    doc.addEventListener('visibilitychange',schedule);
+    win.addEventListener('focus',schedule);
+    this.stopDateRefresh = () => {
+      win.clearTimeout(timer);
+      doc.removeEventListener('visibilitychange',schedule);
+      win.removeEventListener('focus',schedule);
+    };
+  }
+
   private setFilter(filter: ValueFilter | null): void {
     this.filter = filter;
     this.filterNoteList.reset();
@@ -1056,6 +1092,7 @@ export class PropertiesView extends ItemView {
     }
     this.scopeButton.disabled = false;
     this.scopeButton.title = 'Choose properties to show';
+    this.syncDateRefresh();
     const valuePaths = this.filterPaths();
     const index = this.activeIndex(valuePaths);
     this.syncProfiles();
