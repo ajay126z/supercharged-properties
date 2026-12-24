@@ -6,10 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-24
+
 ### Added
 
 - Filter Date and Date & time properties by a specific date, inclusive range, or relative period such as **Today**, **This week**, or **Past 7 days**. Relative filters refresh at local midnight.
-
 - Filter text and list items with **contains** or **does not contain**. Compare YAML numbers with **>**, **≥**, **<**, and **≤**. The sidebar offers comparisons based on the property type.
 
 ## [1.7.1] - 2026-12-20
@@ -286,7 +287,8 @@ Initial public release.
 
 - Released under the MIT License. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
 
-[Unreleased]: https://github.com/ajay126z/supercharged-properties/compare/1.4.2...HEAD
+[Unreleased]: https://github.com/ajay126z/supercharged-properties/compare/1.8.0...HEAD
+[1.8.0]: https://github.com/ajay126z/supercharged-properties/releases/tag/1.8.0
 [1.4.2]: https://github.com/ajay126z/supercharged-properties/releases/tag/1.4.2
 [1.4.1]: https://github.com/ajay126z/supercharged-properties/releases/tag/1.4.1
 [1.4.0]: https://github.com/ajay126z/supercharged-properties/releases/tag/1.4.0
