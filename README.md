@@ -6,7 +6,7 @@ Your vault already knows which books you’re reading, which projects are active
 
 Go from “show me everything marked `active`” to the notes, authors, and topics behind that value. When it’s time to make changes, review exactly which notes will change before confirming, with session undo for the last successful batch.
 
-[Get started](#get-started) · [User guide](docs/USER-GUIDE.md) · [Latest release](https://github.com/ajay126z/supercharged-properties/releases/latest) · [What’s new in 1.8.1](docs/releases/1.8.1.md)
+[Get started](#get-started) · [User guide](docs/USER-GUIDE.md) · [Latest release](https://github.com/ajay126z/supercharged-properties/releases/latest) · [What’s new in 1.9.0](docs/releases/1.9.0.md)
 
 ## Find notes without remembering filenames
 
@@ -45,7 +45,11 @@ A reading list needs different fields from a project dashboard. Show the propert
 - **Projects:** focus on status and due dates in your Projects folder.
 - **Daily notes:** browse only the fields and folders used by your journal.
 
-Pin frequently used properties, hide distracting fields, and exclude template folders so they don’t inflate your results. Folder filters include subfolders and can be saved with both YAML and Inline views. Each view remembers its temporary filters while the tab is open. To keep filters across restarts, turn on **Save filters with view** under **Choose properties to show** and choose **Save new** or **Update**. For example, save `due is before Today` as **Overdue**. The results change as dates and notes change.
+Pin frequently used properties, hide distracting fields, and exclude template folders so they don’t inflate your results. Folder filters include subfolders and can be saved with both YAML and Inline views.
+
+**Save filters with a view.** Combine `due is before Today` and `status is not Done` with **All (AND)**. Open **Choose properties to show**, check **Save filters with view**, and save the view as **Overdue**. Each day the view shows the notes that match that day’s rules.
+
+Each view also remembers its temporary filters while the tab is open. Switch from Reading to Projects and back to resume where you left off. Reselect the active view to restore its saved filters.
 
 ![Choose properties and folders, save a view, and restore both selections](docs/media/02-saved-views.gif)
 

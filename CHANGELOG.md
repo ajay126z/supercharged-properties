@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-26
+
 ### Added
 
 - Save value filters and their Any/All mode with YAML and Inline views. Each view remembers temporary filters separately until you close the tab. Reselect the active view to restore its saved rules. Relative dates use the current day.
@@ -297,7 +299,8 @@ Initial public release.
 
 - Released under the MIT License. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
 
-[Unreleased]: https://github.com/ajay126z/supercharged-properties/compare/1.8.1...HEAD
+[Unreleased]: https://github.com/ajay126z/supercharged-properties/compare/1.9.0...HEAD
+[1.9.0]: https://github.com/ajay126z/supercharged-properties/releases/tag/1.9.0
 [1.8.1]: https://github.com/ajay126z/supercharged-properties/releases/tag/1.8.1
 [1.8.0]: https://github.com/ajay126z/supercharged-properties/releases/tag/1.8.0
 [1.4.2]: https://github.com/ajay126z/supercharged-properties/releases/tag/1.4.2

@@ -4,7 +4,7 @@ Supercharged Properties displays your vault's YAML frontmatter as a tree of **pr
 
 Browsing, searching, sorting, and saving views do not modify notes. YAML edits write frontmatter; inline edits write note-body fields. Both require preview and confirmation.
 
-This guide covers **1.8.1**. See the [release notes](releases/1.8.1.md) for the redesigned filter panel and improvements to date entry on mobile. The shared YAML undo command is **Undo last property edit**; inline-field edits use **Undo last inline property edit**.
+This guide covers **1.9.0**. See the [release notes](releases/1.9.0.md) for saved filters and temporary changes in each view. The shared YAML undo command is **Undo last property edit**. Inline-field edits use **Undo last inline property edit**.
 
 ## Contents
 
@@ -323,12 +323,12 @@ Choose a saved view from the **Property view** dropdown to restore its selection
 
 ### Save filters with a view
 
-1. In YAML or Inline Properties, use **Filters** to finish one or more conditions. For example, combine `due is before Today` and `status is not Done` with **All (AND)**.
+1. Use **Filters** to complete one or more conditions. For a YAML view, combine `due is before Today` and `status is not Done` with **All (AND)**. For an Inline view, try `topic contains design`.
 2. Open **Choose properties to show**. Select the properties and folders you want. You can leave all properties selected.
 3. Check **Save filters with view**. The number beside it counts completed conditions.
 4. Enter a name such as **Overdue** and choose **Save new**, or choose **Update** to change the active view.
 
-Choosing the view restores its conditions and **Any (OR)** or **All (AND)** mode. The plugin stores the rules in its settings and finds matching notes each time. New matches appear automatically. Relative dates stay relative. Search text and unfinished rows stay temporary.
+The first time you open the view in a tab, its saved conditions and **Any (OR)** or **All (AND)** mode apply automatically. The plugin stores the rules in its settings and finds matching notes each time. New matches appear automatically. Relative dates stay relative. Search text and unfinished rows stay temporary.
 
 - **Try a change.** Edit or clear filters without updating the view. Switch away and back to resume your last applied conditions, including a temporary **Clear**. Unfinished rows are discarded.
 - **Reset the active view.** Select the currently active view again in the dropdown to restore its saved rules. If it has no saved filters, this clears its temporary filters.
