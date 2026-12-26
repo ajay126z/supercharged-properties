@@ -542,6 +542,7 @@ export class PropertiesView extends ItemView {
     const clearFilter = this.button(actionsBar, 'Clear', 'Clear property filter', () => this.setFilter(null));
     this.filterEditor = new FilterEditor(this.app, filterBar, controls, filterButton, add, actionsBar, {
       source: () => this.sourceIndex(),
+      propertyIcon: key => this.inlineView ? 'text' : this.plugin.typeResolver.iconFor({id:key}),
       configuredType: key => this.inlineView ? 'text' : this.plugin.typeResolver.configuredTypeFor?.(key),
       change: (index, next) => this.updateCondition(index, next),
       match: filter => this.setFilter(filter)

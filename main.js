@@ -522,11 +522,14 @@ function dateFilterInput(parent, op, withTime, initial, commit) {
   const group = parent.createDiv({ cls: "pv-date-filter" });
   const range = op === "is between";
   function endpoint(name, previous) {
-    const select = group.createEl("select", { cls: "pv-rule-value" });
+    const line = group.createDiv({ cls: "pv-date-endpoint" });
+    const select = line.createEl("select", { cls: "pv-rule-value" });
     select.setAttribute("aria-label", name + " choice");
     for (const preset of presets) select.createEl("option", { text: preset }).value = preset;
     select.value = previous?.preset ?? "Specific date";
-    const field = group.createEl("input");
+    const field = line.createEl("input");
+    const inputs = /* @__PURE__ */ new Map();
+    if (previous) inputs.set(previous.preset, previous.value);
     const configure = () => {
       const absolute = select.value === "Specific date";
       field.hidden = !absolute && !select.value.includes("N days");
@@ -534,14 +537,17 @@ function dateFilterInput(parent, op, withTime, initial, commit) {
       field.setAttribute("aria-label", absolute ? name : name + " number of days");
       field.min = absolute ? "" : "1";
       field.step = absolute && withTime ? "60" : "1";
-      field.value = previous?.preset === select.value ? previous.value : absolute ? "" : "7";
+      field.value = inputs.get(select.value) ?? (absolute ? "" : "7");
     };
     configure();
     select.onchange = () => {
       configure();
       validate();
     };
-    field.oninput = () => validate();
+    field.oninput = () => {
+      inputs.set(select.value, field.value);
+      validate();
+    };
     return () => ({ preset: select.value, value: field.hidden ? "" : field.value });
   }
   const start = endpoint(range ? "Start date" : "Filter date", initial?.start);
@@ -571,6 +577,7 @@ function dateFilterInput(parent, op, withTime, initial, commit) {
       apply.click();
     }
   };
+  return read;
 }
 
 // src/value-filter.ts
@@ -722,6 +729,10 @@ var FilterEditor = class {
     this.filter = null;
     this.collapsed = false;
     this.revision = 0;
+    this.bar.setAttribute("role", "group");
+    this.bar.setAttribute("aria-label", "Property filters");
+    this.add.textContent = "Add filter";
+    this.icon(this.add, "plus");
     this.bar.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
@@ -782,6 +793,12 @@ var FilterEditor = class {
     picker.setPlaceholder(title);
     picker.open();
   }
+  icon(parent, name) {
+    const icon = parent.createSpan({ cls: "pv-icon" });
+    icon.setAttribute("aria-hidden", "true");
+    (0, import_obsidian.setIcon)(icon, name);
+    parent.prepend(icon);
+  }
   button(parent, text, label, run) {
     const button = parent.createEl("button", { text });
     button.type = "button";
@@ -803,14 +820,17 @@ var FilterEditor = class {
     if (this.bar.hidden) return;
     const head = this.controls.createDiv({ cls: "pv-rule-header" });
     const mode = filter?.mode === "any" ? "Any (OR)" : "All (AND)";
-    const title = count ? count + (count === 1 ? " filter" : " filters") : "Filter";
-    const expand = this.button(head, (this.collapsed ? "\u25B8 " : "\u25BE ") + title + (this.collapsed && count > 1 ? " \xB7 " + mode : ""), "Toggle filter conditions", () => {
+    const title = count ? count + (count === 1 ? " filter" : " filters") : "New filter";
+    const expand = this.button(head, title + (this.collapsed && count > 1 ? " \xB7 " + mode : ""), "Toggle filter conditions", () => {
       this.togglePanel();
       (this.controls.querySelector("button") ?? this.toggle).focus();
     });
+    this.icon(expand, this.collapsed ? "chevron-right" : "chevron-down");
     expand.setAttribute("aria-expanded", String(!this.collapsed));
     if (filter && count > 1 && !this.collapsed) {
       const modes = head.createDiv({ cls: "pv-match-mode" });
+      modes.setAttribute("role", "group");
+      modes.setAttribute("aria-label", "Match conditions");
       for (const match of ["any", "all"]) {
         const label = match === "any" ? "Any (OR)" : "All (AND)";
         const button = this.button(modes, label, "Match " + label, () => {
@@ -833,20 +853,24 @@ var FilterEditor = class {
     return key ? operatorsFor(this.callbacks.source().properties.get(key.id), this.callbacks.configuredType(key.id)) : operatorsFor();
   }
   input(parent, kind, initial, commit) {
-    const field = parent.createEl("input", { cls: "pv-rule-value", type: "text" });
-    field.placeholder = kind === "number" ? "Number\u2026" : "Text\u2026";
+    const entry = parent.createDiv({ cls: "pv-rule-entry" });
+    const field = entry.createEl("input", { cls: "pv-rule-value", type: "text" });
+    field.placeholder = kind === "number" ? "Enter number\u2026" : "Enter text\u2026";
     field.setAttribute("aria-label", kind === "number" ? "Filter number" : "Filter text");
     field.enterKeyHint = "done";
     field.value = initial;
-    const apply = this.button(parent, "Apply", "Apply filter value", () => {
+    const apply = this.button(entry, "Apply", "Apply filter value", () => {
       const label = field.value.trim();
       const id = kind === "number" ? parseNoteNumber(label)?.toString() : fold(label);
       if (id) commit({ id, label });
     });
     apply.className = "pv-rule-apply";
+    const hint = entry.createEl("small", { text: "Enter a valid number, such as 3.5." });
+    hint.setAttribute("role", "status");
     const validate = () => {
       const invalid = kind === "number" && parseNoteNumber(field.value) === void 0;
       apply.disabled = !field.value.trim() || invalid;
+      hint.hidden = !invalid || !field.value.trim();
       field.setAttribute("aria-invalid", String(!!field.value.trim() && invalid));
     };
     field.oninput = validate;
@@ -867,10 +891,21 @@ var FilterEditor = class {
     const row = this.list.createDiv({ cls: "pv-condition-row" });
     row.classList.toggle("pv-draft", !!draft);
     const label = row.createDiv({ cls: "pv-filter-label" });
+    row.setAttribute("role", "group");
+    row.setAttribute("aria-label", "Filter " + (i + 1));
     const description = [key?.label, operator, value?.label].filter(Boolean).join(" ");
+    let readDates;
     const change = (choice, op, item) => {
       if (!choice || needsValue(op) && !item) {
-        this.draft = { index: i, operator: op, key: choice };
+        const next = { index: i, operator: op, key: choice };
+        if (draft && choice?.id === key?.id && inputKind(operator) === inputKind(op)) {
+          next.input = row.querySelector(".pv-rule-entry input")?.value;
+          if (readDates) {
+            const dates = readDates();
+            next.dates = { ...dates, end: dates.end ?? draft.dates?.end };
+          }
+        }
+        this.draft = next;
         this.draw();
         this.controls.querySelector(choice ? ".pv-draft .pv-rule-value" : ".pv-draft .pv-rule-key")?.focus();
         return;
@@ -882,19 +917,39 @@ var FilterEditor = class {
       if (row.isConnected) this.draw();
       this.list.querySelectorAll(".pv-rule-key")[i]?.focus();
     };
-    const name = this.button(label, key?.label ?? "Property\u2026", draft ? "Choose filter property" : "Edit filter " + description, () => {
+    const name = this.button(label, key?.label ?? "Choose property\u2026", draft ? "Choose filter property" : "Edit filter " + description, () => {
       this.choose("Find a property\u2026", [...this.callbacks.source().properties.values()], (choice) => {
         if (choice.id !== key?.id) change(choice, this.options(choice).includes(operator) ? operator : "is");
       });
     });
     name.className = "pv-rule-key";
-    const select = label.createEl("select");
+    const remove = () => {
+      const button = this.button(
+        row,
+        "",
+        draft ? "Cancel filter edit" : "Remove filter " + description,
+        () => draft ? this.cancel() : this.callbacks.change(i)
+      );
+      button.className = "pv-rule-remove";
+      this.icon(button, "x");
+    };
+    if (!key) {
+      name.classList.add("pv-choose-key");
+      this.icon(name, "search");
+      remove();
+      return;
+    }
+    this.icon(name, this.callbacks.propertyIcon(key.id));
+    const comparison = label.createDiv({ cls: "pv-comparison" });
+    const caption = comparison.createSpan({ text: operator });
+    caption.setAttribute("aria-hidden", "true");
+    this.icon(comparison, "chevron-down");
+    const select = comparison.createEl("select");
     select.setAttribute("aria-label", "Condition " + (i + 1));
     const options = this.options(key);
     if (!options.includes(operator)) options.push(operator);
     for (const op of options) select.createEl("option", { text: op }).value = op;
     select.value = operator;
-    select.classList.toggle("pv-binary", operator === "is" || operator === "is not");
     const kind = inputKind(operator);
     select.onchange = () => {
       const next = select.value;
@@ -902,22 +957,21 @@ var FilterEditor = class {
       change(key, next, sameShape && inputKind(next) === kind ? value : void 0);
     };
     let noValues = false;
-    if (kind === "date" && draft && key && isDateOperator(operator)) {
+    if (draft && isDateOperator(operator)) {
       this.list.classList.add("pv-editing-date");
       const initial = current && current.property === key.id && "value" in current && isDateOperator(current.operator) ? JSON.parse(current.value) : void 0;
-      dateFilterInput(
-        label,
+      readDates = dateFilterInput(
+        row,
         operator,
         this.callbacks.configuredType(key.id) === "datetime",
-        initial,
+        draft.dates ?? initial,
         (item) => change(key, operator, item)
       );
     } else if (kind && kind !== "date" && draft) {
       const initial = current && current.property === key?.id && "label" in current && inputKind(current.operator) === kind ? current.label : "";
-      this.input(label, kind, initial, (item) => change(key, operator, item));
+      this.input(row, kind, draft.input ?? initial, (item) => change(key, operator, item));
     } else if (needsValue(operator)) {
-      const pick = this.button(label, value?.label ?? "Value\u2026", draft ? "Choose filter value" : "Edit value for " + description, () => {
-        if (!key) return;
+      const pick = this.button(label, value?.label ?? "Choose value\u2026", draft ? "Choose filter value" : "Edit value for " + description, () => {
         if (kind) {
           change(key, operator);
           return;
@@ -931,8 +985,7 @@ var FilterEditor = class {
       });
       pick.className = "pv-rule-value";
       if (value && value.label.length > 18) pick.classList.add("pv-long-value");
-      pick.disabled = !key;
-      if (draft && key) {
+      if (draft) {
         const values = this.callbacks.source().properties.get(key.id)?.values;
         if (!values?.size || values.size === 1 && values.has(emptyId)) {
           pick.disabled = true;
@@ -940,13 +993,7 @@ var FilterEditor = class {
         }
       }
     }
-    const remove = this.button(
-      row,
-      "\xD7",
-      draft ? "Cancel filter edit" : "Remove filter " + description,
-      () => draft ? this.cancel() : this.callbacks.change(i)
-    );
-    remove.className = "pv-rule-remove";
+    remove();
     if (noValues) row.createEl("small", { text: "No values to choose. Try \u201Cis empty\u201D or \u201Cexists\u201D." });
     if (this.draft && !draft) row.querySelectorAll("button,select").forEach((control) => control.setAttribute("disabled", ""));
     if (draft && current) {
@@ -5242,6 +5289,7 @@ var PropertiesView = class extends import_obsidian18.ItemView {
     const clearFilter = this.button(actionsBar, "Clear", "Clear property filter", () => this.setFilter(null));
     this.filterEditor = new FilterEditor(this.app, filterBar, controls, filterButton, add, actionsBar, {
       source: () => this.sourceIndex(),
+      propertyIcon: (key) => this.inlineView ? "text" : this.plugin.typeResolver.iconFor({ id: key }),
       configuredType: (key) => this.inlineView ? "text" : this.plugin.typeResolver.configuredTypeFor?.(key),
       change: (index, next) => this.updateCondition(index, next),
       match: (filter) => this.setFilter(filter)

@@ -1715,3 +1715,35 @@ it('refreshes relative dates at local midnight and stops on clear',()=>{
     expect(render).not.toHaveBeenCalled();
   } finally {vi.useRealTimers();}
 });
+
+it('starts with just a property picker and keeps typed input when changing comparisons',()=>{
+  click('Filters');
+  expect(document.querySelector('.pv-draft select')).toBeNull();
+  expect(document.querySelector('.pv-draft .pv-rule-value')).toBeNull();
+  pickFilterChoice('Choose filter property','status');
+  expect(document.querySelector('.pv-draft .pv-rule-key .pv-icon')).toBeTruthy();
+  changeOperator(1,'contains');
+  filterInput('pend');
+  changeOperator(1,'does not contain');
+  expect(document.querySelector<HTMLInputElement>('.pv-rule-entry input')!.value).toBe('pend');
+  expect((view as any).filterPaths()).toBeNull();
+  click('Apply filter value');
+  expect((view as any).filterPaths()).toEqual(new Set(['Projects/One.md']));
+});
+
+it('keeps dates when switching presets and range comparisons during entry',()=>{
+  plugin.typeResolver.configuredTypeFor=()=> 'date';
+  plugin.index.update('A.md',{due:'2026-05-07'});
+  view.render();click('Filters');pickFilterChoice('Choose filter property','due');
+  changeOperator(1,'is between');
+  setDateControl('Start date','2026-05-01');
+  setDateControl('End date','2026-05-10');
+  setDateControl('Start date choice','Today');
+  setDateControl('Start date choice','Specific date');
+  changeOperator(1,'is after');
+  expect(document.querySelector<HTMLInputElement>('[aria-label="Filter date"]')!.value).toBe('2026-05-01');
+  changeOperator(1,'is between');
+  expect(document.querySelector<HTMLInputElement>('[aria-label="End date"]')!.value).toBe('2026-05-10');
+  click('Apply filter value');
+  expect((view as any).filterPaths()).toEqual(new Set(['A.md']));
+});

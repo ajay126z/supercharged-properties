@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { FuzzySuggestModal, type App } from 'obsidian';
+import { FuzzySuggestModal, setIcon, type App } from 'obsidian';
 import { isDateOperator, type DateRule } from './date-filter';
 import { dateFilterInput } from './date-filter-input';
 import { parseNoteNumber } from './note-value-operations';
@@ -17,9 +17,10 @@ class ChoicePicker extends FuzzySuggestModal<Choice> {
 }
 
 
-interface Draft { index: number; key?: Choice; operator: Operator }
+interface Draft { index: number; key?: Choice; operator: Operator; input?: string; dates?: DateRule }
 interface Callbacks {
   source: () => PropertyIndex;
+  propertyIcon: (key: string) => string;
   configuredType: (key: string) => string | undefined;
   change: (index: number, next?: Condition) => void;
   match: (filter: ValueFilter) => void;
@@ -35,6 +36,10 @@ export class FilterEditor {
   constructor(private app: App, private bar: HTMLElement, private controls: HTMLElement,
     private toggle: HTMLButtonElement, private add: HTMLButtonElement, private actions: HTMLElement,
     private callbacks: Callbacks) {
+    this.bar.setAttribute('role','group');
+    this.bar.setAttribute('aria-label','Property filters');
+    this.add.textContent = 'Add filter';
+    this.icon(this.add,'plus');
     this.bar.addEventListener('keydown', event => {
       if (event.key !== 'Escape') return;
       event.preventDefault();
@@ -93,6 +98,13 @@ export class FilterEditor {
     picker.open();
   }
 
+  private icon(parent: HTMLElement, name: string): void {
+    const icon = parent.createSpan({cls:'pv-icon'});
+    icon.setAttribute('aria-hidden','true');
+    setIcon(icon,name);
+    parent.prepend(icon);
+  }
+
   private button(parent: HTMLElement, text: string, label: string, run: () => void): HTMLButtonElement {
     const button = parent.createEl('button', { text });
     button.type = 'button';
@@ -115,15 +127,18 @@ export class FilterEditor {
     if (this.bar.hidden) return;
     const head = this.controls.createDiv({ cls:'pv-rule-header' });
     const mode = filter?.mode === 'any' ? 'Any (OR)' : 'All (AND)';
-    const title = count ? count + (count === 1 ? ' filter' : ' filters') : 'Filter';
-    const expand = this.button(head, (this.collapsed ? '▸ ' : '▾ ') + title +
+    const title = count ? count + (count === 1 ? ' filter' : ' filters') : 'New filter';
+    const expand = this.button(head, title +
       (this.collapsed && count > 1 ? ' · ' + mode : ''), 'Toggle filter conditions', () => {
       this.togglePanel();
       (this.controls.querySelector('button') ?? this.toggle).focus();
     });
+    this.icon(expand,this.collapsed ? 'chevron-right' : 'chevron-down');
     expand.setAttribute('aria-expanded', String(!this.collapsed));
     if (filter && count > 1 && !this.collapsed) {
       const modes = head.createDiv({ cls:'pv-match-mode' });
+      modes.setAttribute('role','group');
+      modes.setAttribute('aria-label','Match conditions');
       for (const match of ['any','all'] as const) {
         const label = match === 'any' ? 'Any (OR)' : 'All (AND)';
         const button = this.button(modes, label, 'Match ' + label, () => {
@@ -149,20 +164,24 @@ export class FilterEditor {
   }
 
   private input(parent: HTMLElement, kind: 'text' | 'number', initial: string, commit: (item: Choice) => void): void {
-    const field = parent.createEl('input', { cls:'pv-rule-value', type:'text' });
-    field.placeholder = kind === 'number' ? 'Number…' : 'Text…';
+    const entry = parent.createDiv({cls:'pv-rule-entry'});
+    const field = entry.createEl('input', { cls:'pv-rule-value', type:'text' });
+    field.placeholder = kind === 'number' ? 'Enter number…' : 'Enter text…';
     field.setAttribute('aria-label', kind === 'number' ? 'Filter number' : 'Filter text');
     field.enterKeyHint = 'done';
     field.value = initial;
-    const apply = this.button(parent, 'Apply', 'Apply filter value', () => {
+    const apply = this.button(entry, 'Apply', 'Apply filter value', () => {
       const label = field.value.trim();
       const id = kind === 'number' ? parseNoteNumber(label)?.toString() : fold(label);
       if (id) commit({ id, label });
     });
     apply.className = 'pv-rule-apply';
+    const hint = entry.createEl('small',{text:'Enter a valid number, such as 3.5.'});
+    hint.setAttribute('role','status');
     const validate = () => {
       const invalid = kind === 'number' && parseNoteNumber(field.value) === undefined;
       apply.disabled = !field.value.trim() || invalid;
+      hint.hidden = !invalid || !field.value.trim();
       field.setAttribute('aria-invalid', String(!!field.value.trim() && invalid));
     };
     field.oninput = validate;
@@ -184,10 +203,21 @@ export class FilterEditor {
     const row = this.list.createDiv({ cls:'pv-condition-row' });
     row.classList.toggle('pv-draft', !!draft);
     const label = row.createDiv({ cls:'pv-filter-label' });
+    row.setAttribute('role','group');
+    row.setAttribute('aria-label','Filter ' + (i+1));
     const description = [key?.label, operator, value?.label].filter(Boolean).join(' ');
+    let readDates: (() => DateRule) | undefined;
     const change = (choice: Choice | undefined, op: Operator, item?: Choice) => {
       if (!choice || (needsValue(op) && !item)) {
-        this.draft = { index:i, operator:op, key:choice };
+        const next: Draft = { index:i, operator:op, key:choice };
+        if (draft && choice?.id === key?.id && inputKind(operator) === inputKind(op)) {
+          next.input = row.querySelector<HTMLInputElement>('.pv-rule-entry input')?.value;
+          if (readDates) {
+            const dates = readDates();
+            next.dates = {...dates,end:dates.end ?? draft.dates?.end};
+          }
+        }
+        this.draft = next;
         this.draw();
         this.controls.querySelector<HTMLButtonElement>(choice ? '.pv-draft .pv-rule-value' : '.pv-draft .pv-rule-key')?.focus();
         return;
@@ -199,19 +229,35 @@ export class FilterEditor {
       if (row.isConnected) this.draw();
       this.list.querySelectorAll<HTMLButtonElement>('.pv-rule-key')[i]?.focus();
     };
-    const name = this.button(label, key?.label ?? 'Property…', draft ? 'Choose filter property' : 'Edit filter ' + description, () => {
+    const name = this.button(label, key?.label ?? 'Choose property…', draft ? 'Choose filter property' : 'Edit filter ' + description, () => {
       this.choose('Find a property…', [...this.callbacks.source().properties.values()], choice => {
         if (choice.id !== key?.id) change(choice,this.options(choice).includes(operator) ? operator : 'is');
       });
     });
     name.className = 'pv-rule-key';
-    const select = label.createEl('select');
+    const remove = () => {
+      const button = this.button(row, '', draft ? 'Cancel filter edit' : 'Remove filter ' + description,
+        () => draft ? this.cancel() : this.callbacks.change(i));
+      button.className = 'pv-rule-remove';
+      this.icon(button,'x');
+    };
+    if (!key) {
+      name.classList.add('pv-choose-key');
+      this.icon(name,'search');
+      remove();
+      return;
+    }
+    this.icon(name,this.callbacks.propertyIcon(key.id));
+    const comparison = label.createDiv({cls:'pv-comparison'});
+    const caption = comparison.createSpan({text:operator});
+    caption.setAttribute('aria-hidden','true');
+    this.icon(comparison,'chevron-down');
+    const select = comparison.createEl('select');
     select.setAttribute('aria-label', 'Condition ' + (i + 1));
     const options = this.options(key);
     if (!options.includes(operator)) options.push(operator);
     for (const op of options) select.createEl('option',{text:op}).value = op;
     select.value = operator;
-    select.classList.toggle('pv-binary', operator === 'is' || operator === 'is not');
     const kind = inputKind(operator);
     select.onchange = () => {
       const next = select.value as Operator;
@@ -219,19 +265,18 @@ export class FilterEditor {
       change(key,next,sameShape && inputKind(next) === kind ? value : undefined);
     };
     let noValues = false;
-    if (kind === 'date' && draft && key && isDateOperator(operator)) {
+    if (draft && isDateOperator(operator)) {
       this.list.classList.add('pv-editing-date');
       const initial = current && current.property === key.id && 'value' in current && isDateOperator(current.operator)
         ? JSON.parse(current.value) as DateRule : undefined;
-      dateFilterInput(label,operator,this.callbacks.configuredType(key.id) === 'datetime',initial,
+      readDates = dateFilterInput(row,operator,this.callbacks.configuredType(key.id) === 'datetime',draft.dates ?? initial,
         item => change(key,operator,item));
     } else if (kind && kind !== 'date' && draft) {
       const initial = current && current.property === key?.id && 'label' in current &&
         inputKind(current.operator) === kind ? current.label : '';
-      this.input(label,kind,initial,item => change(key,operator,item));
+      this.input(row,kind,draft.input ?? initial,item => change(key,operator,item));
     } else if (needsValue(operator)) {
-      const pick = this.button(label, value?.label ?? 'Value…', draft ? 'Choose filter value' : 'Edit value for ' + description, () => {
-        if (!key) return;
+      const pick = this.button(label, value?.label ?? 'Choose value…', draft ? 'Choose filter value' : 'Edit value for ' + description, () => {
         if (kind) { change(key,operator); return; }
         const values = this.callbacks.source().properties.get(key.id)?.values;
         const choices = [...values?.values() ?? []].filter(v => v.id !== emptyId).map(({id,label}) => {
@@ -242,8 +287,7 @@ export class FilterEditor {
       });
       pick.className = 'pv-rule-value';
       if (value && value.label.length > 18) pick.classList.add('pv-long-value');
-      pick.disabled = !key;
-      if (draft && key) {
+      if (draft) {
         const values = this.callbacks.source().properties.get(key.id)?.values;
         if (!values?.size || (values.size === 1 && values.has(emptyId))) {
           pick.disabled = true;
@@ -251,9 +295,7 @@ export class FilterEditor {
         }
       }
     }
-    const remove = this.button(row, '×', draft ? 'Cancel filter edit' : 'Remove filter ' + description,
-      () => draft ? this.cancel() : this.callbacks.change(i));
-    remove.className = 'pv-rule-remove';
+    remove();
     if (noValues) row.createEl('small', {text:'No values to choose. Try “is empty” or “exists”.'});
     if (this.draft && !draft) row.querySelectorAll('button,select').forEach(control => control.setAttribute('disabled',''));
     if (draft && current) {

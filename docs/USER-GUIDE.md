@@ -200,7 +200,7 @@ For example, with three recipes and two tasks, filter `type = recipe` to compare
 Starting in **1.7.1**, you can edit the rows in the sidebar while watching the matching notes. The funnel stays highlighted when conditions are active.
 
 1. Choose the **Filters** funnel icon in the toolbar to open a row directly in the sidebar. You can also right-click a value (long-press on mobile) and choose **Filter by Value** or **Exclude this Value**.
-2. Choose the property, open the operator menu, then choose an exact value. For text, numeric or date comparisons, enter the value and choose **Apply**. The results update as soon as the condition is complete. The last four operators below need no value.
+2. Select **Choose property…**, open the comparison menu next to the property name, then choose an exact value. For text, numeric or date comparisons, enter the value and choose **Apply**. The results update as soon as the condition is complete. The last four operators below need no value.
 3. Choose **+ Add filter** for another row. The previous property is preselected so you can pick another value immediately. To filter a different property, select its name first. Both pickers search the full index for this source, including values outside the current results.
 4. Select the filter count to collapse the rows. The note count remains available, and the filter stays active.
 
@@ -228,7 +228,7 @@ For a range, combine `rating ≥ 3.5` and `rating < 5` with **All (AND)**. Quote
 
 The plugin suggests Any when all conditions use **is**, **is on**, **contains**, or **is empty** on the same property. It suggests All for other combinations, including exclusions. You can override the suggestion. Your choice sticks while at least two conditions remain. One mode applies to the entire group. Folder filters always narrow the combined result.
 
-Select a property name or value to change it. Open the operator menu to see comparisons for that property. While a replacement is incomplete, the previous condition stays active. Choose **×** or press **Escape** to discard the unfinished row. On a completed row, **×** removes that condition. **Clear** removes all conditions. Filtered properties disappear from the tree and property picker. Expand the note count to see matching notes even if no other properties remain.
+Select a property name or its highlighted value to change it. While typing, you can switch between comparisons of the same type without losing your entry. Open the operator menu to see comparisons for that property. While a replacement is incomplete, the previous condition stays active. Choose **×** or press **Escape** to discard the unfinished row. On a completed row, **×** removes that condition. **Clear** removes all conditions. Filtered properties disappear from the tree and property picker. Expand the note count to see matching notes even if no other properties remain.
 
 **Filtering by date and time**
 

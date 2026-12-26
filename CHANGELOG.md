@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+
+- Simplified the filter panel with a property-first picker, compact rows, highlighted values, and more room for dates on mobile. Switching between compatible comparisons preserves unfinished entries.
+
 ## [1.8.0] - 2026-12-24
 
 ### Added

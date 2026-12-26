@@ -2,15 +2,18 @@
 import { datePredicate, presets, targetLabel, type DateOperator, type DateRule, type Preset, type Target } from './date-filter';
 
 export function dateFilterInput(parent: HTMLElement, op: DateOperator, withTime: boolean,
-  initial: DateRule | undefined, commit: (item: {id: string; label: string}) => void): void {
+  initial: DateRule | undefined, commit: (item: {id: string; label: string}) => void): () => DateRule {
   const group = parent.createDiv({cls:'pv-date-filter'});
   const range = op === 'is between';
   function endpoint(name: string, previous?: Target): () => Target {
-    const select = group.createEl('select',{cls:'pv-rule-value'});
+    const line = group.createDiv({cls:'pv-date-endpoint'});
+    const select = line.createEl('select',{cls:'pv-rule-value'});
     select.setAttribute('aria-label',name + ' choice');
     for (const preset of presets) select.createEl('option',{text:preset}).value = preset;
     select.value = previous?.preset ?? 'Specific date';
-    const field = group.createEl('input');
+    const field = line.createEl('input');
+    const inputs = new Map<string, string>();
+    if (previous) inputs.set(previous.preset,previous.value);
     const configure = () => {
       const absolute = select.value === 'Specific date';
       field.hidden = !absolute && !select.value.includes('N days');
@@ -18,11 +21,11 @@ export function dateFilterInput(parent: HTMLElement, op: DateOperator, withTime:
       field.setAttribute('aria-label', absolute ? name : name + ' number of days');
       field.min = absolute ? '' : '1';
       field.step = absolute && withTime ? '60' : '1';
-      field.value = previous?.preset === select.value ? previous.value : absolute ? '' : '7';
+      field.value = inputs.get(select.value) ?? (absolute ? '' : '7');
     };
     configure();
     select.onchange = () => { configure(); validate(); };
-    field.oninput = () => validate();
+    field.oninput = () => { inputs.set(select.value,field.value); validate(); };
     return () => ({preset:select.value as Preset, value:field.hidden ? '' : field.value});
   }
   const start = endpoint(range ? 'Start date' : 'Filter date',initial?.start);
@@ -52,4 +55,5 @@ export function dateFilterInput(parent: HTMLElement, op: DateOperator, withTime:
       apply.click();
     }
   };
+  return read;
 }
