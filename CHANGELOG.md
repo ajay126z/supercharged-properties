@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Save value filters and their Any/All mode with YAML and Inline views. Each view remembers temporary filters separately until you close the tab. Reselect the active view to restore its saved rules. Relative dates use the current day.
+
 ## [1.8.1] - 2026-12-26
 
 ### Changed

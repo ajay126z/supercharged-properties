@@ -1,7 +1,9 @@
 import { normalizeOrder } from './manual-order';
 import { normalizeFolders } from './folder-filter';
 import { fold } from './index';
-export interface PropertyProfile { order?: string[]; id: string; name: string; keys: string[]; folders?: string[]; pinOverrides?: Record<string, boolean> }
+import { loadFilter } from './saved-filter';
+import type { ValueFilter } from './value-filter';
+export interface PropertyProfile { filter?: ValueFilter; order?: string[]; id: string; name: string; keys: string[]; folders?: string[]; pinOverrides?: Record<string, boolean> }
 export function loadProfiles(raw: unknown): PropertyProfile[] {
   if (!Array.isArray(raw)) return [];
   const ids = new Set<string>(); const names = new Set<string>();
@@ -11,8 +13,9 @@ export function loadProfiles(raw: unknown): PropertyProfile[] {
     if (!value || typeof value.id !== 'string' || !value.id || typeof value.name !== 'string' || !value.name.trim() || !Array.isArray(value.keys)) return [];
     if (ids.has(value.id) || names.has(fold(value.name))) return [];
     ids.add(value.id); names.add(fold(value.name));
+    const filter = loadFilter(value.filter);
     const pinOverrides = loadPinOverrides(value.pinOverrides);
-    return [{ ...(normalizeOrder(value.order, fold) ? { order: normalizeOrder(value.order, fold) } : {}), ...(value.folders !== undefined ? { folders: normalizeFolders(value.folders) } : {}), ...(pinOverrides ? { pinOverrides } : {}), id: value.id, name: value.name.trim(), keys: [...new Set<string>(value.keys.filter((key: unknown): key is string => typeof key === 'string').map(fold).filter(Boolean))] }];
+    return [{ ...(filter ? {filter} : {}), ...(normalizeOrder(value.order, fold) ? { order: normalizeOrder(value.order, fold) } : {}), ...(value.folders !== undefined ? { folders: normalizeFolders(value.folders) } : {}), ...(pinOverrides ? { pinOverrides } : {}), id: value.id, name: value.name.trim(), keys: [...new Set<string>(value.keys.filter((key: unknown): key is string => typeof key === 'string').map(fold).filter(Boolean))] }];
   });
 }
 export function sameKeys(a: readonly string[], b: readonly string[]): boolean {

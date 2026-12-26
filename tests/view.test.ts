@@ -1747,3 +1747,150 @@ it('keeps dates when switching presets and range comparisons during entry',()=>{
   click('Apply filter value');
   expect((view as any).filterPaths()).toEqual(new Set(['A.md']));
 });
+
+it.each([false,true])('saves all keys with filters, reapplies them, and keeps edits temporary until Update (inline=%s)',inline=>{
+  if(inline) enableInlineView();
+  const index=inline?plugin.inline.index:plugin.index;
+  index.update('New.md',{status:'Pending',tags:'work'});
+  view.render();
+  click('Filters');pickFilterChoice('Choose filter property','status');pickFilterChoice('Choose filter value','Pending');
+  click('Choose properties to show');
+  const toggle=()=>document.querySelector<HTMLInputElement>('[aria-label="Save filters with view"]')!;
+  expect(toggle().checked).toBe(false);
+  click('Save filters with view');nameProfile('Waiting');click('Save selection as new profile');
+  const prefs=inline?plugin.prefs.inlineViews:plugin.prefs;
+  const profile=prefs.profiles[0];
+  expect(profile.keys).toContain('status');
+  expect(profile.filter.conditions[0].label).toBe('Pending');
+  const id=(inline?'inline:':'')+'profile:'+profile.id;
+  chooseView(inline?'inline':'all');
+  expect((view as any).filterPaths()).toBeNull();
+  chooseView(id);
+  expect(toggle().checked).toBe(true);
+  expect((view as any).filterPaths().has('New.md')).toBe(true);
+  changeOperator(1,'is not');
+  expect(profile.filter.conditions[0].operator).toBe('is');
+  expect(document.querySelector('.pv-profile-select')!.textContent).toContain('(modified)');
+  chooseView(id);
+  expect((view as any).filterPaths().has('New.md')).toBe(true);
+  changeOperator(1,'is not');
+  click('Update active profile selection');
+  expect(profile.filter.conditions[0].operator).toBe('is not');
+  click('Clear property filter');
+  expect(document.querySelector<HTMLInputElement>('[aria-label="Keep saved filters"]')!.checked).toBe(true);
+  expect((view as any).filterPaths()).toBeNull();
+  chooseView(id);
+  expect((view as any).filterPaths().has('New.md')).toBe(false);
+  chooseView('all');
+  expect((view as any).filterPaths()).toBeNull();
+});
+
+it('keeps opt-out profiles plain and supports adding and explicitly removing saved filters',()=>{
+  click('Filters');pickFilterChoice('Choose filter property','status');pickFilterChoice('Choose filter value','Done');
+  click('Choose properties to show');click('Clear property selection');click('Include tags');
+  nameProfile('Tags');click('Save selection as new profile');
+  const profile=plugin.prefs.profiles[0];
+  expect(profile.filter).toBeUndefined();
+  click('Save filters with view');click('Update active profile selection');
+  expect(profile.filter.conditions[0].property).toBe('status');
+  click('Clear property filter');click('Update active profile selection');
+  expect(profile.filter).toBeDefined();
+  click('Keep saved filters');click('Update active profile selection');
+  expect(profile.filter).toBeUndefined();
+  chooseView('profile:'+profile.id);
+  expect((view as any).filterPaths()).toBeNull();
+});
+
+it('restores compound filters on open and uses live matching paths inside saved folders',async()=>{
+  await view.onClose();
+  document.body.replaceChildren();
+  const filter={mode:'any',manual:true,conditions:[
+    {property:'status',propertyLabel:'status',operator:'contains',value:'don',label:'don'},
+    {property:'status',propertyLabel:'status',operator:'is',value:'["string","pending"]',label:'Pending'}
+  ]};
+  plugin.prefs.profiles=[{id:'a',name:'Work',keys:['tags'],folders:['Projects'],filter}];
+  plugin.prefs.activeProfile='a';plugin.prefs.scope=['tags'];plugin.prefs.folders=['Projects'];
+  view=new PropertiesView({app:view.app} as any,plugin);
+  document.body.appendChild(view.contentEl);
+  await view.onOpen();
+  expect((view as any).filterPaths()).toEqual(new Set(['Projects/One.md']));
+  expect(document.querySelector('[aria-label="Match Any (OR)"]')?.getAttribute('aria-pressed')).toBe('true');
+  plugin.index.update('Projects/New.md',{status:'Pending',tags:'work'});view.render();
+  expect((view as any).filterPaths()).toEqual(new Set(['Projects/One.md','Projects/New.md']));
+  click('Match All (AND)');
+  expect((view as any).filterPaths().size).toBe(0);
+  expect(filter.mode).toBe('any');
+  chooseView('profile:a');
+  expect((view as any).filterPaths().size).toBe(2);
+});
+
+it.each([false,true])('keeps temporary conditions per profile and discards unfinished drafts (inline=%s)',inline=>{
+  if (inline) enableInlineView();
+  const prefs=inline?plugin.prefs.inlineViews:plugin.prefs;
+  const prefix=inline?'inline:profile:':'profile:';
+  prefs.profiles=[{id:'first',name:'First',keys:['status']},{id:'second',name:'Second',keys:['status']}];
+  view.render();
+  chooseView(prefix+'first');
+  click('Filters');pickFilterChoice('Choose filter property','status');changeOperator(1,'exists');
+  click('Add filter');
+  view.render();
+  expect(document.querySelector('.pv-draft')).toBeTruthy();
+  chooseView(prefix+'second');
+  expect((view as any).filterPaths()).toBeNull();
+  expect(document.querySelector('.pv-draft')).toBeNull();
+  expect(document.querySelector<HTMLElement>('.pv-filter-bar')!.hidden).toBe(true);
+  expect(document.querySelector('.pv-tree')!.textContent).toContain('status');
+  click('Filters');pickFilterChoice('Choose filter property','status');changeOperator(1,'does not exist');
+  chooseView(inline?'inline':'all');
+  expect((view as any).filterPaths()).toBeNull();
+  chooseView(prefix+'first');
+  expect((view as any).filter.conditions[0].operator).toBe('exists');
+  expect(document.querySelector('.pv-draft')).toBeNull();
+  chooseView(prefix+'second');
+  expect((view as any).filter.conditions[0].operator).toBe('does not exist');
+  expect(prefs.profiles.every((p:any)=>!p.filter)).toBe(true);
+});
+
+it('keeps local filters when another pane changes the shared profile or the index refreshes',()=>{
+  plugin.prefs.profiles=[{id:'first',name:'First',keys:['status']},{id:'second',name:'Second',keys:['status']}];
+  view.render();chooseView('profile:first');
+  click('Filters');pickFilterChoice('Choose filter property','status');pickFilterChoice('Choose filter value','Done');
+  view.render();
+  expect((view as any).filterPaths()).toEqual(new Set(['Projects/One.md']));
+  plugin.prefs.activeProfile='second';
+  view.render();
+  expect((view as any).filterPaths()).toBeNull();
+  plugin.prefs.activeProfile='first';
+  view.render();
+  expect((view as any).filterPaths()).toEqual(new Set(['Projects/One.md']));
+});
+
+it('keeps temporary changes and Clear separate from the saved filter until reset or tab close',async()=>{
+  const filter={mode:'all',conditions:[{property:'status',propertyLabel:'status',operator:'is',value:'["string","done"]',label:'Done'}]};
+  plugin.prefs.profiles=[{id:'a',name:'Work',keys:['tags'],filter}];
+  view.render();chooseView('profile:a');
+  changeOperator(1,'is not');
+  chooseView('all');chooseView('profile:a');
+  expect((view as any).filterPaths()).toEqual(new Set(['Two.md']));
+  expect(filter.conditions[0].operator).toBe('is');
+  click('Clear property filter');
+  chooseView('all');chooseView('profile:a');
+  expect((view as any).filterPaths()).toBeNull();
+  chooseView('profile:a');
+  expect((view as any).filterPaths()).toEqual(new Set(['Projects/One.md']));
+  changeOperator(1,'is not');chooseView('all');
+  await view.onClose();await view.onOpen();
+  chooseView('profile:a');
+  expect((view as any).filterPaths()).toEqual(new Set(['Projects/One.md']));
+});
+
+it('isolates temporary filters in the YAML and Inline built-in views',()=>{
+  click('Filters');pickFilterChoice('Choose filter property','status');pickFilterChoice('Choose filter value','Done');
+  enableInlineView();
+  expect((view as any).filterPaths()).toBeNull();
+  click('Filters');pickFilterChoice('Choose filter property','author');pickFilterChoice('Choose filter value','AJ');
+  chooseView('all');
+  expect((view as any).filterPaths()).toEqual(new Set(['Projects/One.md']));
+  chooseView('inline');
+  expect((view as any).filterPaths()).toEqual(new Set(['Inline.md']));
+});

@@ -172,11 +172,11 @@ Conversion honors Value filters, folder filters, and excluded folders; tree sear
 
 Saved inline views appear as **Inline: Name** in the dropdown. Use **Update**, **Rename**, and **Delete** just as you would for a YAML view. Changing the selection marks a saved view **(modified)** until you update it or select the saved view again. Deleting a view keeps its current selection as a custom selection and does not change any notes.
 
-**Inline Properties** is the built-in all-fields view and cannot be renamed or deleted. **All → Save new** without folders reports that this view already exists; all properties with a folder filter can be saved as a custom view; **None → Save new** asks you to select at least one property. All/None preserve the name you have typed. Empty names, duplicate names within inline views, and the built-in view names are rejected. A YAML view and an inline view can share a name because their dropdown labels distinguish them.
+**Inline Properties** is the built-in all-fields view and cannot be renamed or deleted. **All → Save new** without folders or saved filters reports that this view already exists. Include folders or save filters to create a custom view. **None → Save new** asks you to select at least one property. All/None preserve the name you have typed. Empty names, duplicate names within inline views, and the built-in view names are rejected. A YAML view and an inline view can share a name because their dropdown labels distinguish them.
 
 Inline selections and saved views are stored separately from YAML selections and views. Saved keys remain available even if no note currently uses them. Search and **Filter by Value** work within an inline saved view without replacing its saved keys.
 
-YAML pins, hidden-property settings, and configured type icons do not apply to the inline tree; inline properties use a text icon. Sorting and the Show note counts setting apply to both sources. Inline expansion and filtering are local to the view; switching between sources clears search, value filtering, and note selection without changing the saved YAML views.
+YAML pins, hidden-property settings, and configured type icons do not apply to the inline tree; inline properties use a text icon. Sorting and the Show note counts setting apply to both sources. Inline expansion and filtering are local to the view; switching between sources clears search and note selection. Each source remembers its own temporary value filters in the current tab.
 
 The setting is off by default. While enabled, the plugin reads included Markdown note bodies in a bounded background queue. The summary reports indexing progress and any unreadable notes. Metadata/body changes update results; renames, moves, deletions, and folder exclusions are respected. Use **Refresh property index** to retry failed reads or force a rescan. Disabling the setting clears the inline index, hides its dropdown entries, and switches an active inline view back to **All properties**. Saved inline views and selections are retained and become available when you enable the setting again. After plugin reload, choose your saved inline view from the dropdown; new panes initially open the YAML source.
 
@@ -243,7 +243,7 @@ For a moving date, open **Specific date** and choose a relative period.
 
 To find overdue work, combine `due is before Today` and `status is not Done` with **All (AND)**. To see everything due this week, use `due is on This week`. With **is between**, you can mix a fixed start date with a relative end such as **Today**. Choose **Apply** to update the results. Relative periods refresh at local midnight and when you return to the app after a date change.
 
-Filters work independently in each tab. Switching between YAML and Inline clears the conditions. Saved views keep their property selections without saving these temporary filters. Closing and recreating the view or reloading the plugin clears them.
+Filter edits are temporary in each tab until you [save filters with a view](#save-filters-with-a-view). Switching views restores the last filters you applied in each view, including All properties and Inline Properties. Closing the tab or restarting Obsidian clears temporary changes.
 
 Counts are distinct note paths, not property assignments or list items. For one note with `author: AJ`, `rating: 4`, and `topic: design`, filtering `author = AJ` shows **1 note** in the bar and **2 properties · Filtered (1 note)** in the summary. The two properties are rating and topic.
 
@@ -299,7 +299,7 @@ This setting does not change your notes or Obsidian's global Search settings. **
 | --- | --- | --- | --- |
 | Value filter | Recalculates properties, values, and counts for matching notes; hides the filter property. | Copies only matching subset links. | Narrows value edits, property renames, and property deletion to the subset. |
 | Tree search | Filters branches and shows distinct matching-note counts. | Copies the row's full Folder/Value-filtered note set. | Narrows Delete property and tree Add/Remove properties to matching row notes; other row edits keep their full Folder/Value-filtered scope. |
-| Property selection / saved view | Shows selected properties; does not filter notes within a property. | Uses the selected row's full indexed note set. | Does not narrow the selected row's notes. |
+| Property selection alone | Shows selected properties; does not filter notes within a property. | Uses the selected row's full indexed note set. | Does not narrow the selected row's notes. |
 | Hidden properties | Hides named properties without removing their indexed notes. | Available from visible rows. | Does not act as a note exclusion rule. |
 | Folder filter | Includes notes from selected folders and descendants; intersects the Value filter. | Only links inside the combined scope. | Only notes inside the combined scope. |
 | Excluded folders | Removes notes from the index, values, and counts. | Excluded notes are omitted. | Excluded notes are omitted from previews and skipped before writes. |
@@ -310,7 +310,7 @@ The table describes property/value-row bulk actions. “Full indexed note set”
 
 ## Save and manage views
 
-Saved views, also called profiles, store a **property selection**, optional **folder filters**, and local pin/unpin choices. YAML and Inline sources can each store their own manual property order. The selected sort mode is global; the manual arrangement belongs to the view. Search text and hidden-property settings are not saved separately per profile.
+Saved views, also called profiles, store a **property selection**, optional **folder and value filters**, and local pin/unpin choices. YAML and Inline sources can each store their own manual property order. The selected sort mode is global; the manual arrangement belongs to the view. Search text and hidden-property settings are not saved separately per profile.
 
 ### Create a view
 
@@ -319,16 +319,31 @@ Saved views, also called profiles, store a **property selection**, optional **fo
 3. Enter a name such as `Writing` in **View name**.
 4. Click **Save new**.
 
-Choose a saved view from the **Property view** dropdown to restore its selection. Use **All properties** to return to every non-hidden property, including properties added later. A saved view records the selected keys at save time. In 1.2.1, new views must contain at least one property and cannot duplicate the all-properties selection.
+Choose a saved view from the **Property view** dropdown to restore its selection. Use **All properties** to return to every non-hidden property, including properties added later. A saved view records the selected keys at save time. Choose at least one property. To save all properties, include a folder or save a value filter.
+
+### Save filters with a view
+
+1. In YAML or Inline Properties, use **Filters** to finish one or more conditions. For example, combine `due is before Today` and `status is not Done` with **All (AND)**.
+2. Open **Choose properties to show**. Select the properties and folders you want. You can leave all properties selected.
+3. Check **Save filters with view**. The number beside it counts completed conditions.
+4. Enter a name such as **Overdue** and choose **Save new**, or choose **Update** to change the active view.
+
+Choosing the view restores its conditions and **Any (OR)** or **All (AND)** mode. The plugin stores the rules in its settings and finds matching notes each time. New matches appear automatically. Relative dates stay relative. Search text and unfinished rows stay temporary.
+
+- **Try a change.** Edit or clear filters without updating the view. Switch away and back to resume your last applied conditions, including a temporary **Clear**. Unfinished rows are discarded.
+- **Reset the active view.** Select the currently active view again in the dropdown to restore its saved rules. If it has no saved filters, this clears its temporary filters.
+- **Keep the changes.** With **Save filters with view** checked, choose **Update**. Renaming a view leaves its filters alone.
+- **Remove saved filters.** Clear the filter bar, uncheck **Keep saved filters**, and choose **Update**. If the resulting view would duplicate the built-in view, select fewer properties or add a folder first.
+- **Reopen the plugin.** The active YAML profile restores its saved filters. Choose an Inline profile from the dropdown to restore its filters.
 
 ### All, None, and the default view
 
 In 1.2.1, **All** and **None** preserve any view name you have typed on both desktop and mobile. You can adjust the selection and then save without retyping the name.
 
-- **All → Save new (without folders):** shows **All properties View already exists.** No duplicate view is created, and your typed name stays in the field.
+- **All → Save new (without folders or saved filters):** shows **All properties View already exists.** No duplicate view is created, and your typed name stays in the field.
 - **None → Save new:** shows **Please select at least one property.** Select one or more properties and retry with the same name.
-- Selecting every indexed property manually produces the same All-properties message.
-- **Update** also rejects empty or all-property selections and preserves the existing saved view.
+- Selecting every indexed property manually follows the same rule.
+- **Update** also rejects empty selections and duplicates of the built-in view.
 - **All properties** is the built-in default and cannot be renamed or deleted. Choosing All clears the active saved-view selection, disables its Update/Rename/Delete controls, and keeps your saved views intact.
 - **All → Save new with folders:** saves a custom view containing the full property selection and the folder filter.
 - The name **All properties** is reserved for the default view. Done/Enter uses the same validation as Save new.
@@ -353,7 +368,7 @@ The view picker opens below the view bar and scrolls within the available screen
 
 Names cannot be blank or duplicate another view name, ignoring case. The input allows up to 80 characters. Update, Rename, and Delete require an active saved view.
 
-A view is marked **(modified)** when its current selection differs from the saved selection. Click Update to keep the changes, or choose the saved view again to restore its saved keys and folders. Each dropdown count includes currently present, non-hidden properties in that entry’s own property selection and folders. All properties uses the full indexed source. Selecting another profile, applying a temporary Value filter, or searching the tree does not narrow the other dropdown counts. An active modified view uses its current selection and folders. A saved key that is temporarily absent from the vault is retained and becomes useful again when that property reappears.
+A view is marked **(modified)** when its current selection differs from the saved selection or you change a saved filter. Click Update to keep the changes, or reselect the currently active view to restore its saved keys, folders, and filters. Each dropdown count includes currently present, non-hidden properties in that entry’s own property selection and folders. All properties uses the full indexed source. Selecting another profile, applying a temporary Value filter, or searching the tree does not narrow the other dropdown counts. An active modified view uses its current selection and folders. A saved key that is temporarily absent from the vault is retained and becomes useful again when that property reappears.
 
 ## Folder filters
 
@@ -365,9 +380,9 @@ Selected folders appear as removable chips only inside **Choose properties to sh
 
 Folder filters are **per-view include lists**. **Excluded folders** remains a global blacklist and always wins, including excluded subfolders inside a selected folder. Folder filters narrow the tree, property/value counts, copied note links, selected-note edits, bulk value edits, property rename/delete, inline edits, and inline-to-YAML conversion. A Value filter intersects this folder scope: notes must match both. Clearing one filter leaves the other in place. The summary shows **N properties · Filtered (M notes)**; counts use distinct indexed notes, not property assignments.
 
-Choose **Save new** or **Update** to save the folder chips with a YAML or Inline view. Each source stores its selection independently. **All** properties with at least one folder is a valid custom view; **All** without folders is the built-in view. **None** still requires selecting a property before saving. All/None in the property panel change only property selection and preserve the folder chips and typed view name. Choosing the built-in **All properties** or **Inline Properties** view clears that source's folder filter. Applying an older saved view without folders also clears it.
+Choose **Save new** or **Update** to save the folder chips with a YAML or Inline view. Each source stores its selection independently. **All** properties with at least one folder is a valid custom view; **All** without folders or saved value filters is the built-in view. **None** still requires selecting a property before saving. All/None in the property panel change only property selection and preserve the folder chips and typed view name. Choosing the built-in **All properties** or **Inline Properties** view clears that source's folder filter. Applying an older saved view without folders also clears it.
 
-A saved view is marked **(modified)** when its selected keys or normalized folders differ; folder order and redundant descendants do not matter. Saved property keys come from the full source index, so narrowing to folders never silently drops keys. Update saves both the property selection and folders. Deleting a saved view keeps the current folders as a custom selection.
+A saved view is marked **(modified)** when its selected keys, saved filters or normalized folders differ; folder order and redundant descendants do not matter. Saved property keys come from the full source index, so narrowing to folders never silently drops keys. Update saves both the property selection and folders. Deleting a saved view keeps the current folders as a custom selection.
 
 Deleted or newly excluded folders remain as muted, dashed chips. They are not automatically removed or rewritten on folder rename. Remove them or choose replacement folders, then Update the saved view. An empty folder scope shows **No notes in the selected folders.**
 

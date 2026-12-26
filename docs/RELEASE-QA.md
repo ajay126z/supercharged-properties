@@ -229,6 +229,10 @@ Run this checklist against a build candidate before publishing. Automated checks
 
 ## Value filters and sidebar editor
 
+- Save a YAML and an Inline profile with **Save filters with view**. Switch away, return, and reload the plugin. Check the saved mode, relative dates, folder intersection, and edit preview scope.
+- Apply different temporary conditions in two views. Switch back and forth and verify each view keeps its own conditions and match mode. Repeat across YAML and Inline, then reopen the tab and verify only saved rules return.
+- Clear a saved filter and reselect the profile to restore it. Clear again, uncheck **Keep saved filters**, and update a subset profile. Confirm the filter stays removed. Check legacy profiles and unchecked saves.
+
 - Open a new filter with no conditions and confirm only the property picker and cancel control appear in the row. Check highlighted values and long labels at narrow widths in light and dark themes.
 - Type a number and switch from **>** to **≥**. Switch a date from **Specific date** to **Today** and back. Confirm both entries survive and the previous results stay active until **Apply**.
 

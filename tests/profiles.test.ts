@@ -36,3 +36,28 @@ it('loads optional manual orders without adding fields to legacy profiles and st
  expect(loadViewState({manualOrder:[' STATUS ','status'],customOrder:['Author'],profiles:[]})).toMatchObject({manualOrder:['status'],customOrder:['author']});
  expect(loadViewState({manualOrder:'bad'})).not.toHaveProperty('manualOrder');expect(loadViewState(null)).not.toHaveProperty('customOrder');
 });
+
+it('round trips typed rules, relative dates and a manual match mode for YAML and Inline views',()=>{
+  const rule=JSON.stringify({withTime:false,start:{preset:'Today',value:''}});
+  const filter={mode:'any',manual:true,conditions:[
+    {property:'due',propertyLabel:'Due',operator:'is before',value:rule,label:'Today'},
+    {property:'rating',propertyLabel:'Rating',operator:'≥',value:'3.5',label:'3.50'},
+    {property:'title',propertyLabel:'Title',operator:'contains',value:'draft',label:'Draft'},
+    {property:'tags',propertyLabel:'tags',operator:'is',value:'["string","work"]',label:'work'},
+    {property:'done',propertyLabel:'done',operator:'does not exist'}
+  ]};
+  const profile={id:'a',name:'Focus',keys:['title'],filter};
+  const state={profiles:[profile],scope:['title'],activeProfile:'a'};
+  expect(loadViewState(JSON.parse(JSON.stringify(state)))).toEqual(state);
+  expect(loadProfiles([profile])[0].filter).not.toBe(filter);
+});
+
+it('rejects corrupt groups as a whole without losing the profile or an older view',()=>{
+  const valid={property:'tag',propertyLabel:'tag',operator:'exists'};
+  for (const rule of [{...valid,operator:'broken'},{...valid,operator:'is before',value:'{',label:'bad'},
+    {...valid,operator:'is on',value:'{"withTime":false,"start":{"preset":"never"}}',label:'never'},
+    {...valid,operator:'is',value:'not json',label:'test'},{...valid,operator:'>',value:'NaN',label:'NaN'}]) {
+    const profile={id:'a',name:'Focus',keys:['tag']};
+    expect(loadProfiles([{...profile,filter:{mode:'all',conditions:[valid,rule]}}])).toEqual([profile]);
+  }
+});

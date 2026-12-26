@@ -585,6 +585,9 @@ var exact = ["is", "is not"];
 var textOps = ["contains", "does not contain"];
 var numberOps = [">", "\u2265", "<", "\u2264"];
 var unary = ["is empty", "is not empty", "exists", "does not exist"];
+function isOperator(value) {
+  return [...exact, ...textOps, ...numberOps, ...dateOperators, ...unary].some((op) => op === value);
+}
 function needsValue(op) {
   return !unary.some((item) => item === op);
 }
@@ -3108,6 +3111,68 @@ function propertyQuery(key, value, empty = false) {
   return value === void 0 ? `[${quote(key)}]` : `[${quote(key)}:${empty ? "null" : quote(value)}]`;
 }
 
+// src/saved-filter.ts
+function record(value) {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+function validTarget(raw, withTime) {
+  if (!record(raw) || typeof raw.value !== "string" || !presets.some((p) => p === raw.preset)) return false;
+  if (raw.preset === "Specific date") return validNoteDate(raw.value, withTime);
+  if (raw.preset === "Past N days" || raw.preset === "Next N days") {
+    const days = Number(raw.value);
+    return Number.isInteger(days) && days >= 1 && days <= 365e3;
+  }
+  return raw.value === "";
+}
+function validRule(raw, range) {
+  return record(raw) && typeof raw.withTime === "boolean" && validTarget(raw.start, raw.withTime) && (range ? validTarget(raw.end, raw.withTime) : raw.end === void 0);
+}
+function loadCondition(raw) {
+  if (!record(raw) || typeof raw.propertyLabel !== "string" || !fold(raw.propertyLabel) || raw.property !== fold(raw.propertyLabel) || !isOperator(raw.operator)) return;
+  const { propertyLabel, operator } = raw;
+  const key = { property: fold(propertyLabel), propertyLabel };
+  if (!needsValue(operator)) return { ...key, operator };
+  const { value, label } = raw;
+  if (typeof value !== "string" || !value || typeof label !== "string" || !label.trim()) return;
+  if (isDateOperator(operator)) {
+    const rule = JSON.parse(value);
+    if (!validRule(rule, operator === "is between")) return;
+    return { ...key, operator, value, label: targetLabel(rule.start) + (rule.end ? " \u2013 " + targetLabel(rule.end) : "") };
+  }
+  if (inputKind(operator) === "number") {
+    if (parseNoteNumber(label)?.toString() !== value) return;
+  } else if (inputKind(operator) === "text") {
+    if (fold(label) !== value) return;
+  } else {
+    const id = JSON.parse(value);
+    if (!Array.isArray(id) || id.length !== 2 || typeof id[0] !== "string" || !["string", "number", "boolean"].includes(id[0]) || id[1] !== fold(label)) return;
+  }
+  return { ...key, operator, value, label };
+}
+function loadFilter(raw) {
+  if (!record(raw) || raw.mode !== "any" && raw.mode !== "all" || !Array.isArray(raw.conditions) || !raw.conditions.length) return;
+  const conditions = [];
+  try {
+    for (const item of raw.conditions) {
+      const condition = loadCondition(item);
+      if (!condition) return;
+      conditions.push(condition);
+    }
+  } catch {
+    return;
+  }
+  return { conditions, mode: raw.mode, ...raw.manual === true ? { manual: true } : {} };
+}
+function copyFilter(filter) {
+  return { ...filter, conditions: filter.conditions.map((condition) => ({ ...condition })) };
+}
+function sameFilter(saved, current) {
+  return !!current && saved.mode === current.mode && !!saved.manual === !!current.manual && saved.conditions.length === current.conditions.length && saved.conditions.every((a, i) => {
+    const b = current.conditions[i];
+    return a.property === b.property && a.operator === b.operator && (!("value" in a) || "value" in b && a.value === b.value);
+  });
+}
+
 // src/profiles.ts
 function loadProfiles(raw) {
   if (!Array.isArray(raw)) return [];
@@ -3120,8 +3185,9 @@ function loadProfiles(raw) {
     if (ids.has(value.id) || names.has(fold(value.name))) return [];
     ids.add(value.id);
     names.add(fold(value.name));
+    const filter = loadFilter(value.filter);
     const pinOverrides = loadPinOverrides(value.pinOverrides);
-    return [{ ...normalizeOrder(value.order, fold) ? { order: normalizeOrder(value.order, fold) } : {}, ...value.folders !== void 0 ? { folders: normalizeFolders(value.folders) } : {}, ...pinOverrides ? { pinOverrides } : {}, id: value.id, name: value.name.trim(), keys: [...new Set(value.keys.filter((key) => typeof key === "string").map(fold).filter(Boolean))] }];
+    return [{ ...filter ? { filter } : {}, ...normalizeOrder(value.order, fold) ? { order: normalizeOrder(value.order, fold) } : {}, ...value.folders !== void 0 ? { folders: normalizeFolders(value.folders) } : {}, ...pinOverrides ? { pinOverrides } : {}, id: value.id, name: value.name.trim(), keys: [...new Set(value.keys.filter((key) => typeof key === "string").map(fold).filter(Boolean))] }];
   });
 }
 function sameKeys(a, b) {
@@ -5156,6 +5222,7 @@ var PropertiesView = class extends import_obsidian18.ItemView {
     this.orderDragging = false;
     this.orderRenderPending = false;
     this.manualHintShown = false;
+    this.temporaryFilters = /* @__PURE__ */ new WeakMap();
     this.scopeQuery = "";
     this.visibleKeys = [];
     this.allExpanded = false;
@@ -5223,11 +5290,6 @@ var PropertiesView = class extends import_obsidian18.ItemView {
       const wasInline = this.inlineView;
       this.inlineView = (value === "inline" || value.startsWith("inline:")) && this.plugin.prefs.showInlineProperties;
       if (wasInline !== this.inlineView) {
-        this.filter = null;
-        this.filterEditor.reset();
-        this.filterNoteList.reset();
-        this.selectedNotes = void 0;
-        this.noteAnchor = void 0;
         this.scopeQuery = "";
         this.scopePanel.hidden = true;
         this.scopeButton.setAttribute("aria-expanded", "false");
@@ -5247,6 +5309,7 @@ var PropertiesView = class extends import_obsidian18.ItemView {
           prefs.activeProfile = profile.id;
         }
       }
+      this.restoreProfileFilter(true);
       this.query = "";
       this.input.value = "";
       this.expandedValues.clear();
@@ -5315,6 +5378,10 @@ var PropertiesView = class extends import_obsidian18.ItemView {
     this.render();
   }
   async onClose() {
+    this.temporaryFilters = /* @__PURE__ */ new WeakMap();
+    this.filterOwner = void 0;
+    this.savedFilter = void 0;
+    this.filter = null;
     this.stopDateRefresh?.();
     this.stopDateRefresh = void 0;
     this.orderSession = void 0;
@@ -5618,12 +5685,37 @@ var PropertiesView = class extends import_obsidian18.ItemView {
     void this.plugin.save();
     this.render();
   }
+  // Keep only completed filters in this pane. A null snapshot records an
+  // explicit Clear, distinct from a view that has never been visited.
+  restoreProfileFilter(selected = false) {
+    const prefs = this.viewPrefs;
+    const profile = prefs.profiles.find((item) => item.id === prefs.activeProfile);
+    const owner = profile ?? prefs;
+    const saved = profile?.filter;
+    const switching = owner !== this.filterOwner;
+    if (!selected && !switching && saved === this.savedFilter) return;
+    if (switching && this.filterOwner) {
+      this.temporaryFilters.set(this.filterOwner, { saved: this.savedFilter, current: this.filter });
+    }
+    const previous = switching ? this.temporaryFilters.get(owner) : void 0;
+    this.temporaryFilters.delete(owner);
+    this.filter = previous && previous.saved === saved ? previous.current : saved ? copyFilter(saved) : null;
+    this.filterOwner = owner;
+    this.savedFilter = saved;
+    this.saveFilterChoice = void 0;
+    this.filterEditor.reset();
+    this.filterNoteList.reset();
+    this.selectedNotes = void 0;
+    this.noteAnchor = void 0;
+  }
   renderScope() {
     this.scopePanel.replaceChildren();
     const actions = el2(this.scopePanel, "div", "pv-actions");
     this.button(actions, "All", "Show all properties", () => {
       this.viewPrefs.scope = null;
       this.viewPrefs.activeProfile = null;
+      this.filterOwner = this.viewPrefs;
+      this.savedFilter = void 0;
       void this.plugin.save();
       this.render();
     });
@@ -5650,6 +5742,13 @@ var PropertiesView = class extends import_obsidian18.ItemView {
     el2(this.scopePanel, "p", "pv-hint", "Search filters this list only. All / None apply to every property.");
     const manager = el2(this.scopePanel, "div", "pv-profile-manager");
     el2(manager, "div", "pv-hint", "Save this selection as a view");
+    this.saveFilterRow = el2(manager, "label", "pv-save-filters");
+    this.saveFilterToggle = el2(this.saveFilterRow, "input");
+    this.saveFilterToggle.type = "checkbox";
+    this.saveFilterToggle.addEventListener("change", () => {
+      this.saveFilterChoice = this.saveFilterToggle.checked;
+    });
+    this.saveFilterText = el2(this.saveFilterRow, "span");
     this.profileName = el2(manager, "input", "pv-profile-name");
     this.profileName.type = "text";
     this.profileName.placeholder = "View name, e.g. Writing";
@@ -5690,7 +5789,7 @@ var PropertiesView = class extends import_obsidian18.ItemView {
       if ((prefs2.scope !== null || normalizeFolders(prefs2.folders).length) && !active2) choices.push({ label: `${inline ? "Inline: " : ""}Custom selection (${count(prefs2.scope ?? source.properties.keys(), prefs2.folders)})`, value: `${prefix2}custom` });
       for (const profile of prefs2.profiles) {
         const keys = profile === active2 ? prefs2.scope ?? [...source.properties.keys()] : profile.keys;
-        const modified = profile === active2 && (!sameKeys(profile.keys, keys) || !sameFolders(profile.folders, prefs2.folders));
+        const modified = profile === active2 && (!sameKeys(profile.keys, keys) || !sameFolders(profile.folders, prefs2.folders) || inline === this.inlineView && !!profile.filter && !sameFilter(profile.filter, this.filter));
         choices.push({ label: `${inline ? "Inline: " : ""}${profile.name}${modified ? " (modified)" : ""} (${count(keys, profile === active2 ? prefs2.folders : profile.folders)})`, value: `${prefix2}profile:${profile.id}` });
       }
     };
@@ -5700,6 +5799,13 @@ var PropertiesView = class extends import_obsidian18.ItemView {
     const active = prefs.profiles.find((profile) => profile.id === prefs.activeProfile);
     const prefix = this.inlineView ? "inline:" : "";
     this.profilePicker.setChoices(choices, active ? `${prefix}profile:${active.id}` : prefs.scope === null && !normalizeFolders(prefs.folders).length ? this.inlineView ? "inline" : "all" : `${prefix}custom`);
+    if (this.saveFilterRow) {
+      this.saveFilterRow.hidden = !this.filter && !active?.filter;
+      this.saveFilterToggle.checked = this.saveFilterChoice ?? !!active?.filter;
+      const count = this.filter?.conditions.length ?? 0;
+      this.saveFilterText.textContent = count ? "Save filters with view (" + count + ")" : "Keep saved filters";
+      this.saveFilterToggle.setAttribute("aria-label", count ? "Save filters with view" : "Keep saved filters");
+    }
     if (this.profileUpdate) {
       this.profileUpdate.disabled = !active;
       this.profileRename.disabled = !active;
@@ -5710,6 +5816,8 @@ var PropertiesView = class extends import_obsidian18.ItemView {
     const prefs = this.viewPrefs;
     const active = prefs.profiles.find((profile) => profile.id === prefs.activeProfile);
     const name = this.profileName.value.trim();
+    const selectedFilter = this.saveFilterToggle.checked ? this.filter ?? active?.filter : void 0;
+    const filter = selectedFilter ? copyFilter(selectedFilter) : void 0;
     const keys = [...prefs.scope ?? this.sourceIndex().properties.keys()];
     const folders = normalizeFolders(prefs.folders);
     if (action === "new" || action === "update") {
@@ -5717,7 +5825,7 @@ var PropertiesView = class extends import_obsidian18.ItemView {
         new import_obsidian18.Notice("Please select at least one property.");
         return;
       }
-      if (!folders.length && (prefs.scope === null || sameKeys(keys, [...this.sourceIndex().properties.keys()]))) {
+      if (!filter && !folders.length && (prefs.scope === null || sameKeys(keys, [...this.sourceIndex().properties.keys()]))) {
         new import_obsidian18.Notice(this.inlineView ? "Inline Properties View already exists." : "All properties View already exists.");
         return;
       }
@@ -5743,7 +5851,7 @@ var PropertiesView = class extends import_obsidian18.ItemView {
     }
     if (action === "new") {
       const id = this.contentEl.ownerDocument.defaultView.crypto.randomUUID();
-      prefs.profiles.push({ id, name, keys, ...folders.length ? { folders } : {}, ...this.pinOverrides ? { pinOverrides: { ...this.pinOverrides } } : {}, ...this.layerOrder !== void 0 ? { order: [...this.layerOrder] } : {} });
+      prefs.profiles.push({ id, name, keys, ...filter ? { filter } : {}, ...folders.length ? { folders } : {}, ...this.pinOverrides ? { pinOverrides: { ...this.pinOverrides } } : {}, ...this.layerOrder !== void 0 ? { order: [...this.layerOrder] } : {} });
       prefs.activeProfile = id;
       prefs.scope = [...keys];
     } else if (!active) return;
@@ -5751,12 +5859,19 @@ var PropertiesView = class extends import_obsidian18.ItemView {
       active.keys = keys;
       active.folders = folders;
       prefs.scope = [...keys];
+      if (filter) active.filter = filter;
+      else delete active.filter;
     } else if (action === "rename") active.name = name;
     else {
       prefs.customOrder = active.order ? [...active.order] : void 0;
       prefs.customPinOverrides = active.pinOverrides ? { ...active.pinOverrides } : void 0;
       prefs.profiles = prefs.profiles.filter((profile) => profile !== active);
       prefs.activeProfile = null;
+    }
+    if (action !== "rename") {
+      this.filterOwner = prefs.profiles.find((item) => item.id === prefs.activeProfile) ?? prefs;
+      this.savedFilter = action === "delete" ? void 0 : filter;
+      this.saveFilterChoice = void 0;
     }
     this.profileName.value = "";
     if (usesTouchLayout(this.contentEl) && this.contentEl.ownerDocument.activeElement === this.profileName) {
@@ -5956,16 +6071,12 @@ var PropertiesView = class extends import_obsidian18.ItemView {
     this.renderPathMatches = /* @__PURE__ */ new Map();
     if (this.inlineView && !this.plugin.prefs.showInlineProperties) {
       this.inlineView = false;
-      this.filter = null;
-      this.filterEditor.reset();
-      this.filterNoteList.reset();
-      this.selectedNotes = void 0;
-      this.noteAnchor = void 0;
       this.plugin.prefs.scope = null;
       this.plugin.prefs.activeProfile = null;
       this.plugin.prefs.folders = [];
       void this.plugin.save();
     }
+    this.restoreProfileFilter();
     const layer = this.orderLayer;
     if (this.orderSession && (this.plugin.prefs.sort !== "manual" || layer.target !== this.orderSession.target || layer.field !== this.orderSession.field)) this.orderSession = void 0;
     this.orderActions.hidden = !this.orderSession;

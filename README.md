@@ -45,7 +45,7 @@ A reading list needs different fields from a project dashboard. Show the propert
 - **Projects:** focus on status and due dates in your Projects folder.
 - **Daily notes:** browse only the fields and folders used by your journal.
 
-Pin frequently used properties, hide distracting fields, and exclude template folders so they don’t inflate your results. Folder filters include subfolders and can be saved with both YAML and Inline views. Temporary value filters let you explore within a view without changing its saved selection.
+Pin frequently used properties, hide distracting fields, and exclude template folders so they don’t inflate your results. Folder filters include subfolders and can be saved with both YAML and Inline views. Each view remembers its temporary filters while the tab is open. To keep filters across restarts, turn on **Save filters with view** under **Choose properties to show** and choose **Save new** or **Update**. For example, save `due is before Today` as **Overdue**. The results change as dates and notes change.
 
 ![Choose properties and folders, save a view, and restore both selections](docs/media/02-saved-views.gif)
 
@@ -116,7 +116,7 @@ For manual installation, download `main.js`, `manifest.json`, and `styles.css` f
 3. Right-click or long-press a value and choose **Filter by Value** to explore that group.
 4. Open **Choose properties to show**, select useful fields and optional folders, enter a view name, and choose **Save new**.
 
-Saved views keep your property and folder selection; the temporary Value filter is not saved. To work in a full tab instead, run **Supercharged Properties: Open in tab**.
+Saved views keep your property and folder selection. Value filters are optional. [Save filters with a view](docs/USER-GUIDE.md#save-filters-with-a-view). To work in a full tab instead, run **Supercharged Properties: Open in tab**.
 
 The tree updates automatically. If it looks out of date, run **Refresh property index** from the command palette or plugin settings.
 

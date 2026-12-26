@@ -10,6 +10,10 @@ type InputOperator = typeof textOps[number] | typeof numberOps[number];
 type BinaryOperator = typeof exact[number] | InputOperator | DateOperator;
 export type Operator = BinaryOperator | typeof unary[number];
 
+export function isOperator(value: unknown): value is Operator {
+  return [...exact, ...textOps, ...numberOps, ...dateOperators, ...unary].some(op => op === value);
+}
+
 export function needsValue(op: Operator): op is BinaryOperator {
   return !unary.some(item => item === op);
 }

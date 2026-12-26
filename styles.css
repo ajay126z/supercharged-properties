@@ -58,6 +58,9 @@
 
 .pv-profile-row { display:flex; align-items:center; gap:6px; margin-top:6px; }
 .pv-profile-select { flex:1; min-width:0; height:26px; font-size:var(--font-ui-smaller, 11px); box-shadow:none; }
+.pv-save-filters:not([hidden]) { display:flex; align-items:center; gap:7px; padding-block:6px; cursor:pointer; font-size:var(--font-ui-small,13px); }
+.pv-save-filters[hidden] { display:none; }
+.is-mobile .pv-save-filters { min-height:40px; }
 .pv-profile-manager { border-top:1px solid var(--background-modifier-border); margin-top:10px; padding-top:4px; }
 .pv-profile-name { width:100%; min-width:0; margin-top:6px; font-size:12px; }
 .pv-profile-actions { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }

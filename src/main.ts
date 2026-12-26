@@ -23,6 +23,7 @@ import { fitVisibleViewport, usesTouchLayout } from './mobile-layout';
 import { excludedFolders, isFolderExcluded } from './folder-exclusions';
 import { SortOrder, sortOptions, sortOrder, sortNodes, linkedValueSortKey } from './sorting';
 import { propertyQuery } from './search';
+import { copyFilter, sameFilter } from './saved-filter';
 import { loadProfiles, loadPinOverrides, loadViewState, sameKeys, PropertyProfile, PropertyViewState } from './profiles';
 import { PropertyTypeResolver, supportsTextSplit, noteEditType } from './property-types';
 import { ValueEditor, type ValueEditPreview, type ValueEditResult } from './value-editor';
@@ -441,6 +442,15 @@ export class PropertiesView extends ItemView {
   private folderRow?: HTMLElement;
   private profilePicker!: ViewPicker;
   private profileName!: HTMLInputElement;
+  // The two source settings objects also identify their respective built-in views.
+  private filterOwner?: PropertyProfile | PropertyViewState;
+  private temporaryFilters = new WeakMap<PropertyProfile | PropertyViewState,
+    { saved?: ValueFilter; current: ValueFilter | null }>();
+  private savedFilter?: ValueFilter;
+  private saveFilterChoice?: boolean;
+  private saveFilterRow?: HTMLLabelElement;
+  private saveFilterToggle!: HTMLInputElement;
+  private saveFilterText!: HTMLSpanElement;
   private profileUpdate!: HTMLButtonElement;
   private profileRename!: HTMLButtonElement;
   private profileDelete!: HTMLButtonElement;
@@ -494,7 +504,6 @@ export class PropertiesView extends ItemView {
       const wasInline = this.inlineView;
       this.inlineView = (value === 'inline' || value.startsWith('inline:')) && this.plugin.prefs.showInlineProperties;
       if (wasInline !== this.inlineView) {
-        this.filter = null; this.filterEditor.reset(); this.filterNoteList.reset(); this.selectedNotes = undefined; this.noteAnchor = undefined;
         this.scopeQuery = '';
         this.scopePanel.hidden = true; this.scopeButton.setAttribute('aria-expanded', 'false');
       }
@@ -506,6 +515,7 @@ export class PropertiesView extends ItemView {
         const profile = prefs.profiles.find(item => `${prefix}${item.id}` === value);
         if (profile) { prefs.scope = [...profile.keys]; prefs.folders = normalizeFolders(profile.folders); prefs.activeProfile = profile.id; }
       }
+      this.restoreProfileFilter(true);
       this.query = ''; this.input.value = ''; this.expandedValues.clear();
       void this.plugin.save(); this.plugin.refresh(); this.render();
     }, () => this.plugin.prefs.showTooltips !== false);
@@ -566,6 +576,10 @@ export class PropertiesView extends ItemView {
   }
 
   async onClose(): Promise<void> {
+    this.temporaryFilters = new WeakMap();
+    this.filterOwner = undefined;
+    this.savedFilter = undefined;
+    this.filter = null;
     this.stopDateRefresh?.();
     this.stopDateRefresh = undefined;
     this.orderSession = undefined;
@@ -791,10 +805,45 @@ export class PropertiesView extends ItemView {
     if (keys.has(key)) keys.delete(key); else keys.add(key);
     this.expandedKeys = [...keys]; void this.plugin.save(); this.render();
   }
+  // Keep only completed filters in this pane. A null snapshot records an
+  // explicit Clear, distinct from a view that has never been visited.
+  private restoreProfileFilter(selected = false): void {
+    const prefs = this.viewPrefs;
+    const profile = prefs.profiles.find(item => item.id === prefs.activeProfile);
+    const owner = profile ?? prefs;
+    const saved = profile?.filter;
+    const switching = owner !== this.filterOwner;
+    if (!selected && !switching && saved === this.savedFilter) return;
+
+    if (switching && this.filterOwner) {
+      this.temporaryFilters.set(this.filterOwner, {saved:this.savedFilter, current:this.filter});
+    }
+    const previous = switching ? this.temporaryFilters.get(owner) : undefined;
+    this.temporaryFilters.delete(owner);
+    // Reselecting the active profile resets it. A newer saved definition
+    // from another pane also takes precedence over a stale local snapshot.
+    this.filter = previous && previous.saved === saved ? previous.current : saved ? copyFilter(saved) : null;
+    this.filterOwner = owner;
+    this.savedFilter = saved;
+    this.saveFilterChoice = undefined;
+    this.filterEditor.reset();
+    this.filterNoteList.reset();
+    this.selectedNotes = undefined;
+    this.noteAnchor = undefined;
+  }
+
   private renderScope(): void {
     this.scopePanel.replaceChildren();
     const actions = el(this.scopePanel, 'div', 'pv-actions');
-    this.button(actions, 'All', 'Show all properties', () => { this.viewPrefs.scope = null; this.viewPrefs.activeProfile = null; void this.plugin.save(); this.render(); });
+    this.button(actions, 'All', 'Show all properties', () => {
+      // Editing the property selection in place keeps the current filter available to save.
+      this.viewPrefs.scope = null;
+      this.viewPrefs.activeProfile = null;
+      this.filterOwner = this.viewPrefs;
+      this.savedFilter = undefined;
+      void this.plugin.save();
+      this.render();
+    });
     this.button(actions, 'None', 'Clear property selection', () => { this.viewPrefs.scope = []; void this.plugin.save(); this.render(); });
     this.folderRow = el(this.scopePanel, 'div', 'pv-folder-row');
     this.renderFolders();
@@ -809,6 +858,13 @@ export class PropertiesView extends ItemView {
     el(this.scopePanel, 'p', 'pv-hint', 'Search filters this list only. All / None apply to every property.');
     const manager = el(this.scopePanel, 'div', 'pv-profile-manager');
     el(manager, 'div', 'pv-hint', 'Save this selection as a view');
+    this.saveFilterRow = el(manager, 'label', 'pv-save-filters');
+    this.saveFilterToggle = el(this.saveFilterRow, 'input');
+    this.saveFilterToggle.type = 'checkbox';
+    this.saveFilterToggle.addEventListener('change', () => {
+      this.saveFilterChoice = this.saveFilterToggle.checked;
+    });
+    this.saveFilterText = el(this.saveFilterRow, 'span');
     this.profileName = el(manager, 'input', 'pv-profile-name'); this.profileName.type = 'text';
     this.profileName.placeholder = 'View name, e.g. Writing'; this.profileName.maxLength = 80;
     this.profileName.setAttribute('aria-label', 'Profile name');
@@ -848,7 +904,8 @@ export class PropertiesView extends ItemView {
       if ((prefs.scope !== null || normalizeFolders(prefs.folders).length) && !active) choices.push({ label: `${inline ? 'Inline: ' : ''}Custom selection (${count(prefs.scope ?? source.properties.keys(), prefs.folders)})`, value: `${prefix}custom` });
       for (const profile of prefs.profiles) {
         const keys = profile === active ? prefs.scope ?? [...source.properties.keys()] : profile.keys;
-        const modified = profile === active && (!sameKeys(profile.keys, keys) || !sameFolders(profile.folders, prefs.folders));
+        const modified = profile === active && (!sameKeys(profile.keys, keys) || !sameFolders(profile.folders, prefs.folders)
+          || (inline === this.inlineView && !!profile.filter && !sameFilter(profile.filter,this.filter)));
         choices.push({ label: `${inline ? 'Inline: ' : ''}${profile.name}${modified ? ' (modified)' : ''} (${count(keys, profile === active ? prefs.folders : profile.folders)})`, value: `${prefix}profile:${profile.id}` });
       }
     };
@@ -858,6 +915,13 @@ export class PropertiesView extends ItemView {
     const active = prefs.profiles.find(profile => profile.id === prefs.activeProfile);
     const prefix = this.inlineView ? 'inline:' : '';
     this.profilePicker.setChoices(choices, active ? `${prefix}profile:${active.id}` : prefs.scope === null && !normalizeFolders(prefs.folders).length ? this.inlineView ? 'inline' : 'all' : `${prefix}custom`);
+    if (this.saveFilterRow) {
+      this.saveFilterRow.hidden = !this.filter && !active?.filter;
+      this.saveFilterToggle.checked = this.saveFilterChoice ?? !!active?.filter;
+      const count = this.filter?.conditions.length ?? 0;
+      this.saveFilterText.textContent = count ? 'Save filters with view (' + count + ')' : 'Keep saved filters';
+      this.saveFilterToggle.setAttribute('aria-label', count ? 'Save filters with view' : 'Keep saved filters');
+    }
     if (this.profileUpdate) {
       this.profileUpdate.disabled = !active;
       this.profileRename.disabled = !active;
@@ -868,11 +932,13 @@ export class PropertiesView extends ItemView {
     const prefs = this.viewPrefs;
     const active = prefs.profiles.find(profile => profile.id === prefs.activeProfile);
     const name = this.profileName.value.trim();
+    const selectedFilter = this.saveFilterToggle.checked ? this.filter ?? active?.filter : undefined;
+    const filter = selectedFilter ? copyFilter(selectedFilter) : undefined;
     const keys = [...(prefs.scope ?? this.sourceIndex().properties.keys())];
     const folders = normalizeFolders(prefs.folders);
     if (action === 'new' || action === 'update') {
       if (!keys.length && !(prefs.scope === null && folders.length)) { new Notice('Please select at least one property.'); return; }
-      if (!folders.length && (prefs.scope === null || sameKeys(keys, [...this.sourceIndex().properties.keys()]))) {
+      if (!filter && !folders.length && (prefs.scope === null || sameKeys(keys, [...this.sourceIndex().properties.keys()]))) {
         new Notice(this.inlineView ? 'Inline Properties View already exists.' : 'All properties View already exists.'); return;
       }
     }
@@ -886,14 +952,23 @@ export class PropertiesView extends ItemView {
     }
     if (action === 'new') {
       const id = this.contentEl.ownerDocument.defaultView!.crypto.randomUUID();
-      prefs.profiles.push({ id, name, keys, ...(folders.length ? { folders } : {}), ...(this.pinOverrides ? { pinOverrides: { ...this.pinOverrides } } : {}), ...(this.layerOrder !== undefined ? { order: [...this.layerOrder] } : {}) }); prefs.activeProfile = id; prefs.scope = [...keys];
+      prefs.profiles.push({ id, name, keys, ...(filter ? { filter } : {}), ...(folders.length ? { folders } : {}), ...(this.pinOverrides ? { pinOverrides: { ...this.pinOverrides } } : {}), ...(this.layerOrder !== undefined ? { order: [...this.layerOrder] } : {}) }); prefs.activeProfile = id; prefs.scope = [...keys];
     } else if (!active) return;
-    else if (action === 'update') { active.keys = keys; active.folders = folders; prefs.scope = [...keys]; }
+    else if (action === 'update') {
+      active.keys = keys; active.folders = folders; prefs.scope = [...keys];
+      if (filter) active.filter = filter;
+      else delete active.filter;
+    }
     else if (action === 'rename') active.name = name;
     else {
       prefs.customOrder = active.order ? [...active.order] : undefined;
       prefs.customPinOverrides = active.pinOverrides ? { ...active.pinOverrides } : undefined;
       prefs.profiles = prefs.profiles.filter(profile => profile !== active); prefs.activeProfile = null;
+    }
+    if (action !== 'rename') {
+      this.filterOwner = prefs.profiles.find(item => item.id === prefs.activeProfile) ?? prefs;
+      this.savedFilter = action === 'delete' ? undefined : filter;
+      this.saveFilterChoice = undefined;
     }
     this.profileName.value = '';
     if (usesTouchLayout(this.contentEl) && this.contentEl.ownerDocument.activeElement === this.profileName) {
@@ -1075,11 +1150,11 @@ export class PropertiesView extends ItemView {
     this.renderTextMatches = new Map();
     this.renderPathMatches = new Map();
     if (this.inlineView && !this.plugin.prefs.showInlineProperties) {
-      this.inlineView = false; this.filter = null; this.filterEditor.reset(); this.filterNoteList.reset();
-      this.selectedNotes = undefined; this.noteAnchor = undefined;
+      this.inlineView = false;
       this.plugin.prefs.scope = null; this.plugin.prefs.activeProfile = null; this.plugin.prefs.folders = [];
       void this.plugin.save();
     }
+    this.restoreProfileFilter();
     const layer = this.orderLayer;
     if (this.orderSession && (this.plugin.prefs.sort !== 'manual' || layer.target !== this.orderSession.target || layer.field !== this.orderSession.field)) this.orderSession = undefined;
     this.orderActions.hidden = !this.orderSession;

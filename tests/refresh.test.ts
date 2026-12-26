@@ -304,3 +304,19 @@ it.each([{}, { searchScope: 'unknown' }, { searchScope: ['key'] }])('defaults to
   const { plugin } = await setup(saved);
   expect(plugin.prefs.searchScope).toBe('any');
 });
+
+it('persists independent YAML and Inline filters through the save queue and reload',async()=>{
+  const due={property:'due',propertyLabel:'Due',operator:'is before',label:'Today',
+    value:JSON.stringify({withTime:false,start:{preset:'Today',value:''}})};
+  const text={property:'topic',propertyLabel:'Topic',operator:'contains',label:'Book',value:'book'};
+  const yaml={id:'a',name:'Reading',keys:['title'],filter:{mode:'all',conditions:[due]}};
+  const inline={id:'b',name:'Reading',keys:['author'],filter:{mode:'all',conditions:[text]}};
+  const {plugin}=await setup({profiles:[yaml],activeProfile:'a',scope:['title'],
+    inlineViews:{profiles:[inline],activeProfile:'b',scope:['author']}});
+  const saveData=vi.fn().mockResolvedValue(undefined);
+  (plugin as any).saveData=saveData;
+  await plugin.save();
+  const restored=await setup(saveData.mock.calls[0][0]);
+  expect(restored.plugin.prefs.profiles).toEqual([yaml]);
+  expect(restored.plugin.prefs.inlineViews.profiles).toEqual([inline]);
+});
