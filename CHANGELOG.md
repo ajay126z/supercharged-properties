@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-26
+
 ### Changed
 
 - Simplified the filter panel with a property-first picker, compact rows, highlighted values, and more room for dates on mobile. Switching between compatible comparisons preserves unfinished entries.
@@ -291,7 +293,8 @@ Initial public release.
 
 - Released under the MIT License. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
 
-[Unreleased]: https://github.com/ajay126z/supercharged-properties/compare/1.8.0...HEAD
+[Unreleased]: https://github.com/ajay126z/supercharged-properties/compare/1.8.1...HEAD
+[1.8.1]: https://github.com/ajay126z/supercharged-properties/releases/tag/1.8.1
 [1.8.0]: https://github.com/ajay126z/supercharged-properties/releases/tag/1.8.0
 [1.4.2]: https://github.com/ajay126z/supercharged-properties/releases/tag/1.4.2
 [1.4.1]: https://github.com/ajay126z/supercharged-properties/releases/tag/1.4.1

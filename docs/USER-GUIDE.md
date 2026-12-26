@@ -4,7 +4,7 @@ Supercharged Properties displays your vault's YAML frontmatter as a tree of **pr
 
 Browsing, searching, sorting, and saving views do not modify notes. YAML edits write frontmatter; inline edits write note-body fields. Both require preview and confirmation.
 
-This guide covers **1.8.0**. See the [release notes](releases/1.8.0.md) for text matching, numeric comparisons, and date filters. The shared YAML undo command is **Undo last property edit**; inline-field edits use **Undo last inline property edit**.
+This guide covers **1.8.1**. See the [release notes](releases/1.8.1.md) for the redesigned filter panel and improvements to date entry on mobile. The shared YAML undo command is **Undo last property edit**; inline-field edits use **Undo last inline property edit**.
 
 ## Contents
 
@@ -197,7 +197,7 @@ For example, with three recipes and two tasks, filter `type = recipe` to compare
 
 ### Combine conditions
 
-Starting in **1.7.1**, you can edit the rows in the sidebar while watching the matching notes. The funnel stays highlighted when conditions are active.
+Each row groups a property icon and name, a comparison menu, and a highlighted value when needed. The funnel stays highlighted when conditions are active.
 
 1. Choose the **Filters** funnel icon in the toolbar to open a row directly in the sidebar. You can also right-click a value (long-press on mobile) and choose **Filter by Value** or **Exclude this Value**.
 2. Select **Choose property…**, open the comparison menu next to the property name, then choose an exact value. For text, numeric or date comparisons, enter the value and choose **Apply**. The results update as soon as the condition is complete. The last four operators below need no value.
@@ -228,7 +228,7 @@ For a range, combine `rating ≥ 3.5` and `rating < 5` with **All (AND)**. Quote
 
 The plugin suggests Any when all conditions use **is**, **is on**, **contains**, or **is empty** on the same property. It suggests All for other combinations, including exclusions. You can override the suggestion. Your choice sticks while at least two conditions remain. One mode applies to the entire group. Folder filters always narrow the combined result.
 
-Select a property name or its highlighted value to change it. While typing, you can switch between comparisons of the same type without losing your entry. Open the operator menu to see comparisons for that property. While a replacement is incomplete, the previous condition stays active. Choose **×** or press **Escape** to discard the unfinished row. On a completed row, **×** removes that condition. **Clear** removes all conditions. Filtered properties disappear from the tree and property picker. Expand the note count to see matching notes even if no other properties remain.
+Select a property name or its highlighted value to change it. While typing, you can switch between comparisons of the same type without losing your entry. For example, switch from **contains** to **does not contain** to reuse a phrase. When editing a date, switching from **Specific date** to **Today** and back restores the date you entered in that row. Open the operator menu to see comparisons for that property. While a replacement is incomplete, the previous condition stays active. Choose **×** or press **Escape** to discard the unfinished row. On a completed row, **×** removes that condition. **Clear** removes all conditions. Filtered properties disappear from the tree and property picker. Expand the note count to see matching notes even if no other properties remain.
 
 **Filtering by date and time**
 

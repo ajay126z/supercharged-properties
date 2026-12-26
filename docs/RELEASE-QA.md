@@ -229,6 +229,9 @@ Run this checklist against a build candidate before publishing. Automated checks
 
 ## Value filters and sidebar editor
 
+- Open a new filter with no conditions and confirm only the property picker and cancel control appear in the row. Check highlighted values and long labels at narrow widths in light and dark themes.
+- Type a number and switch from **>** to **≥**. Switch a date from **Specific date** to **Today** and back. Confirm both entries survive and the previous results stay active until **Apply**.
+
 - Test **Date** and **Date & time** on desktop and mobile. Apply an inclusive range, reject a reversed range, and check **Today**, **This week**, and **Past N days**. Check local midnight refresh and resume after sleep.
 - Check **contains** and **does not contain** with mixed-case tags and inline text. Check a numeric range with decimals, zero, and quoted digits. Verify invalid input keeps Apply disabled and Escape preserves the previous condition.
 

@@ -6,7 +6,7 @@ Your vault already knows which books you’re reading, which projects are active
 
 Go from “show me everything marked `active`” to the notes, authors, and topics behind that value. When it’s time to make changes, review exactly which notes will change before confirming, with session undo for the last successful batch.
 
-[Get started](#get-started) · [User guide](docs/USER-GUIDE.md) · [Latest release](https://github.com/ajay126z/supercharged-properties/releases/latest) · [What’s new in 1.8.0](docs/releases/1.8.0.md)
+[Get started](#get-started) · [User guide](docs/USER-GUIDE.md) · [Latest release](https://github.com/ajay126z/supercharged-properties/releases/latest) · [What’s new in 1.8.1](docs/releases/1.8.1.md)
 
 ## Find notes without remembering filenames
 
@@ -14,7 +14,13 @@ Start with what you know about a note - its status, author, rating, or topic. Ex
 
 ## Explore notes sharing a value
 
-Select the funnel icon and choose a property. Each filter appears in a single row with its property icon, comparison, and highlighted value. Select any part to edit it. To find notes marked `active` or `todo`, start with `status is active`. Select **+ Add filter**, choose `todo` for the preselected status property, and keep **Any (OR)**. Choose **All (AND)** to narrow active projects to those with high priority. Use **contains** to find part of a title or tag. Combine `rating ≥ 4` and `rating < 5` with **All (AND)** to find ratings in a range. Find overdue work with `due is before Today`, or choose a date range. Relative dates update automatically. You can also exclude values and find empty or missing fields in YAML and Inline views. [Learn how to combine filters](docs/USER-GUIDE.md#combine-conditions).
+Select the funnel icon and choose a property. Each row shows the property icon, comparison, and highlighted value. Select any of them to edit the filter. You can switch from `>` to `≥` without retyping a number.
+
+- **Find active or upcoming projects.** Start with `status is active`, select **+ Add filter**, choose `todo`, and keep **Any (OR)**.
+- **Narrow a rating range.** Combine `rating ≥ 4` and `rating < 5` with **All (AND)**.
+- **Catch overdue work.** Use `due is before Today`. Relative dates update automatically.
+
+Use **contains** to find part of a title or tag. You can also exclude values and find empty or missing fields in YAML and Inline views. [Learn how to combine filters](docs/USER-GUIDE.md#combine-conditions).
 
 **Use one shared value to explore and clean up the rest of a group’s metadata.**
 

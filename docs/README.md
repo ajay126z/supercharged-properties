@@ -2,7 +2,7 @@
 
 ## For users
 
-These guides cover **1.8.0** on desktop and mobile. Start with the user guide to explore properties, then choose an editing guide for previews, conflict handling, and undo.
+These guides cover **1.8.1** on desktop and mobile. Start with the user guide to explore properties, then choose an editing guide for previews, conflict handling, and undo.
 
 | Guide | Covers |
 | --- | --- |
@@ -12,7 +12,7 @@ These guides cover **1.8.0** on desktop and mobile. Start with the user guide to
 | [Bulk value editing](BULK-EDITING.md) | Rename, delete, merge, wikilink conversion, text-only splitting, eligibility, preview, confirmation, conflicts, and one-step undo. |
 | [Property-name renaming](PROPERTY-RENAMING.md) | Key renaming and deletion, case corrections, collision handling, preserved values, preference updates, and shared undo. |
 
-In **1.8.0**, [combine text, number, and date filters](USER-GUIDE.md#combine-conditions) to find notes by partial tags, rating ranges, or upcoming deadlines. [See all changes](releases/1.8.0.md).
+In **1.8.1**, [edit filters in compact rows](USER-GUIDE.md#combine-conditions) and switch between compatible comparisons without losing what you typed. [See all changes](releases/1.8.1.md).
 
 ### Common tasks
 
@@ -52,6 +52,7 @@ In **1.8.0**, [combine text, number, and date filters](USER-GUIDE.md#combine-con
 
 ## Release notes
 
+- [1.8.1 — A simpler sidebar filter panel](releases/1.8.1.md)
 - [1.8.0 — Text, number, and date filters](releases/1.8.0.md)
 - [1.7.1 — Sidebar filters, toolbar changes, and saved search mode](releases/1.7.1.md)
 - [1.7.0 — Combine value filters](releases/1.7.0.md)
