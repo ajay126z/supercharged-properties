@@ -74,7 +74,7 @@ Small inconsistencies accumulate. Fix them across matching notes with a before/a
 | A text field contains several items           | Split `research, writing, editing` into a YAML list. |
 | Old metadata is no longer useful              | Delete a property or selected values.                |
 
-![Merge property values with preview and undo](docs/media/03-merge-and-undo.gif)
+![Preview and merge doing into active on two notes, then undo the merge](docs/media/03-merge-and-undo.gif)
 
 **See the affected notes before you confirm.** Conflict checks skip incompatible changes or values edited since the preview. Browsing, filtering, and organizing views never modify notes.
 
@@ -90,7 +90,7 @@ Right-click a note, or long-press on mobile, and choose **Change status…** (th
 
 Text, numbers, checkboxes, dates, and date-and-time properties support typed changes. Lists support adding or removing items. You can keep a property empty or remove its key entirely. Review the preview before applying.
 
-![Change selected note values with preview and undo](docs/media/06-edit-selected-values.gif)
+![Change two selected notes to closed while Illustrations stays active, then undo the edit](docs/media/06-edit-selected-values.gif)
 
 [Selected-note editing: types, selection, and undo](docs/NOTE-VALUE-EDITING.md)
 
