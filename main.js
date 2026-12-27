@@ -778,7 +778,7 @@ var FilterEditor = class {
     this.collapsed = false;
     this.draft = {
       index: conditions.length,
-      operator: "is",
+      operator: last ? this.defaultOperator(last.property) : "is",
       key: last && { id: last.property, label: last.propertyLabel }
     };
     this.draw();
@@ -853,6 +853,10 @@ var FilterEditor = class {
     this.list.scrollTop = scroll;
     if (this.draft?.index === count) this.list.scrollTop = this.list.scrollHeight;
   }
+  defaultOperator(property) {
+    const type = this.callbacks.configuredType(property);
+    return type === "date" || type === "datetime" ? "is on" : "is";
+  }
   options(key) {
     return key ? operatorsFor(this.callbacks.source().properties.get(key.id), this.callbacks.configuredType(key.id)) : operatorsFor();
   }
@@ -923,7 +927,9 @@ var FilterEditor = class {
     };
     const name = this.button(label, key?.label ?? "Choose property\u2026", draft ? "Choose filter property" : "Edit filter " + description, () => {
       this.choose("Find a property\u2026", [...this.callbacks.source().properties.values()], (choice) => {
-        if (choice.id !== key?.id) change(choice, this.options(choice).includes(operator) ? operator : "is");
+        if (choice.id === key?.id) return;
+        const keep = operator !== "is" && this.options(choice).includes(operator);
+        change(choice, keep ? operator : this.defaultOperator(choice.id));
       });
     });
     name.className = "pv-rule-key";

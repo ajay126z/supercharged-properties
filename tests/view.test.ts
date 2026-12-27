@@ -1700,7 +1700,7 @@ it('refreshes relative dates at local midnight and stops on clear',()=>{
     plugin.index.update('A.md',{due:'2024-12-31'});
     plugin.index.update('B.md',{due:'2025-01-01'});
     view.render();
-    click('Filters');pickFilterChoice('Choose filter property','due');changeOperator(1,'is on');
+    click('Filters');pickFilterChoice('Choose filter property','due');
     expect(document.querySelector('.pv-date-filter input[type="date"]')).toBeTruthy();
     setDateControl('Filter date choice','Past N days');
     setDateControl('Filter date number of days','1');
@@ -1934,4 +1934,24 @@ it.each([[false,false],[false,true],[true,false],[true,true]])('restores filters
   click('Filters');click('Clear property filter');
   expect(funnel.dataset.filterCount).toBeUndefined();
   expect((view as any).filterPaths()).toBeNull();
+});
+
+it.each(['date','datetime'])('defaults new %s filters to is on while retaining exact matches',type=>{
+  plugin.typeResolver.configuredTypeFor=(key:string)=>key==='journal-date'?type:'text';
+  const value=type==='date'?'2026-12-26':'2026-12-26T12:30';
+  plugin.index.update('Journal.md',{'journal-date':value,status:'Done'});
+  view.render();
+  const comparison=(n:number)=>document.querySelector<HTMLSelectElement>('[aria-label="Condition '+n+'"]')!.value;
+  click('Filters');pickFilterChoice('Choose filter property','journal-date');
+  expect(comparison(1)).toBe('is on');
+  expect(document.querySelector('[aria-label="Filter date choice"]')).toBeTruthy();
+  changeOperator(1,'is');pickFilterChoice('Choose filter value',value);
+  expect(comparison(1)).toBe('is');
+  expect((view as any).filterPaths()).toEqual(new Set(['Journal.md']));
+  click('Add filter');
+  expect(comparison(2)).toBe('is on');
+  pickFilterChoice('Choose filter property','status');
+  expect(comparison(2)).toBe('is');
+  pickFilterChoice('Choose filter property','journal-date');
+  expect(comparison(2)).toBe('is on');
 });

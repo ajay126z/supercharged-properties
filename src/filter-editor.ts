@@ -79,7 +79,7 @@ export class FilterEditor {
     const conditions = this.filter?.conditions ?? [];
     const last = conditions.at(-1);
     this.collapsed = false;
-    this.draft = { index: conditions.length, operator: 'is',
+    this.draft = { index: conditions.length, operator: last ? this.defaultOperator(last.property) : 'is',
       key: last && { id: last.property, label: last.propertyLabel } };
     this.draw();
     this.controls.querySelector<HTMLButtonElement>(last ? '.pv-draft .pv-rule-value' : '.pv-draft .pv-rule-key')?.focus();
@@ -159,6 +159,11 @@ export class FilterEditor {
     if (this.draft?.index === count) this.list.scrollTop = this.list.scrollHeight;
   }
 
+  private defaultOperator(property: string): Operator {
+    const type = this.callbacks.configuredType(property);
+    return type === 'date' || type === 'datetime' ? 'is on' : 'is';
+  }
+
   private options(key?: Choice): Operator[] {
     return key ? operatorsFor(this.callbacks.source().properties.get(key.id), this.callbacks.configuredType(key.id))
       : operatorsFor();
@@ -232,7 +237,9 @@ export class FilterEditor {
     };
     const name = this.button(label, key?.label ?? 'Choose property…', draft ? 'Choose filter property' : 'Edit filter ' + description, () => {
       this.choose('Find a property…', [...this.callbacks.source().properties.values()], choice => {
-        if (choice.id !== key?.id) change(choice,this.options(choice).includes(operator) ? operator : 'is');
+        if (choice.id === key?.id) return;
+        const keep = operator !== 'is' && this.options(choice).includes(operator);
+        change(choice, keep ? operator : this.defaultOperator(choice.id));
       });
     });
     name.className = 'pv-rule-key';

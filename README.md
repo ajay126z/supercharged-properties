@@ -18,7 +18,7 @@ Select the funnel icon and choose a property. Each row shows the property icon, 
 
 - **Find active or upcoming projects.** Start with `status is active`, select **+ Add filter**, choose `todo`, and keep **Any (OR)**.
 - **Narrow a rating range.** Combine `rating ≥ 4` and `rating < 5` with **All (AND)**.
-- **Catch overdue work.** Use `due is before Today`. Relative dates update automatically.
+- **Catch overdue work.** Use `due is before Today`. Date and Date & time filters start with **is on**. Choose **Today** or another relative period from the **Specific date** menu. Relative dates update automatically.
 
 Use **contains** to find part of a title or tag. You can also exclude values and find empty or missing fields in YAML and Inline views. [Learn how to combine filters](docs/USER-GUIDE.md#combine-conditions).
 

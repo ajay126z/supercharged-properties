@@ -234,7 +234,7 @@ Select a property name or its highlighted value to change it. While typing, you 
 
 **Filtering by date and time**
 
-Choose a YAML property configured as **Date** or **Date & time**. For a fixed date, choose **Specific date** and use the calendar. Date & time also shows a time picker. Comparisons use local time to the minute, so 09:30 includes 09:30:45. Empty, missing and invalid values are skipped.
+Choose a YAML property configured as **Date** or **Date & time**. New filters default to **is on** so you can choose a calendar date or a relative period immediately. Switch to **is** to pick an exact value already in your notes. For a fixed date, choose **Specific date** and use the calendar. Date & time also shows a time picker. Comparisons use local time to the minute, so 09:30 includes 09:30:45. Empty, missing and invalid values are skipped.
 
 For a moving date, open **Specific date** and choose a relative period.
 

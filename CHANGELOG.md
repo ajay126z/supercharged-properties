@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- New Date and Date & time filters default to **is on**, giving direct access to the calendar and relative dates. Existing filters keep their comparison.
+
 - Restored filters stay behind a numbered funnel on desktop and mobile. Select the funnel to show or hide the panel. Hiding the controls keeps the filters active.
 
 ## [1.9.0] - 2026-12-26
