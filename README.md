@@ -18,9 +18,10 @@ Select the funnel icon and choose a property. Each row shows the property icon, 
 
 - **Find active or upcoming projects.** Start with `status is active`, select **+ Add filter**, choose `todo`, and keep **Any (OR)**.
 - **Narrow a rating range.** Combine `rating ≥ 4` and `rating < 5` with **All (AND)**.
-- **Find what’s due today.** New Date and Date & time filters start with **is on**. Choose **Today** from the **Specific date** menu and select **Apply**. Switch to **is before** to find overdue work.
 
 Use **contains** to find part of a title or tag. You can also exclude values and find empty or missing fields in YAML and Inline views. [Learn how to combine filters](docs/USER-GUIDE.md#combine-conditions).
+
+![Combine active and todo with Any (OR), expand the matching notes, and open Design review](docs/media/07-value-filter-notes.gif)
 
 **Use one shared value to explore and clean up the rest of a group’s metadata.**
 
@@ -33,9 +34,15 @@ For example, your active project notes might use both `topic: UX` and `topic: us
 3. Rename or merge inconsistent values, or remove an outdated property from the group. Review the affected notes in the preview before confirming.
 4. Choose **Clear** to return to the broader view; any folder filter remains active.
 
-![Filter by a value, reveal matching notes, and open a note](docs/media/07-value-filter-notes.gif)
-
 The Value filter narrows property-row and value-row edits to matching notes and combines with folder filters. You can also copy matching note links. **Open in Search** remains vault-wide, so use the local tree and edit preview when working within the group. [Value filtering and edit scope](docs/USER-GUIDE.md#value-filter).
+
+## See what’s due this week
+
+Choose a **Date** or **Date & time** property and keep **is on**. Open **Specific date**, choose **This week**, and select **Apply**. Add `status is not done` with **All (AND)** to see only unfinished work.
+
+![Filter by This week, exclude completed work, and see the matches change a week later](docs/media/10-relative-dates.gif)
+
+For a daily list, choose **Today**. To find overdue work, switch the comparison to **is before**. Relative dates update automatically.
 
 ## Build a view for the work in front of you
 
@@ -47,11 +54,11 @@ A reading list needs different fields from a project dashboard. Show the propert
 
 Pin frequently used properties, hide distracting fields, and exclude template folders so they don’t inflate your results. Folder filters include subfolders and can be saved with both YAML and Inline views.
 
-**Save filters with a view.** Combine `due is before Today` and `status is not Done` with **All (AND)**. Open **Choose properties to show**, check **Save filters with view**, and save the view as **Overdue**. Each day the view shows the notes that match that day’s rules.
+**Save filters with a view.** Apply `status is active`, then open **Choose properties to show**. Select `due` and `owner`, add the Projects folder, and check **Save filters with view**. Name the view **Active projects** and choose **Save new**.
 
 When you switch views, the funnel badge shows how many filters are active. Select it to show or hide the controls on desktop and mobile. Each view also remembers its temporary filters while the tab is open. Switch from Reading to Projects and back to resume where you left off. Reselect the active view to restore its saved filters.
 
-![Choose properties and folders, save a view, and restore both selections](docs/media/02-saved-views.gif)
+![Save an active status filter with the Projects folder and selected properties, then reopen it from the numbered funnel](docs/media/02-saved-views.gif)
 
 [Save your first view](docs/USER-GUIDE.md#save-and-manage-views) · [Exclude templates](docs/USER-GUIDE.md#exclude-template-or-other-folders)
 

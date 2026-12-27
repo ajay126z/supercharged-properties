@@ -182,7 +182,7 @@ The setting is off by default. While enabled, the plugin reads included Markdown
 
 ## Value filter
 
-![Filter notes by a value and explore the matching note list](media/07-value-filter-notes.gif)
+![Combine two status values with Any (OR) and open a matching note](media/07-value-filter-notes.gif)
 
 Use a Value filter to answer questions such as “Which topics appear in completed notes?” Since **1.7.0**, you can combine conditions across properties.
 

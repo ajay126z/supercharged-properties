@@ -79,11 +79,12 @@ In **1.9.1**, [open restored filters from the numbered funnel](USER-GUIDE.md#com
 ## Feature demos
 
 - [Browse properties and search notes](media/01-browse-and-search.gif)
-- [Save views with property selections and folder filters](media/02-saved-views.gif)
+- [Save and restore a view with properties, folders, and value filters](media/02-saved-views.gif)
 - [Merge values with preview and undo](media/03-merge-and-undo.gif)
 - [Rename a property](media/04-rename-property.gif)
 - [Exclude template folders globally](media/05-exclude-templates.gif)
 - [Edit values on selected notes](media/06-edit-selected-values.gif)
-- [Filter by a value and browse matching notes](media/07-value-filter-notes.gif)
+- [Combine filters and browse matching notes](media/07-value-filter-notes.gif)
+- [Find unfinished work due this week with relative dates](media/10-relative-dates.gif)
 - [Inline properties: browse and edit values](media/08-inline-properties.gif)
 - [Folder filters: select folders and save a view](media/09-folder-filters.gif)
