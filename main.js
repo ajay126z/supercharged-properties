@@ -746,10 +746,10 @@ var FilterEditor = class {
     });
     this.draw();
   }
-  reset() {
+  restore(filter) {
     this.draft = void 0;
-    this.filter = null;
-    this.collapsed = false;
+    this.filter = filter;
+    this.collapsed = !!filter;
     this.draw();
   }
   sync(filter) {
@@ -770,6 +770,7 @@ var FilterEditor = class {
     }
     this.collapsed = !this.collapsed;
     this.draw();
+    if (this.bar.hidden) this.callbacks.hideNotes();
   }
   addRow() {
     const conditions = this.filter?.conditions ?? [];
@@ -815,22 +816,24 @@ var FilterEditor = class {
     const count = filter?.conditions.length ?? 0;
     const scroll = this.list?.scrollTop ?? 0;
     this.controls.replaceChildren();
-    this.bar.hidden = !filter && !this.draft;
-    this.toggle.setAttribute("aria-expanded", String(!this.bar.hidden && !this.collapsed));
+    this.bar.hidden = this.collapsed || !filter && !this.draft;
+    if (this.collapsed) this.toggle.dataset.filterCount = String(count);
+    else delete this.toggle.dataset.filterCount;
+    if (filter) this.toggle.setAttribute("aria-description", count + (count === 1 ? " active filter" : " active filters"));
+    else this.toggle.removeAttribute("aria-description");
+    this.toggle.setAttribute("aria-expanded", String(!this.bar.hidden));
     this.toggle.classList.toggle("is-filtered", !!filter);
     this.actions.hidden = !filter;
     this.add.disabled = !!this.draft;
     if (this.bar.hidden) return;
     const head = this.controls.createDiv({ cls: "pv-rule-header" });
-    const mode = filter?.mode === "any" ? "Any (OR)" : "All (AND)";
     const title = count ? count + (count === 1 ? " filter" : " filters") : "New filter";
-    const expand = this.button(head, title + (this.collapsed && count > 1 ? " \xB7 " + mode : ""), "Toggle filter conditions", () => {
+    const collapse = this.button(head, title, "Toggle filter conditions", () => {
       this.togglePanel();
       (this.controls.querySelector("button") ?? this.toggle).focus();
     });
-    this.icon(expand, this.collapsed ? "chevron-right" : "chevron-down");
-    expand.setAttribute("aria-expanded", String(!this.collapsed));
-    if (filter && count > 1 && !this.collapsed) {
+    this.icon(collapse, "chevron-down");
+    if (filter && count > 1) {
       const modes = head.createDiv({ cls: "pv-match-mode" });
       modes.setAttribute("role", "group");
       modes.setAttribute("aria-label", "Match conditions");
@@ -845,8 +848,6 @@ var FilterEditor = class {
       }
     }
     this.list = this.controls.createDiv({ cls: "pv-condition-list" });
-    this.list.hidden = this.collapsed;
-    if (this.collapsed) return;
     filter?.conditions.forEach((condition, i) => this.row(i, condition));
     if (this.draft?.index === count) this.row(count);
     this.list.scrollTop = scroll;
@@ -4328,6 +4329,10 @@ var FilterNoteList = class {
     this.limit = batchSize;
     this.panel.scrollTop = 0;
   }
+  hide() {
+    this.reset();
+    this.render();
+  }
   update(paths, preserveOpenWhenEmpty = false) {
     if (!paths?.size && !preserveOpenWhenEmpty) this.reset();
     this.paths = paths ?? /* @__PURE__ */ new Set();
@@ -5355,7 +5360,8 @@ var PropertiesView = class extends import_obsidian18.ItemView {
       propertyIcon: (key) => this.inlineView ? "text" : this.plugin.typeResolver.iconFor({ id: key }),
       configuredType: (key) => this.inlineView ? "text" : this.plugin.typeResolver.configuredTypeFor?.(key),
       change: (index, next) => this.updateCondition(index, next),
-      match: (filter) => this.setFilter(filter)
+      match: (filter) => this.setFilter(filter),
+      hideNotes: () => this.filterNoteList.hide()
     });
     const filterNotes = el2(this.contentEl, "div", "pv-filter-notes");
     this.filterNoteList = new FilterNoteList(this.app, actionsBar, filterNotes, clearFilter, this, VIEW, () => this.plugin.prefs.showTooltips !== false);
@@ -5703,7 +5709,7 @@ var PropertiesView = class extends import_obsidian18.ItemView {
     this.filterOwner = owner;
     this.savedFilter = saved;
     this.saveFilterChoice = void 0;
-    this.filterEditor.reset();
+    this.filterEditor.restore(this.filter);
     this.filterNoteList.reset();
     this.selectedNotes = void 0;
     this.noteAnchor = void 0;

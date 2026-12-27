@@ -1556,8 +1556,9 @@ it.each([false,true])('offers the full value list, supports OR, editing, collaps
   click('Add filter');expect(document.querySelector('.pv-draft .pv-rule-key')!.textContent).toBe('status');pickFilterChoice('Choose filter value','todo');
   expect(document.querySelector('[aria-label="Match Any (OR)"]')?.getAttribute('aria-pressed')).toBe('true');
   expect(document.querySelector('.pv-filter-toggle')!.textContent).toBe('2 notes');
-  click('Toggle filter conditions');expect(document.querySelector<HTMLElement>('.pv-condition-list')!.hidden).toBe(true);
-  click('Toggle filter conditions');click('Match All (AND)');
+  click('Toggle filter conditions');expect(document.querySelector<HTMLElement>('.pv-filter-bar')!.hidden).toBe(true);
+  expect(document.querySelector<HTMLElement>('.pv-filter-button')!.dataset.filterCount).toBe('2');
+  click('Filters');click('Match All (AND)');
   expect(document.querySelector('.pv-filter-toggle')!.textContent).toBe('0 notes');
   changeOperator(2,'is not');expect(document.querySelector('.pv-filter-toggle')!.textContent).toBe('1 note');
   pickFilterChoice('Edit value for status is not todo','done');
@@ -1597,7 +1598,7 @@ it('keeps the applied scope during unfinished edits and discards drafts on cance
   expect((view as any).filterPaths()).toEqual(new Set(['Projects/One.md']));
   click('Cancel filter edit');
   expect(document.querySelector('[aria-label="Edit filter status is Done"]')).not.toBeNull();
-  click('Filters');expect(document.querySelector<HTMLElement>('.pv-condition-list')!.hidden).toBe(true);
+  click('Filters');expect(document.querySelector<HTMLElement>('.pv-filter-bar')!.hidden).toBe(true);
   click('Filters');click('Add filter');enableInlineView();
   expect(document.querySelector('.pv-draft')).toBeNull();
   expect(document.querySelector<HTMLElement>('.pv-filter-bar')!.hidden).toBe(true);
@@ -1768,11 +1769,13 @@ it.each([false,true])('saves all keys with filters, reapplies them, and keeps ed
   chooseView(id);
   expect(toggle().checked).toBe(true);
   expect((view as any).filterPaths().has('New.md')).toBe(true);
+  click('Filters');
   changeOperator(1,'is not');
   expect(profile.filter.conditions[0].operator).toBe('is');
   expect(document.querySelector('.pv-profile-select')!.textContent).toContain('(modified)');
   chooseView(id);
   expect((view as any).filterPaths().has('New.md')).toBe(true);
+  click('Filters');
   changeOperator(1,'is not');
   click('Update active profile selection');
   expect(profile.filter.conditions[0].operator).toBe('is not');
@@ -1814,6 +1817,8 @@ it('restores compound filters on open and uses live matching paths inside saved 
   document.body.appendChild(view.contentEl);
   await view.onOpen();
   expect((view as any).filterPaths()).toEqual(new Set(['Projects/One.md']));
+  expect(document.querySelector<HTMLElement>('.pv-filter-bar')!.hidden).toBe(true);
+  click('Filters');
   expect(document.querySelector('[aria-label="Match Any (OR)"]')?.getAttribute('aria-pressed')).toBe('true');
   plugin.index.update('Projects/New.md',{status:'Pending',tags:'work'});view.render();
   expect((view as any).filterPaths()).toEqual(new Set(['Projects/One.md','Projects/New.md']));
@@ -1869,7 +1874,7 @@ it('keeps temporary changes and Clear separate from the saved filter until reset
   const filter={mode:'all',conditions:[{property:'status',propertyLabel:'status',operator:'is',value:'["string","done"]',label:'Done'}]};
   plugin.prefs.profiles=[{id:'a',name:'Work',keys:['tags'],filter}];
   view.render();chooseView('profile:a');
-  changeOperator(1,'is not');
+  click('Filters');changeOperator(1,'is not');
   chooseView('all');chooseView('profile:a');
   expect((view as any).filterPaths()).toEqual(new Set(['Two.md']));
   expect(filter.conditions[0].operator).toBe('is');
@@ -1878,7 +1883,7 @@ it('keeps temporary changes and Clear separate from the saved filter until reset
   expect((view as any).filterPaths()).toBeNull();
   chooseView('profile:a');
   expect((view as any).filterPaths()).toEqual(new Set(['Projects/One.md']));
-  changeOperator(1,'is not');chooseView('all');
+  click('Filters');changeOperator(1,'is not');chooseView('all');
   await view.onClose();await view.onOpen();
   chooseView('profile:a');
   expect((view as any).filterPaths()).toEqual(new Set(['Projects/One.md']));
@@ -1893,4 +1898,40 @@ it('isolates temporary filters in the YAML and Inline built-in views',()=>{
   expect((view as any).filterPaths()).toEqual(new Set(['Projects/One.md']));
   chooseView('inline');
   expect((view as any).filterPaths()).toEqual(new Set(['Inline.md']));
+});
+
+it.each([[false,false],[false,true],[true,false],[true,true]])('restores filters behind the funnel without clearing matches (inline=%s, mobile=%s)',(inline,mobile)=>{
+  document.body.classList.toggle('is-mobile',mobile);
+  if(inline) enableInlineView();
+  const prefs=inline?plugin.prefs.inlineViews:plugin.prefs;
+  const prefix=inline?'inline:profile:':'profile:';
+  prefs.profiles=[{id:'work',name:'Work',keys:['status'],filter:{mode:'all',conditions:[
+    {property:'status',propertyLabel:'status',operator:'exists'}
+  ]}}];
+  view.render();chooseView(prefix+'work');
+  const bar=document.querySelector<HTMLElement>('.pv-filter-bar')!;
+  const funnel=document.querySelector<HTMLButtonElement>('.pv-filter-button')!;
+  const notes=document.querySelector<HTMLElement>('.pv-filter-notes')!;
+  const paths=(view as any).filterPaths();
+  expect(paths.size).toBeGreaterThan(0);
+  expect(bar.hidden).toBe(true);
+  expect(funnel.dataset.filterCount).toBe('1');
+  expect(funnel.getAttribute('aria-expanded')).toBe('false');
+  click('Filters');
+  expect(bar.hidden).toBe(false);
+  expect(funnel.getAttribute('aria-expanded')).toBe('true');
+  expect(funnel.dataset.filterCount).toBeUndefined();
+  document.querySelector<HTMLButtonElement>('.pv-filter-toggle')!.click();
+  expect(notes.hidden).toBe(false);
+  click('Toggle filter conditions');
+  expect(notes.hidden).toBe(true);
+  expect(bar.hidden).toBe(true);
+  view.render();
+  expect(bar.hidden).toBe(true);
+  expect((view as any).filterPaths()).toEqual(paths);
+  click('Filters');click('Filters');
+  expect(bar.hidden).toBe(true);
+  click('Filters');click('Clear property filter');
+  expect(funnel.dataset.filterCount).toBeUndefined();
+  expect((view as any).filterPaths()).toBeNull();
 });

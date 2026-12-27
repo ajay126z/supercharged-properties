@@ -202,7 +202,9 @@ Each row groups a property icon and name, a comparison menu, and a highlighted v
 1. Choose the **Filters** funnel icon in the toolbar to open a row directly in the sidebar. You can also right-click a value (long-press on mobile) and choose **Filter by Value** or **Exclude this Value**.
 2. Select **Choose property…**, open the comparison menu next to the property name, then choose an exact value. For text, numeric or date comparisons, enter the value and choose **Apply**. The results update as soon as the condition is complete. The last four operators below need no value.
 3. Choose **+ Add filter** for another row. The previous property is preselected so you can pick another value immediately. To filter a different property, select its name first. Both pickers search the full index for this source, including values outside the current results.
-4. Select the filter count to collapse the rows. The note count remains available, and the filter stays active.
+4. Select the filter count or the funnel to collapse the rows. The filter stays active.
+
+When you switch views or reopen a profile, the filter panel stays hidden on desktop and mobile. The funnel badge shows the number of active conditions. Select the funnel to see the conditions and matching-note count. Select it again to hide the panel and matching-note list. The summary at the bottom still shows how many notes match.
 
 | Operator | Matching notes |
 | --- | --- |

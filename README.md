@@ -49,7 +49,7 @@ Pin frequently used properties, hide distracting fields, and exclude template fo
 
 **Save filters with a view.** Combine `due is before Today` and `status is not Done` with **All (AND)**. Open **Choose properties to show**, check **Save filters with view**, and save the view as **Overdue**. Each day the view shows the notes that match that day’s rules.
 
-Each view also remembers its temporary filters while the tab is open. Switch from Reading to Projects and back to resume where you left off. Reselect the active view to restore its saved filters.
+Restored filters stay active behind the numbered funnel. Select it to show or hide the controls on desktop and mobile. Each view also remembers its temporary filters while the tab is open. Switch from Reading to Projects and back to resume where you left off. Reselect the active view to restore its saved filters.
 
 ![Choose properties and folders, save a view, and restore both selections](docs/media/02-saved-views.gif)
 

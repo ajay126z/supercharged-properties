@@ -555,7 +555,8 @@ export class PropertiesView extends ItemView {
       propertyIcon: key => this.inlineView ? 'text' : this.plugin.typeResolver.iconFor({id:key}),
       configuredType: key => this.inlineView ? 'text' : this.plugin.typeResolver.configuredTypeFor?.(key),
       change: (index, next) => this.updateCondition(index, next),
-      match: filter => this.setFilter(filter)
+      match: filter => this.setFilter(filter),
+      hideNotes: () => this.filterNoteList.hide()
     });
     const filterNotes = el(this.contentEl, 'div', 'pv-filter-notes');
     this.filterNoteList = new FilterNoteList(this.app, actionsBar, filterNotes, clearFilter, this, VIEW, () => this.plugin.prefs.showTooltips !== false);
@@ -826,7 +827,7 @@ export class PropertiesView extends ItemView {
     this.filterOwner = owner;
     this.savedFilter = saved;
     this.saveFilterChoice = undefined;
-    this.filterEditor.reset();
+    this.filterEditor.restore(this.filter);
     this.filterNoteList.reset();
     this.selectedNotes = undefined;
     this.noteAnchor = undefined;

@@ -51,6 +51,11 @@ export class FilterNoteList {
 
   reset(): void { this.open = false; this.limit = batchSize; this.panel.scrollTop = 0; }
 
+  hide(): void {
+    this.reset();
+    this.render();
+  }
+
   update(paths: ReadonlySet<string> | null, preserveOpenWhenEmpty = false): void {
     if (!paths?.size && !preserveOpenWhenEmpty) this.reset();
     this.paths = paths ?? new Set();

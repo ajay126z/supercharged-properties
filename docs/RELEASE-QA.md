@@ -229,6 +229,8 @@ Run this checklist against a build candidate before publishing. Automated checks
 
 ## Value filters and sidebar editor
 
+- Restore a saved and a temporary filter on desktop and mobile. Check that both layouts show only the numbered funnel. Toggle it with matching notes open and verify hiding the panel preserves the results.
+
 - Save a YAML and an Inline profile with **Save filters with view**. Switch away, return, and reload the plugin. Check the saved mode, relative dates, folder intersection, and edit preview scope.
 - Apply different temporary conditions in two views. Switch back and forth and verify each view keeps its own conditions and match mode. Repeat across YAML and Inline, then reopen the tab and verify only saved rules return.
 - Clear a saved filter and reselect the profile to restore it. Clear again, uncheck **Keep saved filters**, and update a subset profile. Confirm the filter stays removed. Check legacy profiles and unchecked saves.
