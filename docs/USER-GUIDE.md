@@ -4,7 +4,7 @@ Supercharged Properties displays your vault's YAML frontmatter as a tree of **pr
 
 Browsing, searching, sorting, and saving views do not modify notes. YAML edits write frontmatter; inline edits write note-body fields. Both require preview and confirmation.
 
-This guide covers **1.9.0**. See the [release notes](releases/1.9.0.md) for saved filters and temporary changes in each view. The shared YAML undo command is **Undo last property edit**. Inline-field edits use **Undo last inline property edit**.
+This guide covers **1.9.1**. See the [release notes](releases/1.9.1.md) for the numbered filter button and the new default for date comparisons. The shared YAML undo command is **Undo last property edit**. Inline-field edits use **Undo last inline property edit**.
 
 ## Contents
 
@@ -200,7 +200,7 @@ For example, with three recipes and two tasks, filter `type = recipe` to compare
 Each row groups a property icon and name, a comparison menu, and a highlighted value when needed. The funnel stays highlighted when conditions are active.
 
 1. Choose the **Filters** funnel icon in the toolbar to open a row directly in the sidebar. You can also right-click a value (long-press on mobile) and choose **Filter by Value** or **Exclude this Value**.
-2. Select **Choose property…**, open the comparison menu next to the property name, then choose an exact value. For text, numeric or date comparisons, enter the value and choose **Apply**. The results update as soon as the condition is complete. The last four operators below need no value.
+2. Select **Choose property…** and pick a property. Date and Date & time default to **is on**. Other properties start with **is**. Use the menu beside the property name to change the comparison. For text, numeric or date comparisons, enter the value and choose **Apply**. The results update as soon as the condition is complete. The last four operators below need no value.
 3. Choose **+ Add filter** for another row. The previous property is preselected so you can pick another value immediately. To filter a different property, select its name first. Both pickers search the full index for this source, including values outside the current results.
 4. Select the filter count or the funnel to collapse the rows. The filter stays active.
 
@@ -236,7 +236,9 @@ Select a property name or its highlighted value to change it. While typing, you 
 
 Choose a YAML property configured as **Date** or **Date & time**. New filters default to **is on** so you can choose a calendar date or a relative period immediately. Switch to **is** to pick an exact value already in your notes. For a fixed date, choose **Specific date** and use the calendar. Date & time also shows a time picker. Comparisons use local time to the minute, so 09:30 includes 09:30:45. Empty, missing and invalid values are skipped.
 
-For a moving date, open **Specific date** and choose a relative period.
+To find this week’s journal entries, choose a Date property such as `journal-date`, keep **is on**, open **Specific date**, choose **This week**, and select **Apply**. Existing saved comparisons stay unchanged.
+
+Available relative periods include the following.
 
 - **Today**, **Yesterday** and **Tomorrow** cover the full local day.
 - **This week**, **Last week** and **Next week** run Monday through Sunday.

@@ -6,7 +6,7 @@ Your vault already knows which books you’re reading, which projects are active
 
 Go from “show me everything marked `active`” to the notes, authors, and topics behind that value. When it’s time to make changes, review exactly which notes will change before confirming, with session undo for the last successful batch.
 
-[Get started](#get-started) · [User guide](docs/USER-GUIDE.md) · [Latest release](https://github.com/ajay126z/supercharged-properties/releases/latest) · [What’s new in 1.9.0](docs/releases/1.9.0.md)
+[Get started](#get-started) · [User guide](docs/USER-GUIDE.md) · [Latest release](https://github.com/ajay126z/supercharged-properties/releases/latest) · [What’s new in 1.9.1](docs/releases/1.9.1.md)
 
 ## Find notes without remembering filenames
 
@@ -18,7 +18,7 @@ Select the funnel icon and choose a property. Each row shows the property icon, 
 
 - **Find active or upcoming projects.** Start with `status is active`, select **+ Add filter**, choose `todo`, and keep **Any (OR)**.
 - **Narrow a rating range.** Combine `rating ≥ 4` and `rating < 5` with **All (AND)**.
-- **Catch overdue work.** Use `due is before Today`. Date and Date & time filters start with **is on**. Choose **Today** or another relative period from the **Specific date** menu. Relative dates update automatically.
+- **Find what’s due today.** New Date and Date & time filters start with **is on**. Choose **Today** from the **Specific date** menu and select **Apply**. Switch to **is before** to find overdue work.
 
 Use **contains** to find part of a title or tag. You can also exclude values and find empty or missing fields in YAML and Inline views. [Learn how to combine filters](docs/USER-GUIDE.md#combine-conditions).
 
@@ -49,7 +49,7 @@ Pin frequently used properties, hide distracting fields, and exclude template fo
 
 **Save filters with a view.** Combine `due is before Today` and `status is not Done` with **All (AND)**. Open **Choose properties to show**, check **Save filters with view**, and save the view as **Overdue**. Each day the view shows the notes that match that day’s rules.
 
-Restored filters stay active behind the numbered funnel. Select it to show or hide the controls on desktop and mobile. Each view also remembers its temporary filters while the tab is open. Switch from Reading to Projects and back to resume where you left off. Reselect the active view to restore its saved filters.
+When you switch views, the funnel badge shows how many filters are active. Select it to show or hide the controls on desktop and mobile. Each view also remembers its temporary filters while the tab is open. Switch from Reading to Projects and back to resume where you left off. Reselect the active view to restore its saved filters.
 
 ![Choose properties and folders, save a view, and restore both selections](docs/media/02-saved-views.gif)
 

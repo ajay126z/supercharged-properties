@@ -6,10 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-26
+
 ### Changed
 
 - New Date and Date & time filters default to **is on**, giving direct access to the calendar and relative dates. Existing filters keep their comparison.
-
 - Restored filters stay behind a numbered funnel on desktop and mobile. Select the funnel to show or hide the panel. Hiding the controls keeps the filters active.
 
 ## [1.9.0] - 2026-12-26
@@ -305,7 +306,8 @@ Initial public release.
 
 - Released under the MIT License. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
 
-[Unreleased]: https://github.com/ajay126z/supercharged-properties/compare/1.9.0...HEAD
+[Unreleased]: https://github.com/ajay126z/supercharged-properties/compare/1.9.1...HEAD
+[1.9.1]: https://github.com/ajay126z/supercharged-properties/releases/tag/1.9.1
 [1.9.0]: https://github.com/ajay126z/supercharged-properties/releases/tag/1.9.0
 [1.8.1]: https://github.com/ajay126z/supercharged-properties/releases/tag/1.8.1
 [1.8.0]: https://github.com/ajay126z/supercharged-properties/releases/tag/1.8.0
