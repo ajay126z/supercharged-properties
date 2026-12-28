@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: MIT
+import { reviewLayout, editDetails, reviewScope, type EditScope, reviewTabs, searchWarning, notes as noteCount, noteLabel } from './edit-review';
 import { Modal, Notice, type App } from 'obsidian';
-import { fitModalViewport } from './modal-layout';
 import type { ConversionOptions, ConversionPlan } from './inline-conversion';
-interface Options { property: string; paths: string[]; preview: (options: ConversionOptions, paths: string[]) => Promise<ConversionPlan>; apply: (plan: ConversionPlan) => Promise<void> }
+interface Options {
+  scope?: EditScope; property: string; paths: string[]; preview: (options: ConversionOptions, paths: string[]) => Promise<ConversionPlan>; apply: (plan: ConversionPlan) => Promise<void> }
 export class InlineConversionModal extends Modal {
   private dispose?: () => void;
   private revision = 0;
   constructor(app: App, private options: Options) { super(app); }
   onOpen(): void {
     this.titleEl.textContent = 'Convert to YAML property';
-    this.containerEl.classList.add('pv-note-modal-container'); this.modalEl.classList.add('pv-note-value-modal');
-    this.contentEl.classList.add('pv-edit-modal', 'pv-note-edit'); this.dispose = fitModalViewport(this.containerEl);
-    const scroll = this.contentEl.createDiv({cls: 'pv-note-edit-scroll'});
-    scroll.createEl('p', {text: `Convert all occurrences of ${this.options.property} in the selected notes. Value filters, folder filters, and excluded folders limit this list. Tree search does not limit conversion.`});
-    scroll.createEl('p', {text: 'Repeated fields become a list. Preview before confirming. Undo last property edit restores this batch until reload or another property edit. YAML formatting may change.'});
+    const {fields:scroll,dispose} = reviewLayout(this, 'arrow-right-left');
+    this.dispose = dispose;
+    reviewScope(scroll, this.options.scope, this.options.property);
+    scroll.createEl('p', {text:'Repeated inline fields become a list. Choose notes and preview before confirming.'});
     const options: ConversionOptions = {property: this.options.property, move: true, detect: false, conflict: 'skip'};
     const inputs: Array<HTMLInputElement | HTMLSelectElement> = [];
     const select = (name: string, choices: Array<[string, string]>, update: (value: string) => void) => {
@@ -42,23 +42,26 @@ export class InlineConversionModal extends Modal {
     };
     more.addEventListener('click', showNotes); showNotes();
     const preview = scroll.createDiv({cls: 'pv-edit-preview'}); preview.setAttribute('aria-live', 'polite');
+    editDetails(scroll, 'All occurrences in the selected notes are converted. Tree search does not limit conversion. Excerpts are limited to 4,000 characters.');
     const actions = this.contentEl.createDiv({cls: 'pv-edit-actions'});
     const cancel = actions.createEl('button', {text: 'Cancel'}); cancel.addEventListener('click', () => this.close());
     const inspect = actions.createEl('button', {text: 'Preview changes'}), apply = actions.createEl('button', {text: 'Confirm conversion', cls: 'mod-cta'}); apply.disabled = true;
     let plan: ConversionPlan | undefined;
-    const invalidate = () => { this.revision++; plan = undefined; apply.disabled = true; preview.replaceChildren(); };
+    const invalidate = () => { this.revision++; plan = undefined; apply.disabled = true; apply.textContent = 'Confirm conversion'; preview.replaceChildren(); };
     inspect.addEventListener('click', () => {
       const revision = ++this.revision; apply.disabled = true; inspect.disabled = true; preview.textContent = 'Reading notes…';
       void this.options.preview({...options}, [...selected]).then(result => {
         if (revision !== this.revision) return;
         plan = result; preview.replaceChildren();
-        preview.createEl('p', {text: `${result.changes.length} notes will change; ${result.skipped.length} skipped. Showing up to 50 notes; excerpts are limited to 4,000 characters.`});
+        searchWarning(preview, this.options.scope, result.changes);
+        const list = reviewTabs(preview, result.changes.length, result.skipped.map(s => s.path + ': ' + s.reason));
         for (const change of result.changes.slice(0, 50)) {
-          const row = preview.createDiv({cls: 'pv-edit-change'}); row.createEl('strong', {text: change.path});
+          const row = list.createDiv({cls: 'pv-edit-change'}); noteLabel(row, change.path);
           row.createEl('pre', {text: `YAML ${change.key}\nBefore: ${change.existed ? JSON.stringify(change.original) : '(missing)'}\nAfter: ${JSON.stringify(change.replacement)}`.slice(0, 4000)});
           row.createEl('pre', {text: result.options.move ? `Removed from body:\n${change.removed.join("\n").slice(0, 4000)}\nBody after:\n${change.afterBody.slice(0, 4000)}` : 'Inline fields kept.'});
         }
-        for (const skip of result.skipped.slice(0, 50)) preview.createEl('p', {text: `${skip.path}: ${skip.reason}`});
+        apply.textContent = 'Convert in ' + noteCount(result.changes.length);
+        if (result.changes.length > 50) list.createEl('p',{text:'Showing the first 50 changes.'});
         apply.disabled = !result.changes.length;
       }).catch(() => { if (revision === this.revision) preview.textContent = 'Could not preview conversion.'; }).finally(() => { inspect.disabled = false; });
     });

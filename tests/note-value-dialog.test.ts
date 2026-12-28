@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 vi.mock('obsidian', () => ({
-  Modal: class { containerEl = document.createElement('div'); modalEl = document.createElement('div'); titleEl = document.createElement('h1'); contentEl = document.createElement('div'); close = vi.fn(); }, Notice: class {}
+  Modal: class { containerEl = document.createElement('div'); modalEl = document.createElement('div'); titleEl = document.createElement('h1'); contentEl = document.createElement('div'); close = vi.fn(); }, setIcon:vi.fn(),Notice: class {}
 }));
 import { NoteValueModal } from '../src/note-value-dialog';
 let modal: NoteValueModal;

@@ -398,14 +398,14 @@ it('offers property-name renaming from the property row keyboard menu', () => {
   const row = document.querySelector('[aria-label="Toggle status (2)"]')!;
   row.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true }));
   (Menu as any).items.find((item: any) => item.title === 'Rename property…').run();
-  expect(plugin.renameProperty).toHaveBeenCalledWith(plugin.index.properties.get('status'));
+  expect(plugin.renameProperty).toHaveBeenCalledWith(plugin.index.properties.get('status'), expect.objectContaining({label:expect.any(String)}));
 });
 it('offers property deletion from the property row keyboard menu', () => {
   plugin.deleteProperty = vi.fn();
   const row = document.querySelector('[aria-label="Toggle status (2)"]')!;
   row.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true }));
   (Menu as any).items.find((item: any) => item.title === 'Delete property…').run();
-  expect(plugin.deleteProperty).toHaveBeenCalledWith(plugin.index.properties.get('status'));
+  expect(plugin.deleteProperty).toHaveBeenCalledWith(plugin.index.properties.get('status'), expect.objectContaining({label:expect.any(String)}));
 });
 it('offers value deletion from the value row keyboard menu', () => {
   plugin.editValue = vi.fn();
@@ -415,7 +415,7 @@ it('offers value deletion from the value row keyboard menu', () => {
   (Menu as any).items.find((item: any) => item.title === 'Delete value…').run();
   const status = plugin.index.properties.get('status');
   const done = [...status.values.values()].find((value: { label: string }) => value.label === 'Done');
-  expect(plugin.editValue).toHaveBeenCalledWith(status, done, 'delete');
+  expect(plugin.editValue).toHaveBeenCalledWith(status, done, 'delete', expect.objectContaining({label:expect.any(String)}));
 });
 it('does not offer value deletion for empty rows', () => {
   plugin.index.update('Empty.md', { blank: null }); view.render();
@@ -1170,7 +1170,7 @@ it('routes inline edits and search to inline handlers and keeps pins/hiding sepa
   const property=plugin.inline.index.properties.get('author');
   expect((view as any).queryFor(property,property)).toBe('line:("author" "::")');
   const menu=()=>document.querySelector('[aria-label="Toggle author (1)"]')!.dispatchEvent(new MouseEvent('contextmenu'));
-  menu();(Menu as any).items.find((item:any)=>item.title==='Rename property…').run();expect(plugin.editInline).toHaveBeenCalledWith(property,'rename-property');
+  menu();(Menu as any).items.find((item:any)=>item.title==='Rename property…').run();expect(plugin.editInline).toHaveBeenCalledWith(property,'rename-property',undefined,expect.objectContaining({label:expect.any(String)}));
   menu();(Menu as any).items.find((item:any)=>item.title==='Pin property').run();expect(plugin.prefs.inlineViews.pinned).toEqual(['author']);expect(plugin.prefs.pinned).toEqual([]);
   menu();(Menu as any).items.find((item:any)=>item.title==='Hide property').run();expect(plugin.prefs.inlineViews.hidden).toContain('author');expect(plugin.prefs.hidden).toBe('');
   expect(document.querySelector('[aria-label="Toggle author (1)"]')).toBeNull();
@@ -1190,7 +1190,7 @@ it('scopes inline conversion to Value and folder filters while tree search stays
   const property=(view as any).activeIndex().properties.get('author');
   (view as any).showMenu(new MouseEvent('contextmenu'),property,property);
   (Menu as any).items.find((item:any)=>item.title==='Convert to YAML property…').run();
-  expect(plugin.convertInline).toHaveBeenCalledWith(property,['Books/A.md']);
+  expect(plugin.convertInline).toHaveBeenCalledWith(property,['Books/A.md'], expect.objectContaining({label:expect.any(String)}));
 });
 
 function setFolders(folders:string[]) { (view as any).setFolders(folders); }
@@ -2026,4 +2026,22 @@ it('labels the value menu and places the destructive action last', () => {
   const items=(Menu as any).items;
   expect(items[0]).toMatchObject({title:'status = Done · 1 note', label:true});
   expect(items.at(-1)).toMatchObject({title:'Delete value…',warning:true});
+});
+
+it('distinguishes scope of a search-limited deletion from a value edit with hidden matches', () => {
+  plugin.index.update('Studio/Extra.md',{status:'Done'});
+  plugin.editValue = vi.fn(); plugin.deleteProperty = vi.fn();
+  (view as any).searchScope='note'; (view as any).query='projects'; view.render();
+  const property=plugin.index.properties.get('status');
+  const value=[...property.values.values()].find((v:any)=>v.label==='Done');
+  (view as any).showMenu(new MouseEvent('contextmenu'),property,value);
+  (Menu as any).items.find((i:any)=>i.title==='Rename value…').run();
+  const [,target,,review]=plugin.editValue.mock.calls[0];
+  expect(target.paths.size).toBe(2);
+  expect(review.visible).toEqual(new Set(['Projects/One.md']));
+  (view as any).showMenu(new MouseEvent('contextmenu'),property,property);
+  (Menu as any).items.find((i:any)=>i.title==='Delete property…').run();
+  const [deletion,scope]=plugin.deleteProperty.mock.calls[0];
+  expect(deletion.paths).toEqual(review.visible);
+  expect(scope.label).toContain('Search results');
 });

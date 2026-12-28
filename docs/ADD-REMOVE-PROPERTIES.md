@@ -69,3 +69,5 @@ Plugin settings provide **Include subfolders by default** (on), **Default when a
 The modal keeps its footer above the mobile keyboard. Native suggestions support keyboard navigation and Escape. **Ctrl/Cmd+Enter** triggers the current primary action. Enter in the last valid value field adds a row when a suggestion is not being selected. Validation focuses the first invalid field.
 
 In Remove, **Select all** selects eligible properties (or **Select shown** while filtering). **Select none** clears every selection, including properties hidden by the filter.
+
+The review screen shows the batch scope, **Changes** and **Skipped**. A note can appear in both when only some of its properties can change. The Undo button on the completion screen belongs to that batch and cannot undo a later edit.

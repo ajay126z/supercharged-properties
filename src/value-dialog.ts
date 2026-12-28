@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Supercharged Properties: confirmation dialog for bulk value edits.
 
+import { reviewLayout, editDetails, reviewScope, type EditScope, reviewChanges, currentField, warning } from './edit-review';
 import { Modal, Notice, type App } from 'obsidian';
 import type { ValueEditMode, ValueEditRequest } from './value-operations';
 import type { ValueEditPreview } from './value-editor';
 
 export interface ValueDialogOptions {
+  scope?: EditScope;
   readonly request: ValueEditRequest;
   readonly siblings: string[];
   readonly preview: (request: ValueEditRequest) => ValueEditPreview;
@@ -13,6 +15,8 @@ export interface ValueDialogOptions {
 }
 
 export class ValueEditModal extends Modal {
+  private fields!: HTMLElement;
+  private dispose?: () => void;
   private request: ValueEditRequest;
   private input: HTMLInputElement | undefined;
   private select: HTMLSelectElement | undefined;
@@ -29,14 +33,17 @@ export class ValueEditModal extends Modal {
 
   onOpen(): void {
     this.titleEl.textContent = titleFor(this.request.mode);
-    this.contentEl.classList.add('pv-edit-modal');
-    el(this.contentEl, 'p', 'pv-edit-meta', `${this.request.property}: ${this.request.value}`);
+    const layout = reviewLayout(this, this.request.mode === 'delete' ? 'trash-2' : this.request.mode === 'merge' ? 'merge' : 'pencil');
+    this.dispose = layout.dispose;
+    const content = layout.fields;
+    reviewScope(content, this.options.scope, this.request.property);
+    this.fields = currentField(content, 'Current value', this.request.value);
     if (this.request.mode === 'rename') {
       this.field('New value', this.request.value, value => {
         this.request = { ...this.request, replacement: value };
       });
     } else if (this.request.mode === 'merge') {
-      const label = el(this.contentEl, 'label', 'pv-edit-field');
+      const label = el(this.fields, 'label', 'pv-edit-field');
       el(label, 'span', 'pv-edit-field-label', 'Merge into');
       this.select = el(label, 'select', 'pv-edit-select');
       this.select.setAttribute('aria-label', 'Merge into value');
@@ -51,17 +58,17 @@ export class ValueEditModal extends Modal {
         this.updatePreview();
       });
     } else if (this.request.mode === 'wikilink') {
-      el(this.contentEl, 'p', 'pv-edit-hint', `Every matching note will use ${`[[${this.request.value}]]`}.`);
+      el(content, 'p', 'pv-edit-hint', `Every matching note will use ${`[[${this.request.value}]]`}.`);
     } else if (this.request.mode === 'delete') {
-      el(this.contentEl, 'p', 'pv-edit-hint', 'Matching values are removed from eligible notes. If the value is the entire property value, the property key is removed. Empty and object values do not offer deletion.');
+      warning(content, 'Matching values will be removed. If the value is the entire property, its key will also be removed.', true);
     } else {
       this.field('Delimiter', this.request.delimiter ?? ',', value => {
         this.request = { ...this.request, delimiter: value };
       }, 'Split the current text into a list. Each trimmed part becomes an item.');
     }
-    el(this.contentEl, 'p', 'pv-edit-hint', 'Edits affect matching values in included folders across the vault, including notes hidden by search filters. Excluded folders are skipped. Undo is available for the last batch until the plugin reloads. Applying another batch replaces that undo. YAML formatting may change.');
-    this.previewEl = el(this.contentEl, 'div', 'pv-edit-preview');
+    this.previewEl = el(content, 'div', 'pv-edit-preview');
     this.previewEl.setAttribute('aria-live', 'polite');
+    editDetails(content, 'Matching values in the current folder and value filters are included. Tree search does not restrict this edit. Excluded folders are skipped.');
     const actions = el(this.contentEl, 'div', 'pv-edit-actions');
     const cancel = el(actions, 'button', '', 'Cancel');
     cancel.type = 'button';
@@ -75,11 +82,12 @@ export class ValueEditModal extends Modal {
 
   onClose(): void {
     window.clearTimeout(this.timer);
+    this.dispose?.();
     this.contentEl.replaceChildren();
   }
 
   private field(labelText: string, value: string, update: (value: string) => void, hint?: string): void {
-    const label = el(this.contentEl, 'label', 'pv-edit-field');
+    const label = el(this.fields, 'label', 'pv-edit-field');
     el(label, 'span', 'pv-edit-field-label', labelText);
     this.input = el(label, 'input', 'pv-edit-input');
     this.input.type = 'text';
@@ -89,11 +97,13 @@ export class ValueEditModal extends Modal {
       update(this.input!.value);
       this.schedulePreview();
     });
-    if (hint) el(this.contentEl, 'p', 'pv-edit-hint', hint);
+    if (hint) el(this.fields, 'p', 'pv-edit-hint', hint);
   }
 
   private schedulePreview(): void {
     this.applyButton.disabled = true;
+    this.displayed = undefined;
+    this.previewEl.textContent = 'Updating preview…';
     window.clearTimeout(this.timer);
     this.timer = window.setTimeout(() => this.updatePreview(), 120);
   }
@@ -105,7 +115,7 @@ export class ValueEditModal extends Modal {
   }
 
   private applyLabel(total: number): string {
-    const verb = this.request.mode === 'delete' ? 'Delete from' : 'Apply to';
+    const verb = this.request.mode === 'delete' ? 'Delete from' : this.request.mode === 'merge' ? 'Merge in' : 'Apply to';
     return `${verb} ${total} note${total === 1 ? '' : 's'}`;
   }
 
@@ -120,15 +130,7 @@ export class ValueEditModal extends Modal {
     this.displayed = preview;
     this.applyButton.textContent = this.applyLabel(preview.total);
     this.applyButton.disabled = this.busy || preview.total === 0;
-    el(this.previewEl, 'p', 'pv-edit-count', preview.total
-      ? `${preview.total} note${preview.total === 1 ? '' : 's'} will change.`
-      : 'No notes will change.');
-    for (const change of preview.changes) {
-      const row = el(this.previewEl, 'div', 'pv-edit-change');
-      el(row, 'span', 'pv-edit-path', change.path);
-      el(row, 'span', 'pv-edit-values', `${change.before} → ${change.after}`);
-    }
-
+    reviewChanges(this.previewEl, preview, this.options.scope);
   }
 
   private async submit(): Promise<void> {

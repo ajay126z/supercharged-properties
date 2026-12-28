@@ -26,7 +26,9 @@ import { propertyQuery } from './search';
 import { copyFilter, sameFilter } from './saved-filter';
 import { loadProfiles, loadPinOverrides, loadViewState, sameKeys, PropertyProfile, PropertyViewState } from './profiles';
 import { PropertyTypeResolver, supportsTextSplit, noteEditType } from './property-types';
-import { ValueEditor, type ValueEditPreview, type ValueEditResult } from './value-editor';
+import { editNotice, type BatchHistory } from './edit-notice';
+import type { EditScope } from './edit-review';
+import { ValueEditor, type ValueEditPreview, type ValueEditFailure } from './value-editor';
 import { PropertyRenameModal } from './property-rename-dialog';
 import { PropertyDeleteModal } from './property-delete-dialog';
 import { includeRenamedProperty } from './property-rename';
@@ -69,6 +71,7 @@ export default class SuperchargedPropertiesPlugin extends Plugin {
   private rebuildTimer: number | undefined;
   private saveQueue: Promise<void> = Promise.resolve();
 
+  private editsClosed = false;
   async onload(): Promise<void> {
     const loaded: unknown = await this.loadData();
     const saved = loaded && typeof loaded === 'object' && !Array.isArray(loaded) ? loaded as Record<string, unknown> : {};
@@ -119,7 +122,7 @@ export default class SuperchargedPropertiesPlugin extends Plugin {
     });
     this.addCommand({ id: 'undo-inline-edit', name: 'Undo last inline property edit', checkCallback: checking => {
       if (!this.inlineEditor.canUndo()) return false;
-      if (!checking) void this.inlineEditor.undo().then(result => { new Notice(`Restored ${result.updated} notes; skipped ${result.skipped}; ${result.failed} failed.`); this.rebuild(true); });
+      if (!checking) void this.undoInlineEdit();
       return true;
     } });
     registerBulkMenus(this, (mode, targets) => this.openBulkProperties(mode, recursive => resolveSelectionScope(targets, recursive, path => this.includesPath(path))));
@@ -157,7 +160,7 @@ export default class SuperchargedPropertiesPlugin extends Plugin {
         this.refresh();
       } else this.scheduleRebuild();
     }));
-    this.register(() => { this.inline.setEnabled(false, false); window.clearTimeout(this.timer); window.clearTimeout(this.rebuildTimer); });
+    this.register(() => { this.editsClosed = true; this.inline.setEnabled(false, false); window.clearTimeout(this.timer); window.clearTimeout(this.rebuildTimer); });
     this.explorerCounts = new ExplorerCounts(this.app, () => this.explorerCountsSettings(), {
       isExcluded: path => !this.includesPath(path),
       showTooltips: () => this.prefs.showTooltips,
@@ -244,18 +247,47 @@ export default class SuperchargedPropertiesPlugin extends Plugin {
     return this.saveQueue;
   }
 
-  async applyValueEdit(preview: ValueEditPreview, verb = 'Updated'): Promise<void> {
-    const result: ValueEditResult = await this.valueEditor.apply(preview);
-    new Notice(`${verb} ${result.updated} notes; skipped ${result.unchanged} changed notes; ${result.failures.length} failed. Undo last property edit is available in the command palette.`, 10000);
-    for (const failure of result.failures) new Notice(`${failure.path}: ${failure.message}`, 10000);
+  private undoAction(editor: BatchHistory): () => Promise<void> {
+    const revision = editor.revision;
+    return async () => {
+      if (this.editsClosed || revision !== editor.revision || !editor.canUndo()) {
+        throw new Error('Undo is no longer available for this batch.');
+      }
+      if (editor === this.inlineEditor) await this.undoInlineEdit();
+      else await this.undoValueEdit();
+    };
+  }
+
+  private async undoInlineEdit(): Promise<void> {
+    const result = await this.inlineEditor.undo();
+    editNotice(this.app, {verb:'Restored', updated:result.updated, skipped:result.skipped, failed:result.failed, details:[]});
+    this.rebuild(true);
+  }
+
+  async applyValueEdit(preview: ValueEditPreview, verb = 'Updated', conflicts: ValueEditFailure[] = [], matched = 0): Promise<number> {
+    const drift: string[] = [];
+    const result = await this.valueEditor.apply(preview, drift);
+    const details = [
+      ...conflicts.map(c => c.path + ': ' + c.message),
+      ...drift.map(path => path + ': Changed or no longer eligible since preview.'),
+      ...result.failures.map(c => c.path + ': ' + c.message)
+    ];
+    if (matched) details.unshift(matched + ' already matched.');
+    const sample = preview.changes[0];
+    const same = sample && preview.changes.every(c => c.before === sample.before && c.after === sample.after && c.key === sample.key);
+    const summary = same && result.updated && !sample.targetKey && !sample.remove
+      ? sample.key + ' · ' + sample.before + ' → ' + sample.after : undefined;
+    editNotice(this.app, {verb, updated:result.updated, skipped:conflicts.length + result.unchanged,
+      failed:result.failures.length, details, summary:details[0] ?? summary}, result.updated ? this.undoAction(this.valueEditor) : undefined);
     this.rebuild();
+    return result.updated;
   }
 
   async undoValueEdit(): Promise<void> {
     const result = await this.valueEditor.undo();
-    new Notice(`Restored ${result.restored} notes; skipped ${result.skipped} later edits; ${result.failures.length} failed.`, 10000);
-    for (const failure of result.failures) new Notice(`${failure.path}: ${failure.message}`, 10000);
-    this.rebuild();
+    editNotice(this.app, {verb:'Restored', updated:result.restored, skipped:result.skipped, failed:result.failures.length,
+      details:result.failures.map(f => f.path + ': ' + f.message)});
+    this.rebuild(true);
   }
 
   openBulkProperties(mode:'add'|'remove', scope:(recursive:boolean)=>BulkScope):void {
@@ -263,32 +295,48 @@ export default class SuperchargedPropertiesPlugin extends Plugin {
     const frontmatter=(path:string)=>{const file=fileAt(path);if(!file)return undefined;const cache=this.app.metadataCache.getFileCache(file);return cache?cache.frontmatter??{}:undefined;};
     const configuredType=(key:string)=>this.typeResolver.configuredTypeFor(key);
     const service=new BulkPropertiesService({eligible:path=>!!fileAt(path)&&this.includesPath(path),frontmatter,configuredType,process:async(path,update)=>{const file=fileAt(path);if(!file)throw new Error('Note not found.');await this.app.fileManager.processFrontMatter(file,update);}},this.valueEditor);
+    let revision: number | undefined;
+    const canUndo = () => !this.editsClosed && revision === this.valueEditor.revision && this.valueEditor.canUndo();
     new BulkPropertiesModal(this.app,{mode,settings:this.prefs,scope,
       catalog:paths=>propertyCatalog(this.index,paths,key=>configuredType(key)?noteEditType({id:fold(key)},this.typeResolver):undefined,frontmatter),
-      values:(key,paths)=>valueSuggestions(this.index,key,paths),preview:(paths,request)=>service.preview(paths,request),apply:(plan,progress)=>service.apply(plan,progress),
-      undo:()=>this.valueEditor.undo(),canUndo:()=>this.valueEditor.canUndo()
+      values:(key,paths)=>valueSuggestions(this.index,key,paths),preview:(paths,request)=>service.preview(paths,request),apply:async (plan,progress)=>{
+        const results = await service.apply(plan,progress);
+        if (results.some(note => note.changes.length)) revision = this.valueEditor.revision;
+        return results;
+      },
+      undo:()=>{
+        if (!canUndo()) return Promise.reject(new Error('Undo is no longer available for this batch.'));
+        return this.valueEditor.undo();
+      },canUndo
     }).open();
   }
 
-  convertInline(property: PropertyNode, paths: string[]): void {
-    new InlineConversionModal(this.app, {property: property.label, paths,
+  convertInline(property: PropertyNode, paths: string[], scope?: EditScope): void {
+    new InlineConversionModal(this.app, {property: property.label, paths, scope,
       preview: (options, selected) => this.inlineConverter.preview(options, selected),
       apply: async plan => {
-        const result = await this.inlineConverter.apply(plan);
-        new Notice(`Converted ${result.updated} notes; skipped ${result.skipped}; ${result.failures.length} failed.${result.failures.length ? ' '+result.failures.join('\n') : ''}`);
+        const previous = this.valueEditor.revision;
+        const drift: string[] = [];
+        const result = await this.inlineConverter.apply(plan, drift);
+        const details = [...plan.skipped.map(c => c.path + ': ' + c.reason), ...drift, ...result.failures];
+        editNotice(this.app, {verb:'Converted',updated:result.updated,skipped:plan.skipped.length + result.skipped,
+          failed:result.failures.length,details,summary:details[0]}, previous !== this.valueEditor.revision ? this.undoAction(this.valueEditor) : undefined);
         this.rebuild(true);
       }
     }).open();
   }
 
-  editInline(property: PropertyNode, mode: InlineEdit['mode'], value?: ValueNode): void {
+  editInline(property: PropertyNode, mode: InlineEdit['mode'], value?: ValueNode, scope?: EditScope): void {
     const selected = value ? [(JSON.parse(value.id) as string[])[0] === 'empty' ? '' : value.label] : [];
     new InlineEditModal(this.app, {
+      scope,
       edit: { property: property.label, mode, replacement: mode === 'rename-property' ? property.label : selected[0] ?? '', values: selected },
       values: [...property.values.values()].sort((a,b) => natural(a.label,b.label)),
       preview: edit => this.inlineEditor.preview(edit, property.paths),
       apply: async plan => {
-        const result = await this.inlineEditor.apply(plan);
+        const details = plan.skipped.map(c => c.path + ': ' + c.reason);
+        const result = await this.inlineEditor.apply(plan, details);
+        const undo = this.undoAction(this.inlineEditor);
         if (result.updated && mode === 'rename-property') {
           const state = this.prefs.inlineViews;
           const prefs = { scope: state.scope, profiles: state.profiles, pinned: state.pinned ?? [], hidden: state.hidden ?? '', expanded: [], manualOrder: state.manualOrder, customOrder: state.customOrder, customPinOverrides: state.customPinOverrides };
@@ -296,38 +344,33 @@ export default class SuperchargedPropertiesPlugin extends Plugin {
           Object.assign(state, { scope: prefs.scope, pinned: prefs.pinned, hidden: prefs.hidden });
           await this.save();
         }
-        new Notice(`Updated ${result.updated} notes; skipped ${result.skipped}; ${result.failed} failed. Use Undo last inline property edit to restore the last batch.`, 10000);
+        editNotice(this.app,{verb:'Updated',updated:result.updated,skipped:plan.skipped.length + result.skipped,
+          failed:result.failed,details,summary:details[0]},result.updated ? undo : undefined);
         this.rebuild(true);
       }
     }).open();
   }
 
-  renameProperty(property: PropertyNode): void {
+  renameProperty(property: PropertyNode, scope?: EditScope): void {
     new PropertyRenameModal(this.app, {
-      property: property.label,
+      property: property.label, scope,
       preview: target => this.valueEditor.previewPropertyRename(property.id, target, property.paths),
       apply: async preview => {
-        const result = await this.valueEditor.apply(preview);
-        if (result.updated) {
+        const updated = await this.applyValueEdit(preview, 'Renamed in', preview.conflicts);
+        if (updated) {
           includeRenamedProperty(this.prefs, preview.source, preview.target);
           await this.save();
         }
-        new Notice(`Renamed in ${result.updated} notes; skipped ${preview.conflicts.length + result.unchanged}; ${result.failures.length} failed. Use Undo last property edit to restore the last batch.`, 10000);
-        for (const failure of result.failures) new Notice(`${failure.path}: ${failure.message}`, 10000);
-        this.rebuild();
       }
     }).open();
   }
 
-  deleteProperty(property: PropertyNode): void {
+  deleteProperty(property: PropertyNode, scope?: EditScope): void {
     new PropertyDeleteModal(this.app, {
-      property: property.label,
+      property: property.label, scope,
       preview: () => this.valueEditor.previewPropertyDelete(property.id, property.paths),
       apply: async preview => {
-        const result = await this.valueEditor.apply(preview);
-        new Notice(`Deleted ${property.label} from ${result.updated} notes; skipped ${preview.conflicts.length + result.unchanged}; ${result.failures.length} failed. Use Undo last property edit to restore the last batch.`, 10000);
-        for (const failure of result.failures) new Notice(`${failure.path}: ${failure.message}`, 10000);
-        this.rebuild();
+        await this.applyValueEdit(preview, 'Deleted ' + property.label + ' from', preview.conflicts);
         // Retain view references so undo (or a recreated property) restores visibility.
       }
     }).open();
@@ -347,33 +390,34 @@ export default class SuperchargedPropertiesPlugin extends Plugin {
       } else if (!noteEditError({ type, mode: 'set', value }, property.id)) values.push(value);
     }
     values.sort((a, b) => natural(String(a), String(b)));
+    const common = type === 'list' ? undefined :
+      [...property.values.values()].find(value => selected.every(path => value.paths.has(path)));
+    const selection = selected.length + (selected.length === 1 ? ' selected note' : ' selected notes');
     new NoteValueModal(this.app, {
       property: property.label,
       count: selected.length,
+      scope: {label:common ? selection + ' · ' + common.paths.size + ' with ' + common.label : selection},
       type,
       values,
       preview: edit => this.valueEditor.previewNoteEdit(property.id, edit, selected),
       apply: async preview => {
         // Refresh configured types before the write as the dialog may have remained open.
         await this.typeResolver.load();
-        const result = await this.valueEditor.apply(preview);
         const action = preview.changes.some(change => change.remove) ? 'Removed property from' : 'Updated';
-        new Notice(`${action} ${result.updated} notes; ${preview.unchanged} already matched; skipped ${preview.conflicts.length + result.unchanged}; ${result.failures.length} failed. Undo last property edit is available for successful changes.`, 10000);
-        for (const failure of result.failures) new Notice(`${failure.path}: ${failure.message}`, 10000);
-        this.rebuild();
+        await this.applyValueEdit(preview, action, preview.conflicts, preview.unchanged);
         complete();
       }
     }).open();
   }
 
-  editValue(property: PropertyNode, node: ValueNode, mode: ValueEditMode): void {
+  editValue(property: PropertyNode, node: ValueNode, mode: ValueEditMode, scope?: EditScope): void {
     const [kind] = JSON.parse(node.id) as [PropertyValueKind, string];
     if (mode === 'split' && (kind !== 'string' || !supportsTextSplit(property, this.typeResolver))) return;
     const request: ValueEditRequest = { property: property.id, kind, value: node.label, mode, replacement: node.label };
     const siblings = [...property.values.values()].filter(value => value !== node && (JSON.parse(value.id) as string[])[0] === kind).map(value => value.label);
     new ValueEditModal(this.app, {
       request: mode === 'merge' ? { ...request, replacement: siblings[0] } : request,
-      siblings,
+      siblings, scope,
       preview: edit => edit.mode === 'split' && !supportsTextSplit(property, this.typeResolver)
         ? { total: 0, changes: [] } : this.valueEditor.preview(edit, node.paths),
       apply: preview => {
@@ -1603,6 +1647,10 @@ export class PropertiesView extends ItemView {
     const kind = node === property ? undefined : (JSON.parse(node.id) as [PropertyValueKind, string])[0];
     const label = node === property ? property.label : `${property.label} = ${node.label}`;
     const count = (n: number) => `${n} ${n === 1 ? 'note' : 'notes'}`;
+    const search = this.input.value.trim() || this.query;
+    const included = [this.folders.join(', '), this.filter ? 'Filtered notes' : ''].filter(Boolean).join(' · ') || 'All included folders';
+    const review: EditScope = {label:included, search, visible:matches};
+    const narrowed: EditScope = {label:search ? 'Search results · ' + search : included, search, visible:matches};
     const scope = matches.size === node.paths.size ? count(matches.size)
       : `${matches.size} shown of ${count(node.paths.size)}`;
     menu.addItem(item => item.setTitle(`${label} · ${scope}`).setIsLabel(true));
@@ -1629,7 +1677,7 @@ export class PropertiesView extends ItemView {
           menu.addItem(item => item.setTitle(title).setIcon(icon).setDisabled(disabled).onClick(() => this.reorderProperty(property.id, action)));
         }
       }
-      menu.addItem(item => item.setTitle('Rename property…').setIcon('pencil').onClick(() => this.inlineView ? this.plugin.editInline(property, 'rename-property') : this.plugin.renameProperty(property)));
+      menu.addItem(item => item.setTitle('Rename property…').setIcon('pencil').onClick(() => this.inlineView ? this.plugin.editInline(property, 'rename-property', undefined, review) : this.plugin.renameProperty(property, review)));
       const pinned = this.effectivePins().has(property.id);
       menu.addItem(item => item.setTitle(pinned ? 'Unpin property' : 'Pin property').setIcon('pin').onClick(() => {
         this.togglePin(property.id);
@@ -1642,11 +1690,11 @@ export class PropertiesView extends ItemView {
     }
     if (this.inlineView) menu.addItem(item => item.setTitle('Convert to YAML property…').setIcon('arrow-right-left').onClick(() => {
       const paths = [...node.paths];
-      this.plugin.convertInline(property, paths.sort(natural));
+      this.plugin.convertInline(property, paths.sort(natural), review);
     }));
-    if (this.inlineView) menu.addItem(item => item.setTitle(node === property ? 'Replace selected values…' : 'Rename value…').setIcon('pencil').onClick(() => this.plugin.editInline(property, 'replace-values', node === property ? undefined : node)));
+    if (this.inlineView) menu.addItem(item => item.setTitle(node === property ? 'Replace selected values…' : 'Rename value…').setIcon('pencil').onClick(() => this.plugin.editInline(property, 'replace-values', node === property ? undefined : node, {...review,visible:this.searchMatchingPaths(property,property)})));
     if (node !== property) {
-      const addEdit = (title: string, mode: ValueEditMode, icon = 'pencil') => menu.addItem(item => item.setTitle(title).setIcon(icon).onClick(() => this.plugin.editValue(property, node, mode)));
+      const addEdit = (title: string, mode: ValueEditMode, icon = 'pencil') => menu.addItem(item => item.setTitle(title).setIcon(icon).onClick(() => this.plugin.editValue(property, node, mode, review)));
       if (!this.inlineView && kind !== 'empty') {
         addEdit('Rename value…', 'rename');
         if ([...property.values.values()].some(value => value !== node && (JSON.parse(value.id) as string[])[0] === kind)) addEdit('Merge value…', 'merge', 'merge');
@@ -1663,7 +1711,7 @@ export class PropertiesView extends ItemView {
         menu.addItem(item => item.setTitle(`${title} ${count(matches.size)}…`)
           .setIcon(mode === 'add' ? 'list-plus' : 'list-minus').onClick(() => {
             const paths = [...matches];
-            this.plugin.openBulkProperties(mode, () => resolveTreeScope(this.app.vault, paths, label,
+            this.plugin.openBulkProperties(mode, () => resolveTreeScope(this.app.vault, paths, label + ' · ' + narrowed.label,
               path => this.plugin.includesPath(path), node === property));
           }));
       }
@@ -1671,11 +1719,11 @@ export class PropertiesView extends ItemView {
     if (node === property) {
       menu.addSeparator();
       menu.addItem(item => item.setTitle('Delete property…').setIcon('trash-2').setWarning(true).onClick(() =>
-        this.inlineView ? this.plugin.editInline(property, 'delete-property') : this.plugin.deleteProperty({ ...property, paths: matches })));
+        this.inlineView ? this.plugin.editInline(property, 'delete-property', undefined, review) : this.plugin.deleteProperty({ ...property, paths: matches }, narrowed)));
     } else if (!this.inlineView && kind !== 'empty') {
       menu.addSeparator();
       menu.addItem(item => item.setTitle('Delete value…').setIcon('trash-2').setWarning(true).onClick(() =>
-        this.plugin.editValue(property, node, 'delete')));
+        this.plugin.editValue(property, node, 'delete', review)));
     }
     menu.showAtMouseEvent(event);
   }

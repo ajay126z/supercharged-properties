@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import {expect,it,vi} from 'vitest';
-vi.mock('obsidian',()=>({Modal:class{titleEl=document.createElement('h1');contentEl=document.createElement('div');containerEl=document.createElement('div');modalEl=document.createElement('div');close=vi.fn();},Notice:class{}}));
+vi.mock('obsidian',()=>({Modal:class{titleEl=document.createElement('h1');contentEl=document.createElement('div');containerEl=document.createElement('div');modalEl=document.createElement('div');close=vi.fn();},setIcon:vi.fn(),Notice:class{}}));
 import {InlineConversionModal} from '../src/inline-conversion-dialog';
 const changes=[{path:'A.md',key:'author',existed:false,replacement:'AJ',body:'author:: AJ',afterBody:'',removed:['author:: AJ']}];
 function setup(preview=vi.fn(async(options:any,paths:any)=>({options,changes,skipped:[]}))) {
  const apply=vi.fn().mockResolvedValue(undefined),modal=new InlineConversionModal({} as any,{property:'author',paths:['A.md','B.md'],preview,apply});modal.onOpen();
- const button=(text:string)=>[...modal.contentEl.querySelectorAll('button')].find(b=>b.textContent===text)!;
+ const button=(text:string)=>[...modal.contentEl.querySelectorAll('button')].find(b=>b.textContent===text || (text==='Confirm conversion' && b.textContent?.startsWith('Convert in ')))!;
  return {modal,preview,apply,button};
 }
 it('defaults to Move, literal text and Skip; allows note selection and requires a fresh preview',async()=>{

@@ -4,7 +4,7 @@
 
 Your vault already knows which books you’re reading, which projects are active, and which notes belong to a topic. Supercharged Properties makes that information easy to explore: browse **properties → values → notes**, save views for different kinds of work, and clean up inconsistent metadata across many notes at once.
 
-Go from “show me everything marked `active`” to the notes, authors, and topics behind that value. When it’s time to make changes, review exactly which notes will change before confirming, with session undo for the last successful batch.
+Go from “show me everything marked `active`” to the notes, authors, and topics behind that value. When it’s time to make changes, review exactly which notes will change before confirming. If you need to reverse the batch, choose **Undo** directly from the result notification. **View details** explains skipped notes and failures.
 
 [Get started](#get-started) · [User guide](docs/USER-GUIDE.md) · [Latest release](https://github.com/ajay126z/supercharged-properties/releases/latest) · [What’s new in 1.9.1](docs/releases/1.9.1.md)
 

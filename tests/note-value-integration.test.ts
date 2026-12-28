@@ -1,7 +1,14 @@
+// @vitest-environment jsdom
 import { expect, it, vi } from 'vitest';
 vi.mock('obsidian', () => ({
   AbstractInputSuggest: class {close(){}}, TFolder: class {},
-  FuzzySuggestModal: class {}, Plugin: class {}, ItemView: class {}, PluginSettingTab: class {}, Modal: class {}, Notice: class {}, TFile: class {} }));
+  FuzzySuggestModal: class {}, Plugin: class {}, ItemView: class {}, PluginSettingTab: class {}, Modal: class {}, Notice: class {
+    el = document.createElement('div');
+    constructor(content: string | DocumentFragment) {
+      this.el.append(content); document.body.append(this.el);
+    }
+    hide() { this.el.remove(); }
+  }, TFile: class {} }));
 const dialog = vi.hoisted(() => ({ options: undefined as any }));
 vi.mock('../src/note-value-dialog', () => ({ NoteValueModal: class {
   constructor(_app: unknown, options: unknown) { dialog.options = options; }
@@ -39,4 +46,50 @@ it('wires only the selected property and paths into the dialog, type recheck and
   load.mockImplementationOnce(async () => { text = false; });
   await dialog.options.apply(stale);
   expect(data['a.md'].status).toBe('active');
+});
+
+it('binds notification Undo to the exact batch, including replacements by external edits', async () => {
+  document.body.replaceChildren();
+  const file = Object.assign(new TFile(), {path:'A.md'});
+  const fm = {status:'draft'};
+  const app = {
+    vault:{getAbstractFileByPath:()=>file},
+    metadataCache:{getFileCache:()=>({frontmatter:fm})},
+    fileManager:{processFrontMatter:async (_file:unknown, update:(value:unknown)=>void)=>update(fm)}
+  };
+  const plugin = new Plugin({} as any, {} as any);
+  const editor = new ValueEditor(app as any);
+  Object.assign(plugin, {app, valueEditor:editor, rebuild:vi.fn()});
+  const apply = (text:string) => plugin.applyValueEdit(editor.previewNoteValue('status', text, ['A.md']));
+  const undo = () => [...document.querySelectorAll<HTMLButtonElement>('.pv-notice-undo')].at(-1)!;
+  await apply('active');
+  const first = undo();
+  await apply('closed');
+  first.click();
+  await vi.waitFor(()=>expect(document.body.textContent).toContain('no longer available'));
+  expect(fm.status).toBe('closed');
+  undo().click();
+  await vi.waitFor(()=>expect(fm.status).toBe('active'));
+  await apply('archived');
+  const obsolete=undo();
+  const external = vi.fn(async()=>({restored:1, skipped:0, failures:[]}));
+  editor.rememberUndo(external);
+  obsolete.click();
+  await Promise.resolve();
+  expect(external).not.toHaveBeenCalled();
+  await editor.undo();
+  expect(external).toHaveBeenCalledOnce();
+});
+
+it('reports drift without offering Undo for a zero-write batch', async () => {
+  document.body.replaceChildren();
+  const plugin=new Plugin({} as any,{} as any);
+  const valueEditor={apply: async (_:unknown, drift:string[])=>{
+    drift.push('Changed.md'); return {updated:0,unchanged:1,failures:[]};
+  }};
+  Object.assign(plugin,{valueEditor,app:{},rebuild:vi.fn()});
+  await plugin.applyValueEdit({changes:[],total:0});
+  expect(document.body.textContent).toContain('Changed.md');
+  expect(document.body.textContent).toContain('View details');
+  expect(document.querySelector('.pv-notice-undo')).toBeNull();
 });

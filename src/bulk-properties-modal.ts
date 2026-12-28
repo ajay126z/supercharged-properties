@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { Modal, Menu, Notice, setIcon, type App } from 'obsidian';
+import { reviewTabs, noteLabel, reviewScope, warning } from './edit-review';
 import { fold, natural } from './index';
 import { fitModalViewport } from './modal-layout';
 import { validateRows, parseValue, type AddRow, type ExistsMode, type BulkSettings, type NoteResult } from './bulk-properties';
@@ -350,6 +351,8 @@ export class BulkPropertiesModal extends Modal {
     }
     private previewView(): void {
         const plan = this.plan!, changed = plan.notes.filter(n => n.changes.length);
+        reviewScope(this.body, {label:this.bulkScope.label});
+        if (plan.mode === 'remove' && changed.length) warning(this.body, 'Remove the selected properties and their values. The notes themselves will remain.', true);
         const summary = this.body.createDiv({ cls: 'pv-bulk-summary' });
         for (const key of plan.keys) {
             const changes = plan.notes.flatMap(n => n.changes).filter(c => fold(c.key) === fold(key));
@@ -372,33 +375,28 @@ export class BulkPropertiesModal extends Modal {
         }
         if (changed.length > 200)
             this.body.createEl('p', { text: `This changes ${changed.length} notes. You can undo the last batch until the plugin reloads.` });
-        const list = this.body.createDiv();
+        const issues = plan.notes.filter(n => n.error || n.skipped.length);
+        const panel = reviewTabs(this.body, changed.length, issues.map(n =>
+            n.path + ': ' + (n.error ?? n.skipped.map(s => s.key + ' — ' + s.reason.replace(/-/g,' ')).join(', '))));
+        const list = panel.createDiv();
         let shown = 0;
-        const remaining = this.body.createEl('p', { cls: 'pv-edit-hint' });
-        const more = this.button(this.body, 'Show more', () => show());
+        const remaining = panel.createEl('p', { cls: 'pv-edit-hint' });
+        const more = this.button(panel, 'Show more', () => show());
         const show = () => { for (const note of changed.slice(shown, shown + 20)) {
-            const entry = list.createDiv({ cls: 'pv-edit-change' }), slash = note.path.lastIndexOf('/');
-            entry.createEl('strong', { text: note.path.slice(slash + 1).replace(/\.md$/i, '') });
-            entry.createEl('small', { text: slash < 0 ? '' : note.path.slice(0, slash) });
+            const entry = list.createDiv({ cls: 'pv-edit-change' });
+            noteLabel(entry, note.path);
             for (const c of note.changes) {
                 if (c.existed)
-                    entry.createDiv({ cls: 'pv-bulk-diff-remove', text: c.action === 'remove' ? `− ${c.key}` : `− ${c.key}: ${displayValue(c.before)}` });
+                    entry.createDiv({ cls: 'pv-bulk-diff-remove', text: `− ${c.key}: ${displayValue(c.before)}` });
                 if (c.action !== 'remove')
                     entry.createDiv({ cls: 'pv-bulk-diff-add', text: `+ ${c.key}: ${displayValue(c.after)}` });
             }
         } shown = Math.min(shown + 20, changed.length); more.hidden = shown >= changed.length; remaining.textContent = shown < changed.length ? `and ${changed.length - shown} more notes` : ''; };
         show();
-        const issues = plan.notes.filter(n => n.error || n.skipped.some(s => s.reason !== 'already-has'));
-        if (issues.length) {
-            const details = this.body.createEl('details');
-            details.createEl('summary', { text: `${issues.length} notes with issues` });
-            for (const n of issues.slice(0, 100))
-                details.createEl('p', { text: `${n.path}: ${n.error ?? n.skipped.map(s => `${s.key}: ${s.reason}`).join('; ')}` });
-            if (issues.length > 100)
-                details.createEl('p', { text: 'Showing the first 100 notes with issues.' });
-        }
+        this.body.createEl('p', {cls:'pv-review-undo',text:'Undo lasts until the next successful edit or plugin reload.'});
         this.button(this.footer, 'Back', () => { this.screen = this.options.mode; this.render(); });
         this.button(this.footer, changed.length ? `${plan.mode === 'add' ? 'Add to' : 'Remove from'} ${changed.length} ${changed.length === 1 ? 'note' : 'notes'}` : 'Nothing to change', () => { void this.apply(); }, true).disabled = !changed.length;
+        if (plan.mode === 'remove') this.primary?.classList.add('mod-warning');
     }
     private async apply(): Promise<void> {
         this.busy = true;

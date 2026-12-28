@@ -125,6 +125,6 @@ Only explicitly selected note paths are considered. With an active [Value filter
 
 Successful writes can coexist with skipped notes or failures; the completion notice reports the counts and path-specific failures. The tree refreshes after the operation. Saved views, pins, selections of properties, and hiding preferences are preserved.
 
-Run **Supercharged Properties: Undo last property edit** to restore successful changes. Later edits to the affected property are skipped. A batch with no successful writes preserves the previous undo batch. A successful new edit replaces it, and reload, disable, or restart clears it. Undo restores values rather than YAML formatting or comments. Notes moved or deleted after the edit cannot be restored through their old paths.
+Choose **Undo** in the result notification or run **Supercharged Properties: Undo last property edit** to restore successful changes. Later edits to the affected property are skipped. A batch with no successful writes preserves the previous undo batch. A successful new edit replaces it, and reload, disable, or restart clears it. Undo restores values rather than YAML formatting or comments. Notes moved or deleted after the edit cannot be restored through their old paths.
 
 See also [bulk value editing](BULK-EDITING.md) for actions that affect all matching values, and [property-name editing](PROPERTY-RENAMING.md) for renaming or deleting keys.

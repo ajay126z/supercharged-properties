@@ -370,3 +370,61 @@
 .pv-order-actions[hidden] { display:none; }
 .pv-order-actions > span { flex:1; font-size:var(--font-ui-small); }
 .is-mobile .pv-order-actions button { min-height:36px; }
+
+/* Edit reviews share a scrollable body and a persistent confirmation footer. */
+.modal.pv-review-modal { display:flex; flex-direction:column; width:560px; height:auto; max-height:90vh; border-radius:var(--radius-l,12px); }
+.modal.pv-review-modal .modal-content.pv-note-edit, .pv-review-modal .pv-note-edit-scroll { flex:1 1 auto; }
+.pv-review-modal .modal-title { display:flex; align-items:center; gap:9px; overflow-wrap:anywhere; }
+.pv-review-symbol { color:var(--text-accent); display:inline-flex; vertical-align:middle; margin-inline-end:7px; }
+.pv-review-symbol svg { width:20px; height:20px; }
+.pv-review-scope, .pv-review-undo, .pv-review-warning, .pv-review-tabs, .pv-review-pair, .pv-notice-actions { display:flex; align-items:center; gap:8px; }
+.pv-review-scope, .pv-review-undo, .pv-review-info, .pv-review-skipped, .pv-edit-notice { overflow-wrap:anywhere; line-height:1.45; font-size:var(--font-ui-small,14px); }
+.pv-review-scope, .pv-review-undo, .pv-review-info { color:var(--text-muted); margin-block:6px 12px; }
+.pv-review-scope svg, .pv-review-undo svg, .pv-review-warning svg, .pv-edit-path svg { width:16px; height:16px; display:block; }
+.pv-review-pair { align-items:flex-start; flex-wrap:wrap; gap:12px; }
+.pv-review-pair > * { flex:1 1 140px; min-width:0; }
+.pv-review-modal .pv-edit-field { font-size:var(--font-ui-small,14px); gap:6px; }
+.pv-review-modal .pv-edit-field > span:first-child { color:var(--text-muted); }
+.pv-current, .pv-review-modal .pv-edit-field :is(input,select) { min-height:36px; max-width:100%; }
+.pv-current { overflow-wrap:anywhere; padding:8px 10px; border-radius:var(--radius-s,6px); border:1px solid var(--background-modifier-border); background:var(--background-secondary); }
+.pv-review-warning { align-items:flex-start; padding:10px; gap:10px; margin-block:12px; border:1px solid var(--background-modifier-border); border-inline-start:3px solid var(--text-warning,var(--color-orange)); background:var(--background-secondary); border-radius:var(--radius-s,6px); overflow-wrap:anywhere; line-height:1.45; }
+.pv-review-warning svg { color:var(--text-warning,var(--color-orange)); margin-top:2px; }
+.pv-review-warning.is-danger { border-inline-start-color:var(--text-error); }
+.pv-review-warning.is-danger svg { color:var(--text-error); }
+.pv-review-tabs { flex-wrap:wrap; border-bottom:1px solid var(--background-modifier-border); gap:12px; color:var(--text-muted); }
+.pv-review-tabs button { color:var(--text-muted); background:transparent; box-shadow:none; border:0; border-bottom:2px solid transparent; padding:8px 2px; height:auto; border-radius:0; }
+.pv-review-tabs button[aria-pressed=true] { color:var(--text-accent); border-color:var(--interactive-accent); }
+.pv-review-tabs button:disabled { opacity:1; }
+.pv-review-changes[hidden], .pv-review-skipped[hidden], .pv-review-changes button[hidden], .pv-review-skipped button[hidden] { display:none; }
+.pv-review-changes .pv-edit-change { padding:12px 2px; overflow-wrap:anywhere; }
+.pv-review-changes .pv-edit-change:has(> .pv-edit-values) { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.pv-review-changes .pv-edit-path { display:flex; align-items:center; gap:8px; flex:1 1 150px; min-width:0; font-size:var(--font-ui-small,14px); }
+.pv-edit-path small, .pv-edit-path svg { color:var(--text-muted); }
+.pv-edit-path small { display:block; margin-top:3px; font-weight:var(--font-normal,400); }
+.pv-review-changes .pv-edit-values { display:flex; align-items:center; flex-wrap:wrap; gap:6px; max-width:100%; font-size:var(--font-ui-small,14px); }
+.pv-edit-values span:not(.pv-diff-arrow) { border-radius:5px; padding:4px 7px; background:var(--background-modifier-hover); overflow-wrap:anywhere; min-width:0; }
+.pv-edit-values .pv-diff-after { border-inline-start:3px solid var(--color-green); }
+.pv-edit-values .pv-diff-removed { border-inline-start:3px solid var(--text-error); }
+.pv-review-changes pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:220px; overflow:auto; }
+.pv-review-undo { font-size:var(--font-ui-smaller,12px); }
+.pv-review-info summary { color:var(--text-accent); cursor:pointer; }
+.pv-review-modal .pv-edit-actions { border-top:1px solid var(--background-modifier-border); align-items:center; padding-top:12px; }
+.pv-review-container.pv-touch-modal { align-items:flex-end; justify-content:center; padding:8px 0 0; }
+.pv-review-container.pv-touch-modal .modal.pv-review-modal { height:auto; max-height:100%; padding:16px 16px max(8px,env(safe-area-inset-bottom)); border-radius:18px 18px 0 0; }
+.pv-touch-modal .pv-review-changes .pv-edit-change:has(> .pv-edit-values) { display:block; }
+.pv-touch-modal .pv-review-changes .pv-edit-values { margin:8px 0 0 24px; }
+.pv-touch-modal .pv-review-modal :is(button:not(.modal-close-button),input:not([type=checkbox]),select,.pv-current) { min-height:44px; }
+.pv-touch-modal .pv-review-modal .pv-edit-actions { gap:6px; }
+.pv-touch-modal .pv-review-modal .pv-edit-actions button { flex:1 1 auto; padding:5px 9px; }
+.pv-edit-notice { max-width:360px; max-height:50vh; overflow:auto; }
+.pv-edit-notice strong { display:block; margin-bottom:4px; }
+.pv-notice-actions { margin-top:8px; justify-content:flex-end; flex-wrap:wrap; }
+.pv-notice-actions:empty { display:none; }
+.pv-notice-actions button { background:var(--background-primary); color:var(--text-normal); }
+.pv-notice-actions button.pv-notice-undo { background:var(--interactive-accent); color:var(--text-on-accent); }
+.is-mobile .pv-notice-actions button { min-height:44px; }
+
+.pv-notice-summary { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
+.pv-review-modal .pv-edit-preview:empty { display:none; }
+.pv-review-modal .pv-review-changes .pv-edit-values .pv-diff-after { background:color-mix(in srgb,var(--color-green) 12%,transparent); }
+.pv-review-modal .pv-review-changes .pv-edit-values .pv-diff-removed { background:color-mix(in srgb,var(--text-error) 12%,transparent); }

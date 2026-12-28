@@ -4,7 +4,18 @@ Supercharged Properties displays your vault's YAML frontmatter as a tree of **pr
 
 Browsing, searching, sorting, and saving views do not modify notes. YAML edits write frontmatter; inline edits write note-body fields. Both require preview and confirmation.
 
-This guide covers **1.9.1**. See the [release notes](releases/1.9.1.md) for the numbered filter button and the new default for date comparisons. The shared YAML undo command is **Undo last property edit**. Inline-field edits use **Undo last inline property edit**.
+This guide covers the development version following **1.9.1**. See the [release notes](releases/1.9.1.md) for the numbered filter button and the new default for date comparisons. The shared YAML undo command is **Undo last property edit**. Inline-field edits use **Undo last inline property edit**.
+
+## Review changes and undo
+
+Before confirming, check the scope and note count. For example, a search for a project can hide notes that still share the value you are merging. A warning identifies changes outside the search. Deleting a YAML property from the tree and the tree’s Add/Remove actions follow the search results. Selected-note edits affect only your selection.
+
+- **Changes** shows filenames, folders and proposed values. **Skipped** explains conflicts such as an existing destination property. If a note has multiple edits, some may succeed while others are skipped.
+- **Edit details** explains formatting and undo limits. Review the count on the confirmation button, even when only the first page is visible.
+- On mobile, scroll inside the sheet to review changes. Confirmation stays at the bottom.
+- Use **Undo** in the completion notice or **View details** for reported issues. Add/Remove batches have an Undo button in the completion dialog.
+
+After the notification disappears, use **Undo last property edit** in the command palette. Ordinary inline edits use **Undo last inline property edit** instead. Conversion to YAML shares the YAML undo slot. Only the latest successful batch in each history is available until reload. An older Undo button cannot reverse a newer batch.
 
 ## Contents
 
@@ -152,7 +163,7 @@ Expand **property → value → notes**, search the tree, sort rows, open notes,
 
 Right-click a property row (long-press on mobile) for **Rename property…**, **Delete property…**, or **Replace selected values…**. On a value row, choose **Rename value…**. In the replacement dialog, select one or more values of that property and enter one new text value. Every matching occurrence of the selected values is replaced; it does not add another value. Repeated inline fields stay repeated, and values remain literal text.
 
-Choose **Preview changes**, review each note's complete before/after text and skipped notes, then **Confirm changes**. Changing an input invalidates the preview. Delete property removes every occurrence of that inline field and its values, including inline wrappers. Rename preserves values and formatting and skips notes where the destination inline property already exists. YAML frontmatter, code, comments, other fields, and surrounding prose remain untouched. Ambiguous or unsupported formatting and replacements that would break inline syntax are skipped.
+Choose **Preview changes**, review each note's complete before/after text and skipped notes, then choose **Apply to N notes** or **Delete from N notes**. Changing an input invalidates the preview. Delete property removes every occurrence of that inline field and its values, including inline wrappers. Rename preserves values and formatting and skips notes where the destination inline property already exists. YAML frontmatter, code, comments, other fields, and surrounding prose remain untouched. Ambiguous or unsupported formatting and replacements that would break inline syntax are skipped.
 
 Edits honor excluded folders, folder filters, and the active Value filter. Tree search and saved views do not further restrict the affected notes. Notes changed after preview are skipped. Use **Supercharged Properties: Undo last inline property edit** to restore the last successful inline batch until reload. Undo restores the complete previous note only if the note still matches the applied version; later edits, missing notes, and currently excluded folders are skipped. Inline undo is separate from YAML's **Undo last property edit**.
 

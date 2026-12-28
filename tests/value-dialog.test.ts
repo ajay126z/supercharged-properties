@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 vi.mock('obsidian', () => ({
-  Modal: class { titleEl = document.createElement('h1'); contentEl = document.createElement('div'); close = vi.fn(); }, Notice: class {}
+  Modal: class { containerEl=document.createElement("div");modalEl=document.createElement("div"); titleEl = document.createElement('h1'); contentEl = document.createElement('div'); close = vi.fn(); }, setIcon:vi.fn(),Notice: class {}
 }));
 import { ValueEditModal } from '../src/value-dialog';
 import type { App } from 'obsidian';
@@ -43,4 +43,24 @@ it('offers a destructive delete confirmation without an input', async () => {
   expect(modal.contentEl.textContent).toContain('(removed)');
   button.click(); await Promise.resolve();
   expect(apply).toHaveBeenCalledWith(plan);
+});
+
+it('warns about the actual hidden changes and paginates without reducing the confirmed batch', async () => {
+  const changes = Array.from({length:51}, (_,i)=>({path:'Launch/'+i+'.md',key:'status',before:'doing',after:'active',original:'doing',replacement:'active'}));
+  const apply = vi.fn().mockResolvedValue(undefined);
+  const modal = new ValueEditModal({} as App, {
+    request:{property:'status',kind:'string',value:'doing',mode:'merge',replacement:'active'},
+    siblings:['active'], preview:()=>({changes,total:51}), apply,
+    scope:{label:'Projects',search:'Launch',visible:new Set(changes.slice(0,50).map(c=>c.path))}
+  });
+  modal.onOpen();
+  expect(modal.contentEl.querySelector('.pv-review-warning')?.textContent).toContain('Launch/50.md');
+  expect(modal.contentEl.querySelectorAll('.pv-edit-path')).toHaveLength(50);
+  const submit = modal.contentEl.querySelector<HTMLButtonElement>('.mod-cta')!;
+  expect(submit.textContent).toBe('Merge in 51 notes');
+  modal.contentEl.querySelector<HTMLButtonElement>('.pv-review-changes button')!.click();
+  expect(modal.contentEl.querySelectorAll('.pv-edit-path')).toHaveLength(51);
+  submit.click();
+  expect(apply).toHaveBeenCalledWith({changes,total:51});
+  modal.onClose();
 });

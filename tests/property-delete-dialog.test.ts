@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest';
-vi.mock('obsidian', () => ({ Modal: class { titleEl = document.createElement('h1'); contentEl = document.createElement('div'); close = vi.fn(); }, Notice: class {} }));
+vi.mock('obsidian', () => ({ Modal: class { containerEl=document.createElement("div");modalEl=document.createElement("div"); titleEl = document.createElement('h1'); contentEl = document.createElement('div'); close = vi.fn(); }, setIcon:vi.fn(),Notice: class {} }));
 import { PropertyDeleteModal } from '../src/property-delete-dialog';
 import type { App } from 'obsidian';
 
@@ -24,7 +24,7 @@ it('disables confirmation when there is nothing to delete and cancels without wr
   const modal = new PropertyDeleteModal({} as App, { property: 'author', preview: () => ({ property: 'author', total: 0, changes: [], conflicts: [] }), apply });
   modal.onOpen();
   expect((modal.contentEl.querySelector('.mod-warning') as HTMLButtonElement).disabled).toBe(true);
-  (modal.contentEl.querySelector('button') as HTMLButtonElement).click();
+  (modal.contentEl.querySelector('.pv-edit-actions button') as HTMLButtonElement).click();
   expect(apply).not.toHaveBeenCalled();
   expect(modal.close).toHaveBeenCalled();
 });

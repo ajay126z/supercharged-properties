@@ -1,5 +1,12 @@
 # Bulk value editing
 
+## Reading the preview
+
+Check the folder or search scope and the confirmation count. When a tree search hides notes that will change, the preview warns you before you apply. A property rename or value merge can include hidden matches. Deleting a YAML property in the tree is limited to the matching notes.
+
+Use **Changes** to compare values and **Skipped** to check conflicts. YAML previews show changes in groups of 50. **Show more changes** expands the preview without changing the batch. Use **Edit details** for formatting and recovery limits. After applying, choose **Undo** from the notification or use the command palette. **View details** opens the issue list when available.
+
+
 For many properties or whole folders, see [Add or remove properties](ADD-REMOVE-PROPERTIES.md) (available since 1.6.0).
 
 Bulk edits let you standardize a property's values across notes. They are explicit write actions; ordinary browsing remains read-only. The original four value operations were introduced in 1.1.0; **Delete value…** was added after 1.2.1. This guide describes the 1.2.0 and later behavior, including folder exclusions, shared undo with property-name renaming, and text-property-only Split eligibility.
@@ -231,8 +238,8 @@ In **Inline Properties** or a saved inline view, right-click a property or value
 2. Choose **Move** (default) to remove the inline fields, or **Keep** to copy them and leave the body unchanged.
 3. Leave detection off to preserve literal text, including numbers with leading zeros and `[[Wikilinks]]`. **Detect numbers, checkboxes, and dates** converts finite numeric text and `true`/`false`; ISO dates remain date-compatible text without timezone conversion. It does not change the vault-wide property type; use Obsidian Properties to choose the display type if needed.
 4. Choose what happens when the exact YAML key already exists: **Skip** (default), **Merge into list**, or **Overwrite**. Merge retains existing scalar/list values and adds distinct converted values. Overwrite replaces the existing value.
-5. Click **Preview changes**. Review each note's old/new YAML value and the exact body fragments to remove. The preview shows at most 50 changed notes and 50 skip reasons, with excerpts limited to 4,000 characters; the total count includes the entire batch.
-6. Click **Confirm conversion**. Changing any option or note selection requires a new preview.
+5. Click **Preview changes**. Review each note's old/new YAML value and the exact body fragments to remove. The preview shows at most 50 changed notes and 50 skip reasons at a time, with excerpts limited to 4,000 characters; the total count includes the entire batch.
+6. Click **Convert in N notes**. Changing any option or note selection requires a new preview.
 
 The same key spelling is retained. Repeated inline fields become a YAML list, even if their values repeat. Empty inline values become empty text. Differently cased or Unicode-equivalent YAML keys, ambiguous inline keys, malformed frontmatter, and `position`, `tags`, `aliases`, and `cssclasses` are skipped with a reason. Merge skips objects and nested YAML values. Code, comments, and indented code within list continuations are ignored by the inline parser. Unsupported or ambiguous field formatting skips the note rather than removing surrounding prose.
 

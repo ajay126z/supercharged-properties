@@ -10,4 +10,7 @@ if (typeof HTMLElement !== 'undefined') {
     this.appendChild(node);
     return node;
   } as HTMLElement['createEl'];
+  globalThis.createFragment = () => document.createDocumentFragment();
+  DocumentFragment.prototype.createDiv = HTMLElement.prototype.createDiv;
+  DocumentFragment.prototype.createEl = HTMLElement.prototype.createEl;
 }

@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- Review affected notes in **Changes** and **Skipped**, with before/after values, scope warnings and a confirmation count. Mobile editing uses a bottom sheet that keeps confirmation controls above the keyboard.
+- Undo a completed edit from its notification and inspect skipped notes or failures through **View details**. An older notification cannot undo a newer batch.
+
 - Search saved views by name across YAML and Inline groups, with a desktop dropdown and a mobile bottom sheet.
 - See matching text and the current search mode in the tree. Empty results offer actions to clear search, adjust filters or review the selected folders.
 

@@ -60,21 +60,21 @@ export class InlineConverter {
     }
     return plan;
   }
-  async apply(plan: ConversionPlan): Promise<{updated: number; skipped: number; failures: string[]}> {
+  async apply(plan: ConversionPlan, drift?: string[]): Promise<{updated: number; skipped: number; failures: string[]}> {
     return this.editor.runExclusive(async () => {
       const snapshots: Snapshot[] = [], failures: string[] = []; let skipped = 0, updated = 0;
       for (const change of plan.changes) {
         const file = this.app.vault.getFileByPath(change.path);
-        if (!file || !this.includes(change.path)) { skipped++; continue; }
+        if (!file || !this.includes(change.path)) { drift?.push(change.path + ': Note changed or no longer eligible.'); skipped++; continue; }
         let stage: string | undefined;
         try {
-          if (await this.app.vault.read(file) !== change.before) { skipped++; continue; }
+          if (await this.app.vault.read(file) !== change.before) { drift?.push(change.path + ': Note changed or no longer eligible.'); skipped++; continue; }
           let wrote = false;
           await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
             if (file.path !== change.path || !this.includes(file.path) || !sameValue(fm, change.frontmatter)) throw new Error('Note changed since preview.');
             setOwnValue(fm, change.key, cloneValue(change.replacement)); wrote = true;
           });
-          if (!wrote) { skipped++; continue; }
+          if (!wrote) { drift?.push(change.path + ': Note changed or no longer eligible.'); skipped++; continue; }
           const written = await this.app.vault.read(file);
           const current = parts(written);
           const expected = {...change.frontmatter}; setOwnValue(expected, change.key, change.replacement);

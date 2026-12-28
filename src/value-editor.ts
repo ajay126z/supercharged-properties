@@ -27,6 +27,7 @@ interface LastEdit { readonly snapshots: Snapshot[] }
 
 export class ValueEditor {
   private busy = false;
+  revision = 0;
   private last: LastEdit | undefined;
   private externalUndo: (() => Promise<ValueUndoResult>) | undefined;
 
@@ -37,7 +38,7 @@ export class ValueEditor {
   }
 
   private retryExternalUndo = false;
-  rememberUndo(action: () => Promise<ValueUndoResult>, retryConflicts = false): void { this.last = undefined; this.externalUndo = action; this.retryExternalUndo = retryConflicts; }
+  rememberUndo(action: () => Promise<ValueUndoResult>, retryConflicts = false): void { this.revision++; this.last = undefined; this.externalUndo = action; this.retryExternalUndo = retryConflicts; }
 
   constructor(private readonly app: App, private readonly includesPath: (path: string) => boolean = () => true, private readonly noteEditType: (property: string) => NoteEditType | undefined = () => 'text') {}
 
@@ -128,7 +129,7 @@ export class ValueEditor {
     return { source, target, total: changes.length, changes, conflicts };
   }
 
-  async apply(preview: ValueEditPreview): Promise<ValueEditResult> {
+  async apply(preview: ValueEditPreview, skipped?: string[]): Promise<ValueEditResult> {
     if (this.busy) throw new Error('Another value edit is running.');
     this.busy = true;
     const snapshots: Snapshot[] = [];
@@ -136,7 +137,7 @@ export class ValueEditor {
     let unchanged = 0;
     try {
       for (const change of preview.changes) {
-        if (!this.includesPath(change.path)) { unchanged++; continue; }
+        if (!this.includesPath(change.path)) { skipped?.push(change.path); unchanged++; continue; }
         const file = this.file(change.path);
         if (!file) { failures.push({ path: change.path, message: 'Note not found.' }); continue; }
         let snapshot: Snapshot | undefined;
@@ -156,10 +157,10 @@ export class ValueEditor {
             }
           });
           if (snapshot) snapshots.push(snapshot);
-          else unchanged++;
+          else { skipped?.push(change.path); unchanged++; }
         } catch (error) { failures.push({ path: change.path, message: message(error) }); }
       }
-      if (snapshots.length) { this.last = { snapshots }; this.externalUndo = undefined; }
+      if (snapshots.length) { this.revision++; this.last = { snapshots }; this.externalUndo = undefined; }
       return { updated: snapshots.length, unchanged, failures };
     } finally { this.busy = false; }
   }

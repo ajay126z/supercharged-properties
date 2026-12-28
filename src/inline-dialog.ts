@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
+import { reviewLayout, editDetails, reviewScope, type EditScope, reviewTabs, searchWarning, notes, noteLabel } from './edit-review';
 import { Modal, Notice, type App } from 'obsidian';
-import { fitModalViewport } from './modal-layout';
 import type { InlineEdit } from './inline-edit';
 import type { InlinePlan } from './inline-editor';
-interface Options { edit:InlineEdit; values:Array<{id:string;label:string}>; preview:(edit:InlineEdit)=>Promise<InlinePlan>; apply:(plan:InlinePlan)=>Promise<void> }
+interface Options {
+  scope?: EditScope; edit:InlineEdit; values:Array<{id:string;label:string}>; preview:(edit:InlineEdit)=>Promise<InlinePlan>; apply:(plan:InlinePlan)=>Promise<void> }
 export class InlineEditModal extends Modal {
   private dispose?:()=>void;
   private revision=0;
@@ -11,12 +12,9 @@ export class InlineEditModal extends Modal {
   onOpen():void{
     const edit={...this.options.edit,values:[...(this.options.edit.values??[])]};
     this.titleEl.textContent=edit.mode==='rename-property'?'Rename inline property':edit.mode==='delete-property'?'Delete inline property':'Replace inline values';
-    this.contentEl.classList.add('pv-edit-modal', 'pv-note-edit');
-    this.containerEl.classList.add('pv-note-modal-container');this.modalEl.classList.add('pv-note-value-modal');
-    this.dispose=fitModalViewport(this.containerEl);
-    const fields=this.contentEl.createDiv({cls:'pv-note-edit-scroll'});
-    fields.createEl('p',{text:`Property: ${edit.property}. Changes apply to included notes in the active Value filter, regardless of tree search or saved-view selection. YAML frontmatter is not edited.`});
-    fields.createEl('p',{text:'Preview first, then confirm. Notes changed since preview are skipped. Undo last inline property edit is available until reload; a new inline batch replaces it.'});
+    const {fields,dispose} = reviewLayout(this, edit.mode === 'delete-property' ? 'trash-2' : 'pencil');
+    this.dispose = dispose;
+    reviewScope(fields, this.options.scope, edit.property);
     const controls=fields.createDiv();
     const inputs:HTMLInputElement[]=[];
     if(edit.mode==='replace-values'){
@@ -34,23 +32,30 @@ export class InlineEditModal extends Modal {
       input.addEventListener('input',()=>{edit.replacement=input.value;invalidate();});
     }else controls.createEl('p',{text:'Deletes every occurrence of this inline property and its values. Surrounding prose and other fields are preserved.'});
     const preview=fields.createDiv({cls:'pv-edit-preview'});preview.setAttribute('aria-live','polite');
+    editDetails(fields, 'Only inline fields are edited. Tree search does not restrict this batch. Notes changed since preview are skipped.', true);
     const actions=this.contentEl.createDiv({cls:'pv-edit-actions'});
     const cancel=actions.createEl('button',{text:'Cancel'});cancel.addEventListener('click',()=>this.close());
     const inspect=actions.createEl('button',{text:'Preview changes'});
     const apply=actions.createEl('button',{text:'Confirm changes',cls:'mod-cta'});apply.disabled=true;
     let plan:InlinePlan|undefined;
-    const invalidate=()=>{this.revision++;plan=undefined;apply.disabled=true;preview.replaceChildren();};
+    const invalidate=()=>{this.revision++;plan=undefined;apply.disabled=true;apply.textContent='Confirm changes';preview.replaceChildren();};
     inspect.addEventListener('click',()=>{
       const revision=++this.revision;apply.disabled=true;inspect.disabled=true;preview.textContent='Reading notes…';
       void this.options.preview({...edit,values:[...edit.values]}).then(result=>{
         if(revision!==this.revision)return;plan=result;preview.replaceChildren();
-        preview.createEl('p',{text:result.error??`${result.changes.length} notes will change; ${result.skipped.length} skipped.`});
-        for(const change of result.changes){const row=preview.createDiv({cls:'pv-edit-change'});row.createEl('strong',{text:change.path});
-          row.createEl('pre',{text:`Before:\n${change.before}\nAfter:\n${change.after}`});
+        if (result.error) { preview.textContent=result.error; return; }
+        searchWarning(preview, this.options.scope, result.changes);
+        const list = reviewTabs(preview, result.changes.length, result.skipped.map(s => s.path + ': ' + s.reason));
+        for (const change of result.changes.slice(0,50)) {
+          const row = list.createDiv({cls:'pv-edit-change'});
+          noteLabel(row, change.path);
+          row.createEl('pre',{text:'Before:\n'+change.before+'\nAfter:\n'+change.after});
         }
-        for(const skip of result.skipped)preview.createEl('p',{text:`${skip.path}: ${skip.reason}`});
+        apply.classList.toggle('mod-warning',edit.mode==='delete-property');
+        apply.textContent = (edit.mode==='delete-property'?'Delete from ':'Apply to ') + notes(result.changes.length);
+        if (result.changes.length > 50) list.createEl('p',{text:'Showing the first 50 changes.'});
         apply.disabled=!!result.error||!result.changes.length;
-      }).catch(()=>{preview.textContent='Could not preview inline edits.';}).finally(()=>{inspect.disabled=false;});
+      }).catch(()=>{if(revision===this.revision)preview.textContent='Could not preview inline edits.';}).finally(()=>{inspect.disabled=false;});
     });
     apply.addEventListener('click',()=>{
       if(!plan||apply.disabled)return;apply.disabled=true;inspect.disabled=true;cancel.disabled=true;for(const input of inputs)input.disabled=true;

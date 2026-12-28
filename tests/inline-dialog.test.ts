@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import {expect,it,vi} from 'vitest';
-vi.mock('obsidian',()=>({Modal:class{titleEl=document.createElement('h1');contentEl=document.createElement('div');containerEl=document.createElement('div');modalEl=document.createElement('div');close=vi.fn();},Notice:class{}}));
+vi.mock('obsidian',()=>({Modal:class{titleEl=document.createElement('h1');contentEl=document.createElement('div');containerEl=document.createElement('div');modalEl=document.createElement('div');close=vi.fn();},setIcon:vi.fn(),Notice:class{}}));
 import {InlineEditModal} from '../src/inline-dialog';
 import type {App} from 'obsidian';
 it('selects multiple values, invalidates old previews, and requires confirmation',async()=>{
