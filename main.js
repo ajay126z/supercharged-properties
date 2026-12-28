@@ -4139,14 +4139,17 @@ var InlineIndex = class {
 // src/view-picker.ts
 var import_obsidian15 = require("obsidian");
 var ViewPicker = class {
-  constructor(parent, change, showTooltips = () => true) {
+  constructor(parent, change, showTooltips = () => true, edit) {
     this.change = change;
     this.showTooltips = showTooltips;
+    this.edit = edit;
     this.choices = [];
+    this.filtered = [];
     this.active = 0;
     this.typed = "";
     this.typedAt = 0;
     this.keydown = (event) => {
+      if (event.isComposing) return;
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
@@ -4154,10 +4157,32 @@ var ViewPicker = class {
         return;
       }
       if (event.key === "Tab") {
-        this.close();
+        if (!this.edit) this.close();
+        else if (event.shiftKey && this.list.contains(event.target)) {
+          event.preventDefault();
+          this.search.focus();
+        }
         return;
       }
-      const last = this.choices.length - 1;
+      const last = this.filtered.length - 1;
+      if (event.target === this.search) {
+        if (last < 0) return;
+        if (event.key === "Enter") {
+          event.preventDefault();
+          this.list.querySelector(".pv-view-option")?.click();
+        } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          this.active = event.key === "ArrowDown" ? 0 : last;
+          this.focusOption();
+        }
+        return;
+      }
+      if (!this.list.contains(event.target)) return;
+      if (event.key === "ArrowUp" && this.active === 0) {
+        event.preventDefault();
+        this.search.focus();
+        return;
+      }
       if (event.key === "ArrowDown") this.active = Math.min(last, this.active + 1);
       else if (event.key === "ArrowUp") this.active = Math.max(0, this.active - 1);
       else if (event.key === "Home") this.active = 0;
@@ -4166,7 +4191,7 @@ var ViewPicker = class {
         const now = Date.now();
         this.typed = (now - this.typedAt < 700 ? this.typed : "") + event.key.toLocaleLowerCase();
         this.typedAt = now;
-        const match = this.choices.findIndex((choice) => choice.label.toLocaleLowerCase().startsWith(this.typed));
+        const match = this.filtered.findIndex((choice) => choice.label.toLocaleLowerCase().startsWith(this.typed));
         if (match >= 0) this.active = match;
       } else return;
       event.preventDefault();
@@ -4179,14 +4204,23 @@ var ViewPicker = class {
       const left = viewport?.offsetLeft ?? 0, top = viewport?.offsetTop ?? 0;
       const width = viewport?.width ?? win.innerWidth, height = viewport?.height ?? win.innerHeight;
       const rect = this.button.getBoundingClientRect();
-      const popupWidth = Math.max(0, Math.min(Math.max(rect.width, 220), width - 16));
-      const y = rect.bottom + 4;
-      this.popup.style.left = `${Math.max(left + 8, Math.min(rect.left, left + width - popupWidth - 8))}px`;
+      const sheet = this.popup.classList.contains("is-sheet");
+      const anchor = this.button.closest(".pv-header")?.getBoundingClientRect() ?? rect;
+      const popupWidth = Math.max(0, Math.min(sheet ? 440 : Math.max(anchor.width, 270), width - 16));
+      if (sheet) {
+        this.popup.style.left = `${left + (width - popupWidth) / 2}px`;
+        this.popup.style.width = `${popupWidth}px`;
+        this.popup.style.bottom = `${Math.max(0, win.innerHeight - top - height) + 8}px`;
+        this.popup.style.maxHeight = `${Math.max(0, height - 24)}px`;
+        return;
+      }
+      const y = anchor.bottom + 4;
+      this.popup.style.left = `${Math.max(left + 8, Math.min(anchor.left, left + width - popupWidth - 8))}px`;
       this.popup.style.top = `${y}px`;
       this.popup.style.width = `${popupWidth}px`;
-      this.popup.style.maxHeight = `${Math.max(0, Math.min(360, top + height - y - 8))}px`;
+      this.popup.style.maxHeight = `${Math.max(0, Math.min(540, top + height - y - 8))}px`;
     };
-    this.button = parent.createEl("button", { cls: "pv-profile-select", attr: { type: "button", "aria-label": "Property view", "aria-haspopup": "listbox", "aria-expanded": "false" } });
+    this.button = parent.createEl("button", { cls: "pv-profile-select", attr: { type: "button", "aria-label": "Property view", "aria-haspopup": "dialog", "aria-expanded": "false" } });
     this.label = this.button.createSpan({ cls: "pv-profile-label" });
     (0, import_obsidian15.setIcon)(this.button.createSpan({ cls: "pv-profile-chevron" }), "chevron-down");
     this.button.addEventListener("click", () => this.popup ? this.close() : this.open());
@@ -4206,19 +4240,43 @@ var ViewPicker = class {
     this.button.setAttribute("aria-description", fullLabel);
     applyTooltips(this.button, this.showTooltips());
     if (this.popup) {
-      const focused = this.popup.contains(this.button.ownerDocument.activeElement);
-      const scroll = this.popup.scrollTop;
+      const focused = this.list.contains(this.button.ownerDocument.activeElement);
+      const scroll = this.list.scrollTop;
       this.renderOptions();
       this.position();
       if (focused) this.focusOption(false);
-      this.popup.scrollTop = scroll;
+      this.list.scrollTop = scroll;
     }
   }
   open(last = false) {
     if (this.popup || !this.choices.length) return;
     const doc = this.button.ownerDocument;
     const win = doc.defaultView;
-    this.popup = doc.body.createDiv({ cls: "pv-view-menu", attr: { role: "listbox", "aria-label": "Property views" } });
+    const touch = usesTouchLayout(this.button);
+    const shade = touch ? doc.body.createDiv({ cls: "pv-picker-shade" }) : void 0;
+    this.popup = doc.body.createDiv({ cls: "pv-view-menu", attr: { role: "dialog", "aria-label": "Property views" } });
+    this.popup.classList.toggle("is-sheet", touch);
+    const field = this.popup.createDiv({ cls: "pv-view-find" });
+    (0, import_obsidian15.setIcon)(field.createSpan(), "search");
+    this.search = field.createEl("input", { attr: { type: "search", placeholder: "Find a view\u2026", "aria-label": "Find a view" } });
+    this.list = this.popup.createDiv({ cls: "pv-view-options", attr: { role: "listbox", "aria-label": "Views" } });
+    this.search.addEventListener("input", () => {
+      this.active = 0;
+      this.renderOptions();
+      this.list.scrollTop = 0;
+    });
+    if (this.edit) {
+      const footer = this.popup.createDiv({ cls: "pv-view-footer" });
+      for (const [name, icon, create] of [["New view", "plus", true], ["Manage views", "settings-2", false]]) {
+        const action = footer.createEl("button", { attr: { type: "button" } });
+        (0, import_obsidian15.setIcon)(action.createSpan(), icon);
+        action.createSpan({ text: name });
+        action.addEventListener("click", () => {
+          this.close();
+          this.edit?.(create);
+        });
+      }
+    }
     this.popup.id = `pv-views-${win.crypto.randomUUID()}`;
     this.button.setAttribute("aria-controls", this.popup.id);
     this.button.setAttribute("aria-expanded", "true");
@@ -4226,34 +4284,58 @@ var ViewPicker = class {
     this.typed = "";
     this.renderOptions();
     this.position();
+    if (touch) {
+      const height = this.popup.getBoundingClientRect().height;
+      if (height) this.popup.style.height = height + "px";
+    }
     this.focusOption();
     const outside = (event) => {
       if (event.target instanceof win.Node && !this.popup?.contains(event.target) && !this.button.contains(event.target)) this.close(false);
     };
     const scroll = (event) => {
-      if (event.target !== this.popup) this.position();
+      if (event.target !== this.popup && event.target !== this.list) this.position();
     };
     doc.addEventListener("pointerdown", outside, true);
     doc.addEventListener("focusin", outside);
     doc.addEventListener("scroll", scroll, true);
-    win.addEventListener("resize", this.position);
-    win.visualViewport?.addEventListener("resize", this.position);
+    const resize = () => {
+      this.position();
+      if (this.list.contains(doc.activeElement)) this.focusOption();
+    };
+    win.addEventListener("resize", resize);
+    win.visualViewport?.addEventListener("resize", resize);
     win.visualViewport?.addEventListener("scroll", this.position);
     this.popup.addEventListener("keydown", this.keydown);
     this.removeListeners = () => {
+      shade?.remove();
       doc.removeEventListener("pointerdown", outside, true);
       doc.removeEventListener("focusin", outside);
       doc.removeEventListener("scroll", scroll, true);
-      win.removeEventListener("resize", this.position);
-      win.visualViewport?.removeEventListener("resize", this.position);
+      win.removeEventListener("resize", resize);
+      win.visualViewport?.removeEventListener("resize", resize);
       win.visualViewport?.removeEventListener("scroll", this.position);
     };
   }
   renderOptions() {
-    this.popup.replaceChildren();
-    this.active = Math.min(this.active, this.choices.length - 1);
-    for (const [index, choice] of this.choices.entries()) {
-      const option = this.popup.createEl("button", { cls: "pv-view-option", text: choice.label, attr: { type: "button", role: "option", "aria-selected": String(choice.value === this.button.value), tabindex: "-1" } });
+    this.list.replaceChildren();
+    const query = fold(this.search.value);
+    this.filtered = this.choices.filter((choice) => fold(choice.label.replace(/ \(\d+\)$/, "")).includes(query));
+    this.active = Math.max(0, Math.min(this.active, this.filtered.length - 1));
+    let group;
+    for (const [index, choice] of this.filtered.entries()) {
+      const inline = choice.value === "inline" || choice.value.startsWith("inline:");
+      const source = inline ? "Inline properties" : "YAML properties";
+      if (source !== group) {
+        group = source;
+        this.list.createDiv({ cls: "pv-view-group", text: source, attr: { role: "presentation" } });
+      }
+      const selected = choice.value === this.button.value;
+      const option = this.list.createEl("button", { cls: "pv-view-option", attr: { type: "button", role: "option", "aria-label": choice.label, "aria-selected": String(selected), tabindex: "-1" } });
+      (0, import_obsidian15.setIcon)(option.createSpan(), selected ? "check" : choice.value === "all" ? "layers" : choice.value === "inline" ? "text-quote" : "panels-top-left");
+      const match = /^(.*) \((\d+)\)$/.exec(choice.label);
+      const name = match?.[1] ?? choice.label;
+      option.createSpan({ cls: "pv-option-name", text: inline ? name.replace(/^Inline: /, "") : name });
+      if (match) option.createSpan({ cls: "pv-option-count", text: match[2] });
       option.dataset.value = choice.value;
       option.addEventListener("click", () => {
         this.close();
@@ -4263,20 +4345,22 @@ var ViewPicker = class {
         this.active = index;
       });
     }
+    if (!this.filtered.length) this.list.createDiv({ cls: "pv-view-none", text: "No matching views", attr: { role: "status" } });
     applyTooltips(this.popup, this.showTooltips());
   }
   focusOption(scroll = true) {
-    const option = this.popup?.children[this.active];
+    const option = this.list.querySelectorAll(".pv-view-option")[this.active];
     option?.focus({ preventScroll: true });
     if (scroll && option && this.popup) {
-      if (option.offsetTop < this.popup.scrollTop) this.popup.scrollTop = option.offsetTop;
-      else if (option.offsetTop + option.offsetHeight > this.popup.scrollTop + this.popup.clientHeight) this.popup.scrollTop = option.offsetTop + option.offsetHeight - this.popup.clientHeight;
+      if (option.offsetTop < this.list.scrollTop) this.list.scrollTop = option.offsetTop;
+      else if (option.offsetTop + option.offsetHeight > this.list.scrollTop + this.list.clientHeight) this.list.scrollTop = option.offsetTop + option.offsetHeight - this.list.clientHeight;
     }
   }
   close(restoreFocus = true) {
     if (!this.popup) return;
     this.removeListeners?.();
     this.removeListeners = void 0;
+    this.popup.replaceChildren();
     this.popup.remove();
     this.popup = void 0;
     this.button.setAttribute("aria-expanded", "false");
@@ -5219,6 +5303,22 @@ var SuperchargedPropertiesPlugin = class extends import_obsidian18.Plugin {
     await this.app.workspace.revealLeaf(leaf);
   }
 };
+function markMatches(target, query, source = target.textContent ?? "", offset = 0) {
+  const text = target.textContent ?? "";
+  const normalized2 = source.normalize("NFC").toLowerCase();
+  const start = source.slice(0, offset).normalize("NFC").toLowerCase().length;
+  const display = text.normalize("NFC");
+  let cursor = 0;
+  for (let i = normalized2.indexOf(query); i >= 0; i = normalized2.indexOf(query, i + query.length)) {
+    const from = Math.max(0, i - start), to = Math.min(display.length, i + query.length - start);
+    if (from >= to) continue;
+    if (!cursor) target.replaceChildren();
+    target.append(display.slice(cursor, from));
+    el2(target, "mark", "", display.slice(from, to));
+    cursor = to;
+  }
+  if (cursor) target.append(display.slice(cursor));
+}
 function el2(parent, tag, cls = "", text = "") {
   return parent.createEl(tag, { cls, text });
 }
@@ -5285,7 +5385,8 @@ var PropertiesView = class extends import_obsidian18.ItemView {
       this.query = fold(this.input.value);
       this.scheduleSearchRender();
     });
-    this.searchScopeButton = this.iconButton(this.searchHeader, "Search in", "sliders-horizontal", () => this.openSearchScopeMenu());
+    this.searchScopeButton = this.button(this.searchHeader, "", "Search in", () => this.openSearchScopeMenu());
+    this.searchScopeButton.className = "pv-search-mode";
     this.searchScopeButton.setAttribute("aria-haspopup", "menu");
     this.setSearchScope(this.plugin.prefs.searchScope);
     this.input.addEventListener("keydown", (event) => {
@@ -5337,7 +5438,11 @@ var PropertiesView = class extends import_obsidian18.ItemView {
       void this.plugin.save();
       this.plugin.refresh();
       this.render();
-    }, () => this.plugin.prefs.showTooltips !== false);
+    }, () => this.plugin.prefs.showTooltips !== false, (create) => {
+      if (this.scopePanel.hidden) this.scopeButton.click();
+      if (create) this.profileName.focus();
+      else this.scopePanel.querySelector(".pv-picker-search input")?.focus();
+    });
     const actions = el2(header, "div", "pv-actions pv-nav-actions");
     this.sortButton = this.iconButton(actions, "Sort properties", "arrow-up-narrow-wide", () => this.openSortMenu());
     this.sortButton.setAttribute("aria-haspopup", "menu");
@@ -5466,6 +5571,9 @@ var PropertiesView = class extends import_obsidian18.ItemView {
     const [id, label, placeholder] = searchScopes.find(([value]) => value === scope) ?? searchScopes[0];
     this.searchScope = id;
     this.input.placeholder = placeholder;
+    this.searchScopeButton.replaceChildren();
+    el2(this.searchScopeButton, "span", "", { any: "Everything", key: "Properties", value: "Values", note: "Notes / paths" }[id]);
+    (0, import_obsidian18.setIcon)(el2(this.searchScopeButton, "span", "pv-icon"), "chevron-down");
     this.searchScopeButton.title = `Search in: ${label}`;
     this.searchScopeButton.setAttribute("aria-label", `Search in: ${label}`);
     this.searchScopeButton.setAttribute("data-filtered", String(id !== "any"));
@@ -6226,8 +6334,41 @@ var PropertiesView = class extends import_obsidian18.ItemView {
       this.summary.textContent += ` \xB7 Inline properties${pending ? ` \xB7 Indexing ${pending} ${pending === 1 ? "note" : "notes"}\u2026` : ""}${failures ? ` \xB7 ${failures} ${failures === 1 ? "note" : "notes"} could not be read` : ""}`;
     }
     if (!visible) {
-      const message2 = this.folders.length && !this.selectedFolderPaths()?.size ? "No notes in the selected folders." : this.inlineView && !this.filter && this.plugin.inline.pending ? "Reading inline properties\u2026" : this.inlineView && !this.filter && !this.query && !index.properties.size ? "No inline properties found in included notes." : this.filter && !valuePaths?.size ? "No notes match this filter." : !this.filter && !this.query && scope?.length === 0 ? "Choose properties above to start exploring." : "No matching properties. Adjust your search or selection.";
-      el2(this.body, "div", "pv-empty", message2);
+      const empty = el2(this.body, "div", "pv-empty");
+      const action = (label, run) => this.button(empty, label, label, run);
+      const choose = () => {
+        if (this.scopePanel.hidden) this.scopeButton.click();
+        else this.scopePanel.querySelector(".pv-picker-search input")?.focus();
+      };
+      if (this.folders.length && !this.selectedFolderPaths()?.size) {
+        el2(empty, "strong", "", "No notes in the selected folders.");
+        action("Review folders", () => {
+          choose();
+          this.folderRow?.querySelector("button")?.focus();
+        });
+      } else if (this.inlineView && !this.filter && this.plugin.inline.pending) {
+        empty.textContent = "Reading inline properties\u2026";
+      } else if (this.filter && !valuePaths?.size) {
+        el2(empty, "strong", "", "No notes match this filter.");
+        action("Clear filters", () => this.setFilter(null));
+      } else if (this.query) {
+        (0, import_obsidian18.setIcon)(el2(empty, "span", "pv-empty-icon"), "search-x");
+        el2(empty, "strong", "", "No matches for \u201C" + (this.input.value.trim() || this.query) + "\u201D");
+        if (valuePaths?.size && properties.length) {
+          el2(empty, "span", "", "Clear the search to see " + valuePaths.size + (valuePaths.size === 1 ? " note" : " notes") + " in this filtered view.");
+        }
+        action("Clear search", () => {
+          this.query = "";
+          this.input.value = "";
+          this.render();
+          this.input.focus();
+        });
+      } else if (this.inlineView && !this.filter && !index.properties.size) {
+        empty.textContent = "No inline properties found in included notes.";
+      } else {
+        el2(empty, "strong", "", scope?.length === 0 ? "No properties selected." : "No matching properties.");
+        action("Choose properties", choose);
+      }
     }
     applyTooltips(this.contentEl, this.plugin.prefs.showTooltips !== false);
     this.body.scrollTop = scroll;
@@ -6250,7 +6391,8 @@ var PropertiesView = class extends import_obsidian18.ItemView {
       icon.setAttribute("aria-hidden", "true");
       (0, import_obsidian18.setIcon)(icon, this.inlineView ? "text" : this.plugin.typeResolver.iconFor(property));
     }
-    el2(button, "span", "pv-label", node.label);
+    const label = el2(button, "span", "pv-label", node.label);
+    if (this.query && this.matches(node.label, isKey ? "key" : "value")) markMatches(label, this.query);
     if (isKey && this.effectivePins().has(property.id)) (0, import_obsidian18.setIcon)(el2(button, "span", "pv-pin"), "pin");
     if (!isKey) {
       const kind = JSON.parse(node.id)[0];
@@ -6327,9 +6469,13 @@ var PropertiesView = class extends import_obsidian18.ItemView {
         });
       }
       (0, import_obsidian18.setIcon)(el2(button, "span", "pv-icon"), "file-text");
-      el2(button, "span", "pv-note-name", path.split("/").pop()?.replace(/\.md$/, "") ?? path);
+      const name = el2(button, "span", "pv-note-name", path.slice(path.lastIndexOf("/") + 1).replace(/\.md$/i, ""));
       const folder = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
-      if (folder) el2(button, "small", "pv-note-path", folder);
+      const location = folder ? el2(button, "small", "pv-note-path", folder) : void 0;
+      if (this.query && this.matches(path, "note")) {
+        markMatches(name, this.query, path, path.lastIndexOf("/") + 1);
+        if (location) markMatches(location, this.query, path);
+      }
       button.addEventListener("click", (event) => {
         const modifiedOpen = event.ctrlKey || event.metaKey;
         if (this.canEditNotes(property)) {
@@ -6487,6 +6633,19 @@ var PropertiesView = class extends import_obsidian18.ItemView {
   }
   showMenu(event, property, node) {
     const menu = new import_obsidian18.Menu();
+    const matches3 = this.searchMatchingPaths(property, node);
+    const kind = node === property ? void 0 : JSON.parse(node.id)[0];
+    const label = node === property ? property.label : `${property.label} = ${node.label}`;
+    const count = (n) => `${n} ${n === 1 ? "note" : "notes"}`;
+    const scope = matches3.size === node.paths.size ? count(matches3.size) : `${matches3.size} shown of ${count(node.paths.size)}`;
+    menu.addItem((item) => item.setTitle(`${label} \xB7 ${scope}`).setIsLabel(true));
+    menu.addSeparator();
+    if (node !== property) {
+      for (const exclude of [false, true]) {
+        menu.addItem((item) => item.setTitle(exclude ? "Exclude this value" : "Filter by value").setIcon(exclude ? "filter-x" : "filter").onClick(() => this.updateCondition(this.filter?.conditions.length ?? 0, fromValue(property, node, exclude))));
+      }
+      menu.addSeparator();
+    }
     menu.addItem((item) => item.setTitle("Open in Search").setIcon("search").onClick(() => {
       void this.search(property, node);
     }));
@@ -6496,10 +6655,7 @@ var PropertiesView = class extends import_obsidian18.ItemView {
     menu.addItem((item) => item.setTitle("Copy matching note links").setIcon("link").onClick(() => {
       void this.copy([...node.paths].sort(natural).map((path) => `[[${path.replace(/\.md$/, "")}]]`).join("\n"));
     }));
-    if (!this.inlineView) for (const mode of ["add", "remove"]) menu.addItem((item) => item.setTitle(mode === "add" ? "Add properties to these notes\u2026" : "Remove properties from these notes\u2026").setIcon(mode === "add" ? "list-plus" : "list-minus").onClick(() => {
-      const paths = [...this.searchMatchingPaths(property, node)], label = node === property ? property.label : `${property.label} = ${node.label}`;
-      this.plugin.openBulkProperties(mode, () => resolveTreeScope(this.app.vault, paths, label, (path) => this.plugin.includesPath(path), node === property));
-    }));
+    menu.addSeparator();
     if (node === property) {
       if (this.plugin.prefs.sort === "manual" && this.orderSession) {
         const group = this.orderGroup(property.id), index = group.indexOf(property.id);
@@ -6509,7 +6665,6 @@ var PropertiesView = class extends import_obsidian18.ItemView {
         }
       }
       menu.addItem((item) => item.setTitle("Rename property\u2026").setIcon("pencil").onClick(() => this.inlineView ? this.plugin.editInline(property, "rename-property") : this.plugin.renameProperty(property)));
-      menu.addItem((item) => item.setTitle("Delete property\u2026").setIcon("trash-2").onClick(() => this.inlineView ? this.plugin.editInline(property, "delete-property") : this.plugin.deleteProperty({ ...property, paths: this.searchMatchingPaths(property, property) })));
       const pinned = this.effectivePins().has(property.id);
       menu.addItem((item) => item.setTitle(pinned ? "Unpin property" : "Pin property").setIcon("pin").onClick(() => {
         this.togglePin(property.id);
@@ -6530,20 +6685,38 @@ ${property.label}`;
     }));
     if (this.inlineView) menu.addItem((item) => item.setTitle(node === property ? "Replace selected values\u2026" : "Rename value\u2026").setIcon("pencil").onClick(() => this.plugin.editInline(property, "replace-values", node === property ? void 0 : node)));
     if (node !== property) {
-      for (const exclude of [false, true]) {
-        menu.addItem((item) => item.setTitle(exclude ? "Exclude this Value" : "Filter by Value").setIcon(exclude ? "filter-x" : "filter").onClick(() => this.updateCondition(this.filter?.conditions.length ?? 0, fromValue(property, node, exclude))));
-      }
-      const [kind] = JSON.parse(node.id);
       const addEdit = (title, mode, icon = "pencil") => menu.addItem((item) => item.setTitle(title).setIcon(icon).onClick(() => this.plugin.editValue(property, node, mode)));
       if (!this.inlineView && kind !== "empty") {
         addEdit("Rename value\u2026", "rename");
-        if ([...property.values.values()].some((value) => value !== node && JSON.parse(value.id)[0] === kind)) addEdit("Merge value\u2026", "merge");
-        addEdit("Delete value\u2026", "delete", "trash-2");
+        if ([...property.values.values()].some((value) => value !== node && JSON.parse(value.id)[0] === kind)) addEdit("Merge value\u2026", "merge", "merge");
         if (kind === "string" && !isWikilink(node.label)) {
           addEdit("Convert to wikilink\u2026", "wikilink");
           if (supportsTextSplit(property, this.plugin.typeResolver)) addEdit("Split into list\u2026", "split");
         }
       }
+    }
+    if (!this.inlineView) {
+      if (kind !== "empty") menu.addSeparator();
+      for (const mode of ["add", "remove"]) {
+        const title = mode === "add" ? "Add properties to" : "Remove properties from";
+        menu.addItem((item) => item.setTitle(`${title} ${count(matches3.size)}\u2026`).setIcon(mode === "add" ? "list-plus" : "list-minus").onClick(() => {
+          const paths = [...matches3];
+          this.plugin.openBulkProperties(mode, () => resolveTreeScope(
+            this.app.vault,
+            paths,
+            label,
+            (path) => this.plugin.includesPath(path),
+            node === property
+          ));
+        }));
+      }
+    }
+    if (node === property) {
+      menu.addSeparator();
+      menu.addItem((item) => item.setTitle("Delete property\u2026").setIcon("trash-2").setWarning(true).onClick(() => this.inlineView ? this.plugin.editInline(property, "delete-property") : this.plugin.deleteProperty({ ...property, paths: matches3 })));
+    } else if (!this.inlineView && kind !== "empty") {
+      menu.addSeparator();
+      menu.addItem((item) => item.setTitle("Delete value\u2026").setIcon("trash-2").setWarning(true).onClick(() => this.plugin.editValue(property, node, "delete")));
     }
     menu.showAtMouseEvent(event);
   }

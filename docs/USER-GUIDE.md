@@ -104,9 +104,9 @@ Within nonempty lists, null entries contribute to `(empty)`; blank text and empt
 
 1. Click **Toggle search**.
 2. Enter part of a property name, value, note name, or path.
-3. Use the sliders button beside the input to choose a search scope.
+3. Use the scope button beside the input to choose **Everything**, **Properties**, **Values**, or **Notes / paths**. Matching text is highlighted in the tree, including the folder when a path matches.
 
-**Search everything** is the initial default. The plugin remembers the last scope you choose in this vault, including after restarting Obsidian. New panes use that scope for both YAML and Inline Properties. Existing panes keep their current scope. Search text stays temporary. To reset the default, choose **Search everything** from the sliders menu.
+**Search everything** is the initial default. The plugin remembers the last scope you choose in this vault, including after restarting Obsidian. New panes use that scope for both YAML and Inline Properties. Existing panes keep their current scope. Search text stays temporary. To reset the default, choose **Search everything** from the scope menu. If nothing matches, choose **Clear search** to keep your selected view, folders, and value filters.
 
 For large trees, Search everything and Note names / paths wait briefly after typing before refreshing results. Press Enter for an immediate refresh. Small-tree searches and clearing the search remain immediate. Search branches load as they approach the visible area, so offscreen note rows do not hold up typing. Counts and property-removal scope still use the full matching subset, including results not yet drawn. Keyboard navigation and range selection load the complete property branch when needed.
 
@@ -146,7 +146,7 @@ Fields in nested bullet/numbered lists and their indented continuation lines are
 
 The parser ignores YAML frontmatter, fenced and indented code, inline code, HTML comments, and Obsidian `%%` comments. It does not collect implicit Dataview fields, task emoji shorthand, or multiline values. The reserved metadata key `position` is excluded.
 
-Expand **property → value → notes**, search the tree, sort rows, open notes, or copy matching note links. **Filter by Value** and the expandable matching-note list also work within the inline index. Inline rows offer **Open in Search** and **Copy search query**, using a quoted `line:` text query for the property, `::`, and optional value. Native Search can also match code examples or separate fields on the same line; its results are broader than the inline parser. Search queries remain vault-wide. See [Obsidian Search operators](https://help.obsidian.md/plugins/search).
+Expand **property → value → notes**, search the tree, sort rows, open notes, or copy matching note links. **Filter by value** and the expandable matching-note list also work within the inline index. Inline rows offer **Open in Search** and **Copy search query**, using a quoted `line:` text query for the property, `::`, and optional value. Native Search can also match code examples or separate fields on the same line; its results are broader than the inline parser. Search queries remain vault-wide. See [Obsidian Search operators](https://help.obsidian.md/plugins/search).
 
 ### Edit inline properties and values
 
@@ -174,7 +174,7 @@ Saved inline views appear as **Inline: Name** in the dropdown. Use **Update**, *
 
 **Inline Properties** is the built-in all-fields view and cannot be renamed or deleted. **All → Save new** without folders or saved filters reports that this view already exists. Include folders or save filters to create a custom view. **None → Save new** asks you to select at least one property. All/None preserve the name you have typed. Empty names, duplicate names within inline views, and the built-in view names are rejected. A YAML view and an inline view can share a name because their dropdown labels distinguish them.
 
-Inline selections and saved views are stored separately from YAML selections and views. Saved keys remain available even if no note currently uses them. Search and **Filter by Value** work within an inline saved view without replacing its saved keys.
+Inline selections and saved views are stored separately from YAML selections and views. Saved keys remain available even if no note currently uses them. Search and **Filter by value** work within an inline saved view without replacing its saved keys.
 
 YAML pins, hidden-property settings, and configured type icons do not apply to the inline tree; inline properties use a text icon. Sorting and the Show note counts setting apply to both sources. Inline expansion and filtering are local to the view; switching between sources clears search and note selection. Each source remembers its own temporary value filters in the current tab.
 
@@ -188,7 +188,7 @@ Use a Value filter to answer questions such as “Which topics appear in complet
 
 1. Expand a property such as `status`.
 2. Right-click a value such as `done`, long-press it on mobile, or focus its label and press **Shift+F10** or the menu key.
-3. Choose **Filter by Value**. The `(empty)` row is supported too: it includes existing null values, blank strings, and empty lists, not notes missing that property.
+3. Choose **Filter by value**. The `(empty)` row is supported too: it includes existing null values, blank strings, and empty lists, not notes missing that property.
 4. Explore the remaining properties. Counts and copied note links now describe only matching notes. The filter property is omitted from the tree and property picker; its name and value remain in the filter bar.
 5. Click or tap the note count to reveal a scrollable list of matching notes. Select a name to open it.
 6. Choose **Clear** in the filter bar to return to unfiltered notes. Your search and property selection remain in place.
@@ -199,7 +199,7 @@ For example, with three recipes and two tasks, filter `type = recipe` to compare
 
 Each row groups a property icon and name, a comparison menu, and a highlighted value when needed. The funnel stays highlighted when conditions are active.
 
-1. Choose the **Filters** funnel icon in the toolbar to open a row directly in the sidebar. You can also right-click a value (long-press on mobile) and choose **Filter by Value** or **Exclude this Value**.
+1. Choose the **Filters** funnel icon in the toolbar to open a row directly in the sidebar. You can also right-click a value (long-press on mobile) and choose **Filter by value** or **Exclude this value**.
 2. Select **Choose property…** and pick a property. Date and Date & time default to **is on**. Other properties start with **is**. Use the menu beside the property name to change the comparison. For text, numeric or date comparisons, enter the value and choose **Apply**. The results update as soon as the condition is complete. The last four operators below need no value.
 3. Choose **+ Add filter** for another row. The previous property is preselected so you can pick another value immediately. To filter a different property, select its name first. Both pickers search the full index for this source, including values outside the current results.
 4. Select the filter count or the funnel to collapse the rows. The filter stays active.
@@ -253,7 +253,7 @@ Counts are distinct note paths, not property assignments or list items. For one 
 
 The expandable note list sorts by note name, with numeric ordering (Note 2 before Note 10) and full path as a tie-breaker. Folder labels and full-path tooltips (when Show tooltips is enabled) distinguish duplicate names. It initially shows up to 200 notes; **Show more** loads the next batch. The count includes all matching notes, even before all rows are loaded.
 
-When a Value filter is active, the matching-note dropdown and its count also follow the tree search (property names, values, or note names/paths). This works whether you search before or after applying the Value filter. Clearing the search restores the full Value filter note list; collapsing branches does not change the list. Search also narrows **Delete property…**, **Add properties to these notes…**, and **Remove properties from these notes…** to the matching row notes. Other row edit previews continue to use the full Folder/Value-filtered subset.
+When a Value filter is active, the matching-note dropdown and its count also follow the tree search (property names, values, or note names/paths). This works whether you search before or after applying the Value filter. Clearing the search restores the full Value filter note list; collapsing branches does not change the list. Search also narrows **Delete property…**, **Add properties to N notes…**, and **Remove properties from N notes…** to the matching row notes. Other row edit previews continue to use the full Folder/Value-filtered subset.
 
 Click or tap a name to open that note in the current editor. Ctrl/Cmd-click opens a new tab; Obsidian's additional opening modifiers are respected. Opening a note leaves the filter and disclosure state intact. This list is for opening notes only; use note rows in the property tree for selection and editing. On desktop, Page preview works according to Obsidian's settings (by default, hold Ctrl/Cmd while hovering). It requires the Page preview core plugin.
 
@@ -370,7 +370,11 @@ These changes have automated and simulated mobile-browser coverage; verify keybo
 
 The sidebar header shows your current view alongside the sort, expand or collapse, filter, and search controls. In narrow panes, the controls can wrap onto another line. Open the view picker to see full names and property counts. The accent stripe marks the open note in the tree and matching notes list. Checkboxes still indicate which notes you selected for editing.
 
-The view picker opens below the view bar and scrolls within the available screen space. Long view names wrap in the list. Use Up/Down, Home/End, or type a view name to navigate; Enter/Space selects, Escape cancels, and clicking outside closes the list. The selected view is highlighted.
+The picker opens below the header on desktop and as a bottom sheet on mobile. **Find a view** searches across the YAML and Inline groups. A check marks the current view. Long names wrap and the numbers on the right count available properties. The list scrolls independently of the search and actions.
+
+Use the arrow keys, Home, End, or type a prefix while the list has focus. Press Enter or Space to select, or Escape to cancel. From the search box, Enter chooses the first result.
+
+**New view** opens the existing selection editor at the name field. **Manage views** opens the editor for the current view. To update, rename, or delete another saved view, switch to it first.
 
 Names cannot be blank or duplicate another view name, ignoring case. The input allows up to 80 characters. Update, Rename, and Delete require an active saved view.
 
@@ -468,7 +472,7 @@ This action supports Text, Number, Checkbox, Date, and Date & time properties, p
 
 ## Add or remove properties across folders or notes
 
-Available since **1.6.0**. Right-click a folder or an Explorer multi-selection to open **Add properties to folder’s notes…** / **Remove properties from folder’s notes…**, or their **selected notes…** equivalents. A single note’s Explorer menu does not offer these batch actions. In the YAML tree, property/value menus offer **Add properties to these notes…** and **Remove properties from these notes…**.
+Available since **1.6.0**. Right-click a folder or an Explorer multi-selection to open **Add properties to folder’s notes…** / **Remove properties from folder’s notes…**, or their **selected notes…** equivalents. A single note’s Explorer menu does not offer these batch actions. In the YAML tree, property and value menus show the note count for each batch action. If a search hides some notes, the heading shows both counts. Check the preview before applying edits because some value operations include notes hidden by search. The two batch actions are **Add properties to N notes…** and **Remove properties from N notes…**.
 
 Add up to 20 typed properties together, or select whole properties to remove. The dialog shows eligible notes, supports subfolder inclusion, and previews changes before confirmation. Explorer selections ignore view filters; tree actions honor Folder and Value filters plus the active tree search. Global folder exclusions always apply. These actions are not available in the Inline tree.
 

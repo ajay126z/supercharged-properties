@@ -6,8 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Search saved views by name across YAML and Inline groups, with a desktop dropdown and a mobile bottom sheet.
+- See matching text and the current search mode in the tree. Empty results offer actions to clear search, adjust filters or review the selected folders.
+
 ### Changed
 
+- Grouped property and value menu actions, added note counts to bulk actions, and separated deletion from other edits.
 - Combined the view picker and toolbar, emphasized property names, and enlarged mobile touch targets. The sidebar highlights the open note and shows matching note counts in the footer.
 
 ## [1.9.1] - 2026-12-26

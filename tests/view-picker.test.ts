@@ -15,7 +15,7 @@ beforeEach(() => {
 afterEach(() => {picker.close(false);vi.unstubAllGlobals();});
 it('opens below the bar with every choice inside a bounded scrolling list', () => {
   picker.button.click();const popup=document.querySelector<HTMLElement>('.pv-view-menu')!;
-  expect(popup.style.top).toBe('74px');expect(popup.style.maxHeight).toBe('360px');
+  expect(popup.style.top).toBe('74px');expect(popup.style.maxHeight).toBe('540px');
   expect(options()).toHaveLength(12);
   expect(options()[8].getAttribute('aria-selected')).toBe('true');
   expect(document.activeElement).toBe(options()[0]);
@@ -54,5 +54,42 @@ it('keeps the open list and focus when counts refresh', () => {
   expect(options()).toHaveLength(2);expect(document.activeElement).toBe(options()[1]);
   expect(picker.button.textContent).toBe('Second');
   expect(picker.button.title).toBe('Second (3)');
-  expect(options()[1].textContent).toBe('Second (3)');
+  expect(options()[1].getAttribute('aria-label')).toBe('Second (3)');
+});
+
+it('filters both sources, keeps counts separate, and opens a result with Enter', () => {
+  picker.setChoices([{value:'all',label:'All properties (4)'},{value:'inline:profile:a',label:'Inline: Notes (2)'}],'all');
+  picker.button.click();
+  expect(document.querySelectorAll('.pv-view-group')).toHaveLength(2);
+  const input=document.querySelector<HTMLInputElement>('.pv-view-find input')!;
+  input.focus(); input.value='NOTES'; input.dispatchEvent(new Event('input'));
+  expect(options()).toHaveLength(1);
+  expect(options()[0].querySelector('.pv-option-name')?.textContent).toBe('Notes');
+  expect(options()[0].querySelector('.pv-option-count')?.textContent).toBe('2');
+  key('Enter');expect(change).toHaveBeenCalledWith('inline:profile:a');
+});
+it('keeps the touch sheet above the keyboard and removes the backdrop on dismissal', () => {
+  const viewport=Object.assign(new EventTarget(),{offsetLeft:0,offsetTop:0,width:360,height:650});
+  vi.stubGlobal('visualViewport',viewport);
+  document.body.classList.add('is-mobile');
+  picker.button.click();
+  const sheet=document.querySelector<HTMLElement>('.pv-view-menu.is-sheet')!;
+  viewport.height=274;viewport.dispatchEvent(new Event('resize'));
+  expect(sheet.style.maxHeight).toBe('250px');
+  document.querySelector('.pv-picker-shade')!.dispatchEvent(new Event('pointerdown',{bubbles:true}));
+  expect(document.querySelector('.pv-picker-shade')).toBeNull();
+  document.body.classList.remove('is-mobile');
+});
+
+it('keeps the focused option inside the list when a keyboard reduces available space', () => {
+  picker.button.click();
+  const list=document.querySelector<HTMLElement>('.pv-view-options')!;
+  const last=options().at(-1)!;
+  Object.defineProperties(last,{offsetTop:{value:300},offsetHeight:{value:40}});
+  Object.defineProperty(list,'clientHeight',{value:360,configurable:true});
+  key('End');
+  expect(document.activeElement).toBe(last);
+  Object.defineProperty(list,'clientHeight',{value:120});
+  window.dispatchEvent(new Event('resize'));
+  expect(list.scrollTop).toBe(220);
 });

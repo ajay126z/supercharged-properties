@@ -10,7 +10,7 @@ Go from “show me everything marked `active`” to the notes, authors, and topi
 
 ## Find notes without remembering filenames
 
-Switch views and search, sort, expand, or filter from the sidebar header. The open note is highlighted wherever it appears in the tree.
+Switch views and search, sort, expand, or filter from the sidebar header. Find a saved view by name, or search the tree to see highlighted matches in property names, values, filenames, and folder paths. **Clear search** keeps your view and filters. The open note is highlighted wherever it appears in the tree.
 
 Start with what you know about a note - its status, author, rating, or topic. Expand a property to see its values, then open the notes that use them. Search property names, values, note names, or paths to find what you need. The sidebar remembers your last search mode in this vault after a restart.
 
@@ -31,7 +31,7 @@ Filter `status: active` to see which topics, authors, and other properties occur
 
 For example, your active project notes might use both `topic: UX` and `topic: user experience`. Filter by `status: active`, then merge those topic values within the matching group. Notes outside that group are not part of the edit.
 
-1. Right-click a value on desktop, or long-press on mobile, and choose **Filter by Value**.
+1. Right-click a value on desktop, or long-press on mobile, and choose **Filter by value**.
 2. Explore the remaining properties, or expand the note count to see the matching notes.
 3. Rename or merge inconsistent values, or remove an outdated property from the group. Review the affected notes in the preview before confirming.
 4. Choose **Clear** to return to the broader view; any folder filter remains active.
@@ -126,7 +126,7 @@ For manual installation, download `main.js`, `manifest.json`, and `styles.css` f
 
 1. Click the ribbon icon or run **Supercharged Properties: Open sidebar** from the command palette.
 2. Expand a property you use often, then expand a value to see its notes.
-3. Right-click or long-press a value and choose **Filter by Value** to explore that group.
+3. Right-click or long-press a value and choose **Filter by value** to explore that group.
 4. Open **Choose properties to show**, select useful fields and optional folders, enter a view name, and choose **Save new**.
 
 Saved views keep your property and folder selection. Value filters are optional. [Save filters with a view](docs/USER-GUIDE.md#save-filters-with-a-view). To work in a full tab instead, run **Supercharged Properties: Open in tab**.

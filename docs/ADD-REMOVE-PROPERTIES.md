@@ -8,7 +8,7 @@ Add several frontmatter properties to a folder or group of notes, or remove whol
 
 - **Folder:** right-click a folder in the file explorer and choose **Add properties to folder's notes…** or **Remove properties from folder's notes…**.
 - **Multiple files or folders:** select them in the explorer, then choose **Add properties to selected notes…** or **Remove properties from selected notes…**.
-- **YAML property or value:** right-click its row, or long-press on mobile, and choose **Add properties to these notes…** or **Remove properties from these notes…**. A property row targets notes with that property; a value row targets notes with that value.
+- **YAML property or value:** right-click its row, or long-press on mobile, and choose **Add properties to N notes…** or **Remove properties from N notes…**. A property row targets notes with that property; a value row targets notes with that value.
 
 The header shows the scope and exact eligible note count. **Include subfolders** applies to folders, including folders in a multi-selection. Excluded folders always win; their notes and non-Markdown files are omitted and counted separately. Overlapping selections count a note only once. A note without frontmatter can receive new properties. These Explorer menu entries are offered for a folder or a multi-selection, not for a single note.
 

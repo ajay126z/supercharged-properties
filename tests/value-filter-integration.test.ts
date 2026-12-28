@@ -6,7 +6,7 @@ vi.mock('obsidian', () => ({
   FuzzySuggestModal: class {},
   Plugin: class {}, ItemView: class { contentEl = document.createElement('div'); app: any; constructor(leaf: any) { this.app = leaf.app; } },
   PluginSettingTab: class {}, Modal: class {}, Notice: class {}, TFile: class {}, setIcon() {},
-  Menu: class { static items: any[] = []; constructor() { (this.constructor as any).items = []; } addItem(cb: any) { const i: any = { setTitle(t: string) { this.title = t; return this; }, setIcon() { return this; }, onClick(f: any) { this.run = f; return this; } }; cb(i); (this.constructor as any).items.push(i); return this; } showAtMouseEvent() {} }
+  Menu: class { static items: any[] = []; constructor() { (this.constructor as any).items = []; } addItem(cb: any) { const i: any = { setIsLabel(){this.label=true;return this},setWarning(){this.warning=true;return this},setTitle(t: string) { this.title = t; return this; }, setIcon() { return this; }, onClick(f: any) { this.run = f; return this; } }; cb(i); (this.constructor as any).items.push(i); return this; } addSeparator() {return this;} showAtMouseEvent() {} }
 }));
 vi.mock('../src/value-dialog', () => ({ ValueEditModal: class { constructor(_app: any, options: any) { dialogs.value = options; } open() {} } }));
 vi.mock('../src/property-rename-dialog', () => ({ PropertyRenameModal: class { constructor(_app: any, options: any) { dialogs.rename = options; } open() {} } }));
@@ -35,7 +35,7 @@ it.each(['value', 'rename', 'remove'])('keeps filtered %s writes and undo inside
     view.contentEl.querySelector(`[aria-label="${label}"]`)!.dispatchEvent(new MouseEvent('contextmenu'));
     (Menu as any).items.find((item: any) => item.title === action).run();
   };
-  menu('Show notes with type: recipe (3)', 'Filter by Value');
+  menu('Show notes with type: recipe (3)', 'Filter by value');
   (view as any).updateCondition(1,{property:'visibility',propertyLabel:'visibility',operator:'does not exist'});
   expect(view.contentEl.querySelector('.pv-filter-toggle')!.textContent).toBe('2 notes');
   if (mode === 'value') {

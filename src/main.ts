@@ -402,6 +402,24 @@ export default class SuperchargedPropertiesPlugin extends Plugin {
   }
 }
 
+// Project a literal match in a path onto its separately rendered folder and basename.
+function markMatches(target: HTMLElement, query: string, source = target.textContent ?? '', offset = 0): void {
+  const text = target.textContent ?? '';
+  const normalized = source.normalize('NFC').toLowerCase();
+  const start = source.slice(0, offset).normalize('NFC').toLowerCase().length;
+  const display = text.normalize('NFC');
+  let cursor = 0;
+  for (let i = normalized.indexOf(query); i >= 0; i = normalized.indexOf(query, i + query.length)) {
+    const from = Math.max(0, i - start), to = Math.min(display.length, i + query.length - start);
+    if (from >= to) continue;
+    if (!cursor) target.replaceChildren();
+    target.append(display.slice(cursor, from));
+    el(target, 'mark', '', display.slice(from, to));
+    cursor = to;
+  }
+  if (cursor) target.append(display.slice(cursor));
+}
+
 function el<K extends keyof HTMLElementTagNameMap>(parent: HTMLElement, tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
   return parent.createEl(tag, { cls, text });
 }
@@ -489,7 +507,8 @@ export class PropertiesView extends ItemView {
     this.input.type = 'search';
     this.input.setAttribute('aria-label', 'Filter properties and values');
     this.input.addEventListener('input', () => { this.query = fold(this.input.value); this.scheduleSearchRender(); });
-    this.searchScopeButton = this.iconButton(this.searchHeader, 'Search in', 'sliders-horizontal', () => this.openSearchScopeMenu());
+    this.searchScopeButton = this.button(this.searchHeader, '', 'Search in', () => this.openSearchScopeMenu());
+    this.searchScopeButton.className = 'pv-search-mode';
     this.searchScopeButton.setAttribute('aria-haspopup', 'menu');
     this.setSearchScope(this.plugin.prefs.searchScope);
     this.input.addEventListener('keydown', event => {
@@ -524,7 +543,11 @@ export class PropertiesView extends ItemView {
       this.restoreProfileFilter(true);
       this.query = ''; this.input.value = ''; this.expandedValues.clear();
       void this.plugin.save(); this.plugin.refresh(); this.render();
-    }, () => this.plugin.prefs.showTooltips !== false);
+    }, () => this.plugin.prefs.showTooltips !== false, create => {
+      if (this.scopePanel.hidden) this.scopeButton.click();
+      if (create) this.profileName.focus();
+      else this.scopePanel.querySelector<HTMLInputElement>('.pv-picker-search input')?.focus();
+    });
     const actions = el(header, 'div', 'pv-actions pv-nav-actions');
     this.sortButton = this.iconButton(actions, 'Sort properties', 'arrow-up-narrow-wide', () => this.openSortMenu());
     this.sortButton.setAttribute('aria-haspopup', 'menu');
@@ -642,6 +665,9 @@ export class PropertiesView extends ItemView {
     const [id, label, placeholder] = searchScopes.find(([value]) => value === scope) ?? searchScopes[0];
     this.searchScope = id;
     this.input.placeholder = placeholder;
+    this.searchScopeButton.replaceChildren();
+    el(this.searchScopeButton, 'span', '', {any:'Everything', key:'Properties', value:'Values', note:'Notes / paths'}[id]);
+    setIcon(el(this.searchScopeButton, 'span', 'pv-icon'), 'chevron-down');
     this.searchScopeButton.title = `Search in: ${label}`;
     this.searchScopeButton.setAttribute('aria-label', `Search in: ${label}`);
     this.searchScopeButton.setAttribute('data-filtered', String(id !== 'any'));
@@ -1287,10 +1313,38 @@ export class PropertiesView extends ItemView {
       this.summary.textContent += ` · Inline properties${pending ? ` · Indexing ${pending} ${pending === 1 ? 'note' : 'notes'}…` : ''}${failures ? ` · ${failures} ${failures === 1 ? 'note' : 'notes'} could not be read` : ''}`;
     }
     if (!visible) {
-      const message = this.folders.length && !this.selectedFolderPaths()?.size ? 'No notes in the selected folders.' : this.inlineView && !this.filter && this.plugin.inline.pending ? 'Reading inline properties…' : this.inlineView && !this.filter && !this.query && !index.properties.size ? 'No inline properties found in included notes.' : this.filter && !valuePaths?.size ? 'No notes match this filter.'
-        : !this.filter && !this.query && scope?.length === 0 ? 'Choose properties above to start exploring.'
-        : 'No matching properties. Adjust your search or selection.';
-      el(this.body, 'div', 'pv-empty', message);
+      const empty = el(this.body, 'div', 'pv-empty');
+      const action = (label: string, run: () => void) => this.button(empty, label, label, run);
+      const choose = () => {
+        if (this.scopePanel.hidden) this.scopeButton.click();
+        else this.scopePanel.querySelector<HTMLInputElement>('.pv-picker-search input')?.focus();
+      };
+      if (this.folders.length && !this.selectedFolderPaths()?.size) {
+        el(empty, 'strong', '', 'No notes in the selected folders.');
+        action('Review folders', () => {
+          choose();
+          this.folderRow?.querySelector('button')?.focus();
+        });
+      } else if (this.inlineView && !this.filter && this.plugin.inline.pending) {
+        empty.textContent = 'Reading inline properties…';
+      } else if (this.filter && !valuePaths?.size) {
+        el(empty, 'strong', '', 'No notes match this filter.');
+        action('Clear filters', () => this.setFilter(null));
+      } else if (this.query) {
+        setIcon(el(empty, 'span', 'pv-empty-icon'), 'search-x');
+        el(empty, 'strong', '', 'No matches for “' + (this.input.value.trim() || this.query) + '”');
+        if (valuePaths?.size && properties.length) {
+          el(empty, 'span', '', 'Clear the search to see ' + valuePaths.size + (valuePaths.size === 1 ? ' note' : ' notes') + ' in this filtered view.');
+        }
+        action('Clear search', () => {
+          this.query = ''; this.input.value = ''; this.render(); this.input.focus();
+        });
+      } else if (this.inlineView && !this.filter && !index.properties.size) {
+        empty.textContent = 'No inline properties found in included notes.';
+      } else {
+        el(empty, 'strong', '', scope?.length === 0 ? 'No properties selected.' : 'No matching properties.');
+        action('Choose properties', choose);
+      }
     }
     applyTooltips(this.contentEl, this.plugin.prefs.showTooltips !== false);
     this.body.scrollTop = scroll;
@@ -1312,7 +1366,8 @@ export class PropertiesView extends ItemView {
       icon.setAttribute('aria-hidden', 'true');
       setIcon(icon, this.inlineView ? 'text' : this.plugin.typeResolver.iconFor(property));
     }
-    el(button, 'span', 'pv-label', node.label);
+    const label = el(button, 'span', 'pv-label', node.label);
+    if (this.query && this.matches(node.label, isKey ? 'key' : 'value')) markMatches(label, this.query);
     if (isKey && this.effectivePins().has(property.id)) setIcon(el(button, 'span', 'pv-pin'), 'pin');
     if (!isKey) { const kind = (JSON.parse(node.id) as string[])[0]; if (kind !== 'string') el(button, 'span', 'pv-kind', kind); }
     if (this.plugin.prefs.counts) el(button, 'span', 'pv-count', String(count));
@@ -1382,9 +1437,13 @@ export class PropertiesView extends ItemView {
         });
       }
       setIcon(el(button, 'span', 'pv-icon'), 'file-text');
-      el(button, 'span', 'pv-note-name', path.split('/').pop()?.replace(/\.md$/, '') ?? path);
+      const name = el(button, 'span', 'pv-note-name', path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, ''));
       const folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
-      if (folder) el(button, 'small', 'pv-note-path', folder);
+      const location = folder ? el(button, 'small', 'pv-note-path', folder) : undefined;
+      if (this.query && this.matches(path, 'note')) {
+        markMatches(name, this.query, path, path.lastIndexOf('/') + 1);
+        if (location) markMatches(location, this.query, path);
+      }
       button.addEventListener('click', event => {
         const modifiedOpen = event.ctrlKey || event.metaKey;
         if (this.canEditNotes(property)) {
@@ -1540,15 +1599,28 @@ export class PropertiesView extends ItemView {
 
   private showMenu(event: MouseEvent, property: PropertyNode, node: ValueNode): void {
     const menu = new Menu();
+    const matches = this.searchMatchingPaths(property, node);
+    const kind = node === property ? undefined : (JSON.parse(node.id) as [PropertyValueKind, string])[0];
+    const label = node === property ? property.label : `${property.label} = ${node.label}`;
+    const count = (n: number) => `${n} ${n === 1 ? 'note' : 'notes'}`;
+    const scope = matches.size === node.paths.size ? count(matches.size)
+      : `${matches.size} shown of ${count(node.paths.size)}`;
+    menu.addItem(item => item.setTitle(`${label} · ${scope}`).setIsLabel(true));
+    menu.addSeparator();
+    if (node !== property) {
+      for (const exclude of [false, true]) {
+        menu.addItem(item => item.setTitle(exclude ? 'Exclude this value' : 'Filter by value')
+          .setIcon(exclude ? 'filter-x' : 'filter').onClick(() =>
+            this.updateCondition(this.filter?.conditions.length ?? 0, fromValue(property, node, exclude))));
+      }
+      menu.addSeparator();
+    }
     menu.addItem(item => item.setTitle('Open in Search').setIcon('search').onClick(() => { void this.search(property, node); }));
     menu.addItem(item => item.setTitle('Copy search query').setIcon('copy').onClick(() => { void this.copy(this.queryFor(property, node)); }));
     menu.addItem(item => item.setTitle('Copy matching note links').setIcon('link').onClick(() => {
       void this.copy([...node.paths].sort(natural).map(path => `[[${path.replace(/\.md$/, '')}]]`).join('\n'));
     }));
-    if (!this.inlineView) for (const mode of ['add','remove'] as const) menu.addItem(item => item.setTitle(mode==='add'?'Add properties to these notes…':'Remove properties from these notes…').setIcon(mode==='add'?'list-plus':'list-minus').onClick(()=>{
-      const paths=[...this.searchMatchingPaths(property, node)],label=node===property?property.label:`${property.label} = ${node.label}`;
-      this.plugin.openBulkProperties(mode,()=>resolveTreeScope(this.app.vault,paths,label,path=>this.plugin.includesPath(path),node===property));
-    }));
+    menu.addSeparator();
     if (node === property) {
       if (this.plugin.prefs.sort === 'manual' && this.orderSession) {
         const group = this.orderGroup(property.id), index = group.indexOf(property.id);
@@ -1558,7 +1630,6 @@ export class PropertiesView extends ItemView {
         }
       }
       menu.addItem(item => item.setTitle('Rename property…').setIcon('pencil').onClick(() => this.inlineView ? this.plugin.editInline(property, 'rename-property') : this.plugin.renameProperty(property)));
-      menu.addItem(item => item.setTitle('Delete property…').setIcon('trash-2').onClick(() => this.inlineView ? this.plugin.editInline(property, 'delete-property') : this.plugin.deleteProperty({ ...property, paths: this.searchMatchingPaths(property, property) })));
       const pinned = this.effectivePins().has(property.id);
       menu.addItem(item => item.setTitle(pinned ? 'Unpin property' : 'Pin property').setIcon('pin').onClick(() => {
         this.togglePin(property.id);
@@ -1575,22 +1646,36 @@ export class PropertiesView extends ItemView {
     }));
     if (this.inlineView) menu.addItem(item => item.setTitle(node === property ? 'Replace selected values…' : 'Rename value…').setIcon('pencil').onClick(() => this.plugin.editInline(property, 'replace-values', node === property ? undefined : node)));
     if (node !== property) {
-      for (const exclude of [false, true]) {
-        menu.addItem(item => item.setTitle(exclude ? 'Exclude this Value' : 'Filter by Value')
-          .setIcon(exclude ? 'filter-x' : 'filter').onClick(() =>
-            this.updateCondition(this.filter?.conditions.length ?? 0, fromValue(property, node, exclude))));
-      }
-      const [kind] = JSON.parse(node.id) as [PropertyValueKind, string];
       const addEdit = (title: string, mode: ValueEditMode, icon = 'pencil') => menu.addItem(item => item.setTitle(title).setIcon(icon).onClick(() => this.plugin.editValue(property, node, mode)));
       if (!this.inlineView && kind !== 'empty') {
         addEdit('Rename value…', 'rename');
-        if ([...property.values.values()].some(value => value !== node && (JSON.parse(value.id) as string[])[0] === kind)) addEdit('Merge value…', 'merge');
-        addEdit('Delete value…', 'delete', 'trash-2');
+        if ([...property.values.values()].some(value => value !== node && (JSON.parse(value.id) as string[])[0] === kind)) addEdit('Merge value…', 'merge', 'merge');
         if (kind === 'string' && !isWikilink(node.label)) {
           addEdit('Convert to wikilink…', 'wikilink');
           if (supportsTextSplit(property, this.plugin.typeResolver)) addEdit('Split into list…', 'split');
         }
       }
+    }
+    if (!this.inlineView) {
+      if (kind !== 'empty') menu.addSeparator();
+      for (const mode of ['add', 'remove'] as const) {
+        const title = mode === 'add' ? 'Add properties to' : 'Remove properties from';
+        menu.addItem(item => item.setTitle(`${title} ${count(matches.size)}…`)
+          .setIcon(mode === 'add' ? 'list-plus' : 'list-minus').onClick(() => {
+            const paths = [...matches];
+            this.plugin.openBulkProperties(mode, () => resolveTreeScope(this.app.vault, paths, label,
+              path => this.plugin.includesPath(path), node === property));
+          }));
+      }
+    }
+    if (node === property) {
+      menu.addSeparator();
+      menu.addItem(item => item.setTitle('Delete property…').setIcon('trash-2').setWarning(true).onClick(() =>
+        this.inlineView ? this.plugin.editInline(property, 'delete-property') : this.plugin.deleteProperty({ ...property, paths: matches })));
+    } else if (!this.inlineView && kind !== 'empty') {
+      menu.addSeparator();
+      menu.addItem(item => item.setTitle('Delete value…').setIcon('trash-2').setWarning(true).onClick(() =>
+        this.plugin.editValue(property, node, 'delete')));
     }
     menu.showAtMouseEvent(event);
   }

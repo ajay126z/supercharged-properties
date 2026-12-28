@@ -14,7 +14,7 @@ vi.mock('obsidian', () => ({
     static items: any[] = [];
     constructor() { (this.constructor as any).items = []; }
     addItem(callback: any) {
-      const item: any = { setTitle(title: string) { this.title = title; return this; }, setIcon() { return this; }, setChecked() { return this; }, setDisabled(disabled: boolean) { this.disabled = disabled; return this; }, onClick(run: any) { this.run = run; return this; } };
+      const item: any = { setIsLabel(){this.label=true;return this},setWarning(){this.warning=true;return this},setTitle(title: string) { this.title = title; return this; }, setIcon() { return this; }, setChecked() { return this; }, setDisabled(disabled: boolean) { this.disabled = disabled; return this; }, onClick(run: any) { this.run = run; return this; } };
       callback(item); (this.constructor as any).items.push(item); return this;
     }
     addSeparator() { return this; }
@@ -701,7 +701,7 @@ it.each(['number', 'checkbox', 'date', 'datetime', 'multitext'])('exposes note e
 function filterValue(label: string) {
   const button = document.querySelector(`[aria-label="${label}"]`) as HTMLElement;
   button.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
-  (Menu as any).items.find((item: any) => item.title === 'Filter by Value').run();
+  (Menu as any).items.find((item: any) => item.title === 'Filter by value').run();
 }
 it('filters counts, picker and links, preserves profiles, and clears with focus restoration', async () => {
   plugin.index.update('Two.md', { status: 'Pending', tags: ['work'] });
@@ -731,7 +731,7 @@ it('keeps a missing filter clearable and distinguishes no other visible properti
   plugin.prefs.hidden = 'tags'; view.render();
   expect(document.querySelector('.pv-empty')!.textContent).toContain('No matching properties');
   plugin.index.remove('Projects/One.md'); view.render();
-  expect(document.querySelector('.pv-empty')!.textContent).toBe('No notes match this filter.');
+  expect(document.querySelector('.pv-empty strong')!.textContent).toBe('No notes match this filter.');
   expect(document.querySelector('.pv-filter-bar')!.textContent).toContain('0 notes');
 });
 it('combines value menu filters and searches only the subset', () => {
@@ -749,11 +749,11 @@ it('combines value menu filters and searches only the subset', () => {
 });
 it('offers keyboard filtering on empty values but not property rows, independently per view', async () => {
   document.querySelector('[aria-label="Toggle status (2)"]')!.dispatchEvent(new MouseEvent('contextmenu'));
-  expect((Menu as any).items.some((item: any) => item.title === 'Filter by Value')).toBe(false);
+  expect((Menu as any).items.some((item: any) => item.title === 'Filter by value')).toBe(false);
   plugin.index.update('Empty.md', { status: null }); view.render(); click('Expand status');
   const button = document.querySelector('[aria-label="Show notes with status: (empty) (1)"]') as HTMLElement;
   button.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true }));
-  (Menu as any).items.find((item: any) => item.title === 'Filter by Value').run();
+  (Menu as any).items.find((item: any) => item.title === 'Filter by value').run();
   expect(document.querySelector('.pv-filter-bar')!.textContent).toContain('is empty');
   const other = new PropertiesView({ app: view.app } as any, plugin); await other.onOpen();
   expect((other.contentEl.querySelector('.pv-filter-bar') as HTMLElement).hidden).toBe(true);
@@ -766,7 +766,7 @@ it('opens the value filter menu on long-press without expanding notes', () => {
     const row = document.querySelector('[aria-label="Show notes with status: Done (1)"]') as HTMLElement;
     row.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerType: 'touch', pointerId: 1, clientX: 10, clientY: 20 }));
     vi.advanceTimersByTime(500);
-    expect((Menu as any).items.some((item: any) => item.title === 'Filter by Value')).toBe(true);
+    expect((Menu as any).items.some((item: any) => item.title === 'Filter by value')).toBe(true);
     row.dispatchEvent(new Event('pointerup')); row.click();
     expect(document.querySelector('.pv-notes')).toBeNull();
   } finally { vi.useRealTimers(); }
@@ -883,9 +883,9 @@ it('offers separate inline search and edit actions without YAML note editing', (
   expect(document.querySelector('[aria-label="Choose properties to show"]')!.hasAttribute('disabled')).toBe(false);
   click('Expand status');expect(document.querySelector('.pv-tree')!.textContent).toContain('inline only');expect(document.querySelector('.pv-tree')!.textContent).not.toContain('Done');
   document.querySelector('[aria-label="Toggle status (1)"]')!.dispatchEvent(new MouseEvent('contextmenu'));
-  expect((Menu as any).items.map((i:any)=>i.title)).toEqual(['Open in Search','Copy search query','Copy matching note links','Rename property…','Delete property…','Pin property','Hide property','Convert to YAML property…','Replace selected values…']);
+  expect((Menu as any).items.map((i:any)=>i.title)).toEqual(['status · 1 note','Open in Search','Copy search query','Copy matching note links','Rename property…','Pin property','Hide property','Convert to YAML property…','Replace selected values…','Delete property…']);
   document.querySelector('[aria-label="Show notes with status: inline only (1)"]')!.dispatchEvent(new MouseEvent('contextmenu'));
-  expect((Menu as any).items.map((i:any)=>i.title)).toEqual(['Open in Search','Copy search query','Copy matching note links','Convert to YAML property…','Rename value…','Filter by Value','Exclude this Value']);
+  expect((Menu as any).items.map((i:any)=>i.title)).toEqual(['status = inline only · 1 note','Filter by value','Exclude this value','Open in Search','Copy search query','Copy matching note links','Convert to YAML property…','Rename value…']);
   view.render(); click('Show notes with status: inline only (1)');
   const note=document.querySelector<HTMLButtonElement>('.pv-file')!;expect(note.hasAttribute('aria-haspopup')).toBe(false);note.click();expect(openFile).toHaveBeenCalledOnce();
 });
@@ -1227,8 +1227,8 @@ it('intersects folder and Value filters, with independent clear actions',()=>{
  setFolders(['Projects']);click('Clear property filter');expect(plugin.prefs.folders).toEqual(['Projects']);expect((view as any).activeIndex().properties.has('status')).toBe(true);
 });
 it('keeps stale or excluded folder chips and shows the empty-scope message',()=>{
- setFolders(['Missing']);click('Choose properties to show');expect(document.querySelector('.pv-folder-chip.is-unavailable')!.textContent).toContain('Missing');expect(document.querySelector('.pv-empty')!.textContent).toBe('No notes in the selected folders.');
- setFolders(['Projects']);plugin.prefs.excludedFolders='Projects';view.render();expect(plugin.prefs.folders).toEqual(['Projects']);expect(document.querySelector('.pv-folder-chip.is-unavailable')).not.toBeNull();expect(document.querySelector('.pv-empty')!.textContent).toBe('No notes in the selected folders.');
+ setFolders(['Missing']);click('Choose properties to show');expect(document.querySelector('.pv-folder-chip.is-unavailable')!.textContent).toContain('Missing');expect(document.querySelector('.pv-empty strong')!.textContent).toBe('No notes in the selected folders.');
+ setFolders(['Projects']);plugin.prefs.excludedFolders='Projects';view.render();expect(plugin.prefs.folders).toEqual(['Projects']);expect(document.querySelector('.pv-folder-chip.is-unavailable')).not.toBeNull();expect(document.querySelector('.pv-empty strong')!.textContent).toBe('No notes in the selected folders.');
 });
 it('keeps YAML and Inline folder selections and saved views independent',()=>{
  setFolders(['Projects']);enableInlineView();plugin.inline.index.update('Books/A.md',{author:'AJ'});setFolders(['Books']);click('Choose properties to show');nameProfile('Books');click('Save selection as new profile');
@@ -1281,8 +1281,8 @@ it('opens bulk dialogs with only the derived YAML node paths and omits both acti
  plugin.openBulkProperties=vi.fn();plugin.includesPath=()=>true;
  const files=new Map(['Projects/One.md','Two.md'].map(path=>[path,Object.assign(new TFile(),{path,extension:'md'})]));(view.app as any).vault.getAbstractFileByPath=(path:string)=>files.get(path);
  setFolders(['Projects']);const property=(view as any).activeIndex().properties.get('status');(view as any).showMenu(new MouseEvent('contextmenu'),property,property);
- (Menu as any).items.find((i:any)=>i.title==='Add properties to these notes…').run();expect(plugin.openBulkProperties.mock.calls[0][1](true).paths).toEqual(['Projects/One.md']);
- const value=[...property.values.values()][0];(view as any).showMenu(new MouseEvent('contextmenu'),property,value);(Menu as any).items.find((i:any)=>i.title==='Remove properties from these notes…').run();expect(plugin.openBulkProperties.mock.calls[1][1](true).paths).toEqual(['Projects/One.md']);
+ (Menu as any).items.find((i:any)=>i.title==='Add properties to 1 note…').run();expect(plugin.openBulkProperties.mock.calls[0][1](true).paths).toEqual(['Projects/One.md']);
+ const value=[...property.values.values()][0];(view as any).showMenu(new MouseEvent('contextmenu'),property,value);(Menu as any).items.find((i:any)=>i.title==='Remove properties from 1 note…').run();expect(plugin.openBulkProperties.mock.calls[1][1](true).paths).toEqual(['Projects/One.md']);
  (view as any).inlineView=true;(view as any).showMenu(new MouseEvent('contextmenu'),property,value);expect((Menu as any).items.some((i:any)=>i.title.startsWith('Add properties')||i.title.startsWith('Remove properties'))).toBe(false);
 });
 
@@ -1296,7 +1296,7 @@ it('limits both property removal options to all 16 path-search matches out of 10
  for(const node of [property,value]){
   (view as any).showMenu(new MouseEvent('contextmenu'),property,node);const items=(Menu as any).items;
   if(node===property){items.find((i:any)=>i.title==='Delete property…').run();expect([...plugin.deleteProperty.mock.calls.at(-1)[0].paths].sort()).toEqual(expected);}
-  items.find((i:any)=>i.title==='Remove properties from these notes…').run();expect(plugin.openBulkProperties.mock.calls.at(-1)[1](true).paths).toEqual(expected);
+  items.find((i:any)=>i.title==='Remove properties from 16 notes…').run();expect(plugin.openBulkProperties.mock.calls.at(-1)[1](true).paths).toEqual(expected);
  }
  (view as any).searchExpanded=false;view.render();(view as any).showMenu(new MouseEvent('contextmenu'),property,property);(Menu as any).items.find((i:any)=>i.title==='Delete property…').run();expect(plugin.deleteProperty.mock.calls.at(-1)[0].paths.size).toBe(16);
  expect(property.paths.size).toBe(1045);expect(value.paths.size).toBe(1045);
@@ -1324,7 +1324,7 @@ it.each(['delete','remove'] as const)('writes and undoes only 16 searched notes 
  if(action==='delete'){
   (Menu as any).items.find((i:any)=>i.title==='Delete property…').run();const scoped=plugin.deleteProperty.mock.calls[0][0];const plan=editor.previewPropertyDelete(scoped.label,scoped.paths);expect(plan.total).toBe(16);expect((await editor.apply(plan)).updated).toBe(16);
  }else{
-  (Menu as any).items.find((i:any)=>i.title==='Remove properties from these notes…').run();const scope=plugin.openBulkProperties.mock.calls[0][1](true);const service=new BulkPropertiesService({eligible:path=>files.has(path),frontmatter:read,configuredType:()=>undefined,process},editor);const plan=service.preview(scope.paths,{keys:['OMG']});expect(plan.notes.filter(n=>n.changes.length)).toHaveLength(16);await service.apply(plan);
+  (Menu as any).items.find((i:any)=>i.title==='Remove properties from 16 notes…').run();const scope=plugin.openBulkProperties.mock.calls[0][1](true);const service=new BulkPropertiesService({eligible:path=>files.has(path),frontmatter:read,configuredType:()=>undefined,process},editor);const plan=service.preview(scope.paths,{keys:['OMG']});expect(plan.notes.filter(n=>n.changes.length)).toHaveLength(16);await service.apply(plan);
  }
  expect(process).toHaveBeenCalledTimes(16);for(const [path,text]of disk)if(path.includes('/Compass/'))expect(read(path)).toEqual({other:'keep'});else expect(text).toBe(original.get(path));
  expect((await editor.undo()).restored).toBe(16);for(const [path,text]of disk){expect(read(path)).toEqual({OMG:'Yes',other:'keep'});if(!path.includes('/Compass/'))expect(text).toBe(original.get(path));}expect(process).toHaveBeenCalledTimes(32);
@@ -1363,7 +1363,7 @@ it('keeps exact counts and deletion scope before offscreen search rows mount, an
   const property=plugin.index.properties.get('omg');
   (view as any).showMenu(new MouseEvent('contextmenu'),property,property);
   (Menu as any).items.find((i:any)=>i.title==='Delete property…').run();expect(plugin.deleteProperty.mock.calls[0][0].paths.size).toBe(16);
-  (Menu as any).items.find((i:any)=>i.title==='Remove properties from these notes…').run();expect(plugin.openBulkProperties.mock.calls[0][1](true).paths).toHaveLength(16);
+  (Menu as any).items.find((i:any)=>i.title==='Remove properties from 16 notes…').run();expect(plugin.openBulkProperties.mock.calls[0][1](true).paths).toHaveLength(16);
   const notes=(view as any).orderedRenderedNotes(property);expect(notes).toHaveLength(16);expect(notes[0].path).toBe('Calendar/Compass/Note 0.md');expect(notes[15].path).toBe('Calendar/Compass/Note 15.md');
   (view as any).noteAnchor={property:property.id,row:notes[0].row,context:(view as any).noteSelectionContext()};
   (view as any).selectNoteRange(property,notes[15].row,notes[15].path);expect((view as any).selectedNotes.paths.size).toBe(16);
@@ -1494,7 +1494,7 @@ it.each([false,true])('keeps dropdown counts independent of the selected folder-
  if(inline){plugin.prefs.showInlineProperties=true;plugin.inline={index:source,pending:0,failures:new Set()};}else plugin.index=source;
  const prefs=inline?(view as any).inlinePrefs:plugin.prefs;const prefix=inline?'inline:':'';
  prefs.profiles=[{id:'books',name:'Books',keys:keys.slice(0,8),folders:['Books']},{id:'general',name:'General Properties',keys:keys.slice(16,22)},{id:'maps',name:'Maps',keys:keys.slice(0,77)},{id:'dots',name:'Dots',keys:[...keys.slice(0,4),...keys.slice(16,21)]},{id:'daily',name:'Daily Notes',keys:[...keys.slice(0,4),...keys.slice(16,24)]}];view.render();
- const labels=()=>{click('Property view');const result=Array.from(document.querySelectorAll<HTMLElement>('.pv-view-option')).filter(e=>inline?e.dataset.value==='inline'||e.dataset.value?.startsWith('inline:'):!e.dataset.value?.startsWith('inline')).map(e=>e.textContent);(view as any).profilePicker.close(false);return result;};
+ const labels=()=>{click('Property view');const result=Array.from(document.querySelectorAll<HTMLElement>('.pv-view-option')).filter(e=>inline?e.dataset.value==='inline'||e.dataset.value?.startsWith('inline:'):!e.dataset.value?.startsWith('inline')).map(e=>e.getAttribute('aria-label'));(view as any).profilePicker.close(false);return result;};
  const expected=[inline?'Inline Properties (78)':'All properties (78)',...['Books (8)','General Properties (6)','Maps (77)','Dots (9)','Daily Notes (12)'].map(label=>inline?'Inline: '+label:label)];
  chooseView(inline?'inline':'all');expect(labels()).toEqual(expected);
  for(const id of ['books','general','maps','dots','daily']){chooseView(`${prefix}profile:${id}`);expect(labels()).toEqual(expected);}
@@ -1502,7 +1502,7 @@ it.each([false,true])('keeps dropdown counts independent of the selected folder-
 it('counts each profile using its own folders while ignoring temporary search and Value filters',()=>{
  plugin.index=new PropertyIndex();plugin.index.update('Books/A.md',{status:'active',author:'AJ',rating:4});plugin.index.update('Other/B.md',{status:'closed',topic:'maps'});
  plugin.prefs.profiles=[{id:'books',name:'Books',keys:['status','author','topic','missing'],folders:['Books']},{id:'other',name:'Other',keys:['status','author','topic'],folders:['Other']}];view.render();
- const labels=()=>{click('Property view');const result=Array.from(document.querySelectorAll('.pv-view-option')).map(e=>e.textContent);(view as any).profilePicker.close(false);return result;};
+ const labels=()=>{click('Property view');const result=Array.from(document.querySelectorAll('.pv-view-option')).map(e=>e.getAttribute('aria-label'));(view as any).profilePicker.close(false);return result;};
  const expected=['All properties (4)','Books (2)','Other (2)'];expect(labels()).toEqual(expected);chooseView('profile:books');
  const status=plugin.index.properties.get('status'),value=[...status.values.values()].find((v:any)=>v.label==='active');(view as any).updateCondition(0,{operator:'is',property:status.id,propertyLabel:status.label,value:value.id,label:value.label});(view as any).query='author';(view as any).searchScope='key';view.render();expect(labels()).toEqual(expected);
  expect(propertyOrder()).toEqual(['author']);expect(document.querySelector('.pv-summary')?.textContent).toBe('1 property · 1 matching note');
@@ -1513,7 +1513,7 @@ it('keeps modified and custom folder-selection counts local to their dropdown en
  plugin.index=new PropertyIndex();plugin.index.update('Books/A.md',{author:'AJ',rating:4});plugin.index.update('Other/B.md',{topic:'maps'});
  plugin.prefs.profiles=[{id:'books',name:'Books',keys:['author','rating'],folders:['Books']},{id:'other',name:'Other',keys:['topic'],folders:['Other']}];view.render();chooseView('profile:books');plugin.prefs.folders=['Missing'];view.render();
  expect(document.querySelector('[aria-label="Property view"]')?.getAttribute('aria-description')).toBe('Books (modified) (0)');
- plugin.prefs.activeProfile=null;plugin.prefs.scope=null;plugin.prefs.folders=['Other'];view.render();click('Property view');expect(Array.from(document.querySelectorAll('.pv-view-option')).map(e=>e.textContent)).toEqual(['All properties (3)','Custom selection (1)','Books (2)','Other (1)']);
+ plugin.prefs.activeProfile=null;plugin.prefs.scope=null;plugin.prefs.folders=['Other'];view.render();click('Property view');expect(Array.from(document.querySelectorAll('.pv-view-option')).map(e=>e.getAttribute('aria-label'))).toEqual(['All properties (3)','Custom selection (1)','Books (2)','Other (1)']);
 });
 
 it.each([false,true])('keeps folder-scoped property choices local when switching profiles (inline=%s)',inline=>{
@@ -1584,7 +1584,7 @@ it('offers missing-key filters from the toolbar and includes notes without front
 it('excludes a value through its context menu, requiring the key, and prevents duplicate conditions',()=>{
   plugin.index.update('Missing.md',{tags:['other']});view.render();click('Expand status');
   document.querySelector('[aria-label="Show notes with status: Done (1)"]')!.dispatchEvent(new MouseEvent('contextmenu'));
-  (Menu as any).items.find((item:any)=>item.title==='Exclude this Value').run();
+  (Menu as any).items.find((item:any)=>item.title==='Exclude this value').run();
   expect((view as any).filterPaths()).toEqual(new Set(['Two.md']));
   click('Add filter');changeOperator(2,'is not');pickFilterChoice('Choose filter value','Done');
   expect((Notice as any).messages).toContain('This filter already exists.');
@@ -1964,7 +1964,7 @@ it('keeps counts in the picker and places the profile before the toolbar actions
   expect(header.firstElementChild?.contains(picker)).toBe(true);
   expect(header.lastElementChild?.classList.contains('pv-nav-actions')).toBe(true);
   picker.click();
-  expect(document.querySelector('.pv-view-option')?.textContent).toBe('All properties (2)');
+  expect(document.querySelector('.pv-view-option')?.getAttribute('aria-label')).toBe('All properties (2)');
 });
 
 it('tracks the open path across duplicate basenames, rerenders and file changes without replacing rows', () => {
@@ -1985,4 +1985,45 @@ it('tracks the open path across duplicate basenames, rerenders and file changes 
   expect(current()).toBeNull();
   view.render();
   expect(current()?.dataset.notePath).toBe('Projects/One.md');
+});
+
+it('highlights literal text in names, values and split paths without injecting markup', () => {
+  plugin.index.update('Studio/Design brief.md', {'Design [x]':'<b>Design</b>'});
+  click('Toggle search');
+  const input = document.querySelector<HTMLInputElement>('.pv-filter')!;
+  const search = (q:string) => {input.value=q; input.dispatchEvent(new Event('input')); view.render();};
+  search('DESIGN');
+  expect(document.querySelector('.pv-property-row mark')?.textContent).toBe('Design');
+  expect(document.querySelector('.pv-values .pv-label mark')?.textContent).toBe('Design');
+  expect(document.querySelector('.pv-label b')).toBeNull();
+  search('studio/design');
+  expect(document.querySelector('.pv-note-path mark')?.textContent).toBe('Studio');
+  expect(document.querySelector('.pv-note-name mark')?.textContent).toBe('Design');
+  search('[x]');
+  expect(document.querySelector('.pv-label mark')?.textContent).toBe('[x]');
+});
+it('clears only the unsuccessful search and keeps the filter and profile', () => {
+  click('Expand status'); filterValue('Show notes with status: Done (1)');
+  click('Toggle search');
+  const input=document.querySelector<HTMLInputElement>('.pv-filter')!;
+  input.value='nothing found';input.dispatchEvent(new Event('input'));view.render();
+  click('Clear search');
+  expect(document.activeElement).toBe(input);
+  expect(input.value).toBe('');
+  expect((view as any).filterPaths()).toEqual(new Set(['Projects/One.md']));
+  expect(document.querySelector('.pv-empty')).toBeNull();
+});
+it('opens view creation from the picker and leaves the current selection unchanged', () => {
+  click('Property view');
+  document.querySelector<HTMLButtonElement>('.pv-view-footer button')!.click();
+  expect(document.querySelector('.pv-view-menu')).toBeNull();
+  expect(document.activeElement).toBe(document.querySelector('.pv-profile-name'));
+  expect(plugin.prefs.scope).toBeNull();
+});
+it('labels the value menu and places the destructive action last', () => {
+  click('Expand status');
+  document.querySelector('[aria-label="Show notes with status: Done (1)"]')!.dispatchEvent(new MouseEvent('contextmenu'));
+  const items=(Menu as any).items;
+  expect(items[0]).toMatchObject({title:'status = Done · 1 note', label:true});
+  expect(items.at(-1)).toMatchObject({title:'Delete value…',warning:true});
 });
