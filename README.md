@@ -40,7 +40,7 @@ The Value filter narrows property-row and value-row edits to matching notes and 
 
 ## See what’s due this week
 
-Choose a **Date** or **Date & time** property and keep **is on**. Open **Specific date**, choose **This week**, and select **Apply**. Add `status is not done` with **All (AND)** to see only unfinished work.
+Choose a **Date** or **Date & time** property and keep **is on**. Open **Specific date**, choose **This week**, and select **Apply**. Add `status is not done` with **All (AND)** to see only unfinished work. Desktop shows the calendar range below the rule. On mobile, tap the relative value to check the dates.
 
 ![Filter by This week, exclude completed work, and see the matches change a week later](docs/media/10-relative-dates.gif)
 
@@ -59,6 +59,8 @@ Pin frequently used properties, hide distracting fields, and exclude template fo
 **Save filters with a view.** Apply `status is active`, then choose **New view** in the view picker. Select `due` and `owner`, add the Projects folder, and review **Filters**. Name the view **Active projects** and choose **Create view**. The preview shows how many notes match before you save.
 
 **Make a variation.** Open **Edit view** beside the view name and choose **Duplicate**. Change the filter or arrange the properties without changing the original. Use **Manage views** in the picker to put frequently used views first.
+
+**Try a filter without losing your saved rules.** Change `active` to `todo` and choose **Reset** to return to `active` while keeping your search and folder selection. On mobile, tap the clock to review saved conditions.
 
 When you switch views, the funnel badge shows how many filters are active. Select it to show or hide the controls on desktop and mobile. Each view also remembers its temporary filters while the tab is open. Switch from Reading to Projects and back to resume where you left off. Reselect the active view to restore its saved filters.
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { datePredicate, presets, targetLabel, type DateOperator, type DateRule, type Preset, type Target } from './date-filter';
+import { relativeDateHint, datePredicate, presets, targetLabel, type DateOperator, type DateRule, type Preset, type Target } from './date-filter';
 
 export function dateFilterInput(parent: HTMLElement, op: DateOperator, withTime: boolean,
   initial: DateRule | undefined, commit: (item: {id: string; label: string}) => void): () => DateRule {
@@ -32,6 +32,7 @@ export function dateFilterInput(parent: HTMLElement, op: DateOperator, withTime:
   if (range) group.createSpan({text:'Through'});
   const end = range ? endpoint('End date',initial?.end) : undefined;
   const read = (): DateRule => ({withTime,start:start(),end:end?.()});
+  const hint = group.createDiv({cls:'pv-date-hint',attr:{role:'status'}});
   const error = group.createEl('small');
   const apply = group.createEl('button',{text:'Apply',cls:'pv-rule-apply'});
   apply.type = 'button';
@@ -39,6 +40,8 @@ export function dateFilterInput(parent: HTMLElement, op: DateOperator, withTime:
   function validate(): boolean {
     const rule = read();
     apply.disabled = !datePredicate(op,rule,new Date());
+    hint.textContent = apply.disabled ? '' : relativeDateHint(op,rule);
+    hint.hidden = !hint.textContent;
     error.hidden = !apply.disabled || [rule.start,rule.end].some(t => t?.preset === 'Specific date' && !t.value);
     error.textContent = range ? 'Check the dates, day counts and range order.' : 'Choose a valid date or positive whole day count.';
     return !apply.disabled;

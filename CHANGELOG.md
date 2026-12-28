@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- Identify saved and temporary filters and reset only the filters for the current view. Desktop shows the saved conditions and mobile offers a compact review sheet.
+- Check the calendar dates behind relative filters below the rule on desktop and in the date editor on mobile.
+
 - Create, edit and duplicate YAML and Inline views in a draft with live counts, folder suggestions, saved filters and per-view property ordering. Cancel discards the draft.
 - Reorder saved views within each source using drag handles or arrow buttons in **Manage views**. Built-in views stay first.
 - Open quick property selection from the sidebar summary. The icon beside a saved view now opens **Edit view**.

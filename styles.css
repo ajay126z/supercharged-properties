@@ -387,8 +387,8 @@
 .pv-review-modal .pv-edit-field > span:first-child { color:var(--text-muted); }
 .pv-current, .pv-review-modal .pv-edit-field :is(input,select) { min-height:36px; max-width:100%; }
 .pv-current { overflow-wrap:anywhere; padding:8px 10px; border-radius:var(--radius-s,6px); border:1px solid var(--background-modifier-border); background:var(--background-secondary); }
-.pv-review-warning { align-items:flex-start; padding:10px; gap:10px; margin-block:12px; border:1px solid var(--background-modifier-border); border-inline-start:3px solid var(--text-warning,var(--color-orange)); background:var(--background-secondary); border-radius:var(--radius-s,6px); overflow-wrap:anywhere; line-height:1.45; }
-.pv-review-warning svg { color:var(--text-warning,var(--color-orange)); margin-top:2px; }
+.pv-review-warning { align-items:flex-start; padding:10px; gap:10px; margin-block:12px; border:1px solid var(--background-modifier-border); border-inline-start:3px solid var(--text-warning,var(--color-orange,#e7bc82)); background:var(--background-secondary); border-radius:var(--radius-s,6px); overflow-wrap:anywhere; line-height:1.45; }
+.pv-review-warning svg { color:var(--text-warning,var(--color-orange,#e7bc82)); margin-top:2px; }
 .pv-review-warning.is-danger { border-inline-start-color:var(--text-error); }
 .pv-review-warning.is-danger svg { color:var(--text-error); }
 .pv-review-tabs { flex-wrap:wrap; border-bottom:1px solid var(--background-modifier-border); gap:12px; color:var(--text-muted); }
@@ -489,3 +489,33 @@
 .pv-edit-folders .pv-edit-row { padding-inline-start:10px; border-radius:6px; }
 .pv-edit-folders .is-unavailable { color:var(--text-muted); }
 .pv-edit-content p { font-size:0.92em; line-height:1.45; margin:4px 0 10px; }
+
+/* Filter state shares the existing header. Touch details open on demand. */
+.pv-filter-bar .pv-rule-header { flex-wrap:nowrap; }
+.pv-filter-bar .pv-rule-header > .pv-filter-state, .pv-filter-original, .pv-date-hint, .pv-filter-cleared { display:flex; align-items:center; gap:6px; color:var(--text-muted); font-size:inherit; min-width:0; }
+.pv-filter-bar .pv-rule-header > .pv-filter-state { font-weight:500; margin-inline-end:auto; }
+.pv-filter-bar .pv-rule-header > .pv-filter-state.is-temporary, .pv-filter-clock { color:var(--text-warning,var(--color-orange,#e7bc82)); }
+.pv-filter-bar .pv-rule-header > .pv-filter-reset { color:var(--text-accent); padding-inline:5px; }
+.pv-rule-header > button.pv-filter-state, .pv-rule-header > button.pv-filter-reset, .pv-compact-rules button { min-width:var(--pv-hit); }
+.pv-filter-bar .pv-compact-rules > button { padding-inline:2px; }
+.pv-filter-bar .pv-compact-rules .pv-match-mode button { min-width:44px; }
+.pv-filter-bar:has(.pv-rule-header) { container-type:inline-size; }
+@container (max-width:345px) {
+  .pv-rule-header:has(.pv-match-mode) { gap:2px; }
+  .pv-rule-header:has(.pv-match-mode) .pv-match-mode button { padding-inline:4px; }
+}
+.pv-filter-original, .pv-date-hint { grid-column:1/-1; padding:4px 6px; overflow-wrap:anywhere; }
+.pv-filter-original { max-height:5em; overflow:auto; align-items:flex-start; }
+.pv-filter-bar .pv-date-hint[hidden], .pv-filter-cleared[hidden] { display:none; }
+.pv-filter-cleared { flex:none; padding:10px 14px; gap:10px; border-bottom:1px solid var(--background-modifier-border); background:var(--background-secondary); font-size:var(--font-ui-small,14px); }
+.pv-filter-cleared strong { color:var(--text-normal); }
+.pv-filter-cleared > div { min-width:0; }
+.pv-filter-cleared > div > div { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:3px; }
+.pv-filter-cleared button { margin-inline-start:auto; color:var(--text-accent); }
+.pv-view button.pv-filter-button { position:relative; }
+.pv-filter-clock { position:absolute; bottom:0; right:0; display:flex; border-radius:50%; background:var(--background-secondary); pointer-events:none; }
+.pv-view .pv-header .pv-filter-clock svg { width:14px; height:14px; }
+.pv-filter-sheet.modal-container { align-items:flex-end; justify-content:center; padding:0; }
+.pv-filter-sheet .modal { width:100%; max-width:500px; height:auto; margin:0; min-height:0; max-height:85vh; padding:18px 18px max(14px,env(safe-area-inset-bottom)); border-radius:16px 16px 0 0; overflow:auto; }
+.pv-filter-sheet .modal-content { display:flex; flex-direction:column; gap:10px; overflow-wrap:anywhere; }
+.pv-filter-sheet .modal-content button { min-height:44px; width:100%; margin:0; }

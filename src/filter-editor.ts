@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 import { FuzzySuggestModal, setIcon, type App } from 'obsidian';
-import { isDateOperator, type DateRule } from './date-filter';
+import { FilterDetails, describeFilter } from './filter-details';
+import { sameFilter, copyFilter } from './saved-filter';
+import { usesTouchLayout } from './mobile-layout';
+import { isDateOperator, relativeDateHint, type DateRule } from './date-filter';
 import { dateFilterInput } from './date-filter-input';
 import { parseNoteNumber } from './note-value-operations';
 import { fold, natural, type PropertyIndex } from './index';
@@ -30,6 +33,9 @@ interface Callbacks {
 
 /** Only complete conditions enter the live filter. A pending edit can be discarded. */
 export class FilterEditor {
+  private saved?: ValueFilter;
+  private reminder?: HTMLElement;
+  private day = '';
   private draft?: Draft;
   private filter: ValueFilter | null = null;
   private collapsed = false;
@@ -38,6 +44,10 @@ export class FilterEditor {
   constructor(private app: App, private bar: HTMLElement, private controls: HTMLElement,
     private toggle: HTMLButtonElement, private add: HTMLButtonElement, private actions: HTMLElement,
     private callbacks: Callbacks) {
+    if (!callbacks.embedded) {
+      this.reminder = bar.parentElement!.createDiv({cls:'pv-filter-cleared'});
+      bar.after(this.reminder);
+    }
     this.bar.setAttribute('role','group');
     this.bar.setAttribute('aria-label','Property filters');
     this.add.textContent = 'Add filter';
@@ -55,15 +65,21 @@ export class FilterEditor {
 
   get pending(): boolean { return !!this.draft; }
 
-  restore(filter: ValueFilter | null): void {
+  restore(filter: ValueFilter | null, saved?:ValueFilter): void {
+    this.saved = saved;
     this.draft = undefined;
     this.filter = filter;
     this.collapsed = !!filter;
     this.draw();
   }
 
-  sync(filter: ValueFilter | null): void {
-    if (this.filter === filter) return;
+  sync(filter: ValueFilter | null, saved?:ValueFilter): void {
+    const changed = saved !== this.saved;
+    this.saved = saved;
+    if (this.filter === filter) {
+      if (changed || (this.day && this.day !== new Date().toDateString() && !this.draft)) this.draw();
+      return;
+    }
     this.filter = filter;
     this.draft = undefined;
     this.collapsed = false;
@@ -71,7 +87,11 @@ export class FilterEditor {
   }
 
   togglePanel(): void {
-    if (!this.filter && !this.draft) { this.addRow(); return; }
+    if (!this.filter && !this.draft) {
+      if (this.saved && usesTouchLayout(this.bar)) this.details();
+      else this.addRow();
+      return;
+    }
     if (this.draft) { this.cancel(); return; }
     this.collapsed = !this.collapsed;
     this.draw();
@@ -118,6 +138,80 @@ export class FilterEditor {
     return button;
   }
 
+  private get temporary(): boolean {
+    return this.saved ? !sameFilter(this.saved,this.filter) : !!this.filter;
+  }
+
+  private reset(): void {
+    if (!this.saved || this.draft) return;
+    this.callbacks.match(copyFilter(this.saved));
+    this.toggle.focus({preventScroll:true});
+  }
+
+  private details(): void {
+    const saved = this.saved, current = this.filter;
+    const valid = () => this.bar.isConnected && saved === this.saved && current === this.filter;
+    new FilterDetails(this.app,saved,!current,
+      () => { if (valid()) this.reset(); },
+      () => { if (valid()) this.addRow(); }).open();
+  }
+
+  private drawState(): void {
+    if (!this.reminder) return;
+    const cleared = !!this.saved && !this.filter && !this.draft;
+    const compact = usesTouchLayout(this.bar);
+    this.reminder.hidden = !cleared || compact;
+    this.reminder.replaceChildren();
+    this.toggle.querySelector('.pv-filter-clock')?.remove();
+    if (this.bar.hidden && this.temporary && (compact || !cleared)) {
+      const badge = this.toggle.createSpan({cls:'pv-filter-clock',attr:{'aria-hidden':'true'}});
+      setIcon(badge,'clock-3');
+      this.toggle.setAttribute('aria-description',cleared ? 'Saved filters cleared. Open to restore.' :
+        'Temporary filters · ' + this.filter!.conditions.length);
+    }
+    if (!this.reminder.hidden && this.saved) {
+      this.icon(this.reminder,'filter-x');
+      const message = this.reminder.createDiv();
+      message.createEl('strong',{text:'Filters cleared'});
+      message.createDiv({text:this.saved.conditions.length === 1 ? 'Saved filter · ' + describeFilter(this.saved.conditions[0]) :
+        this.saved.conditions.length + ' saved filters'});
+      this.button(this.reminder,'Restore','Restore saved filters',() => this.reset());
+    }
+  }
+
+  private status(head: HTMLElement, count:number): void {
+    const compact = usesTouchLayout(this.bar);
+    const multiple = count > 1;
+    const temporary = this.temporary;
+    const label = temporary ? 'Temporary' : 'Saved';
+    const state = temporary && compact
+      ? this.button(head,'','Review temporary filters',() => this.details())
+      : head.createSpan({attr:{'aria-label':label + ' filters'}});
+    state.classList.add('pv-filter-state');
+    if (temporary && compact) {
+      state.setAttribute('aria-haspopup','dialog');
+      state.toggleAttribute('disabled',!!this.draft);
+    }
+    state.classList.toggle('is-temporary',temporary);
+    this.icon(state,temporary ? 'clock-3' : 'bookmark-check');
+    if (!multiple) state.createSpan({text:label});
+    if (compact && multiple) head.classList.add('pv-compact-rules');
+  }
+
+  private feedback(): void {
+    if (usesTouchLayout(this.bar)) return;
+    if (!this.callbacks.embedded && this.saved && this.temporary) {
+      const saved = this.saved.conditions;
+      const current = this.filter?.conditions;
+      const one = saved.length === 1 && current?.length === 1 && saved[0].property === current[0].property &&
+        saved[0].operator === current[0].operator;
+      const text = one && 'label' in saved[0] ? 'Saved value · ' + saved[0].label :
+        'Saved · ' + saved.map(describeFilter).join(this.saved.mode === 'all' ? ' AND ' : ' OR ');
+      const hint = this.list.createDiv({cls:'pv-filter-original',text});
+      this.icon(hint,'bookmark-check');
+    }
+  }
+
   private draw(): void {
     this.revision++;
     const filter = this.filter;
@@ -134,22 +228,25 @@ export class FilterEditor {
     this.toggle.classList.toggle('is-filtered', !!filter);
     this.actions.hidden = !filter;
     this.add.disabled = !!this.draft;
+    this.drawState();
     if (this.bar.hidden) return;
     const head = this.controls.createDiv({ cls:'pv-rule-header' });
-    const title = count ? count + (count === 1 ? ' filter' : ' filters') : 'New filter';
+    const compact = !this.callbacks.embedded && count > 1 && usesTouchLayout(this.bar);
+    const title = compact ? String(count) : count ? count + (count === 1 ? ' filter' : ' filters') : 'New filter';
     const collapse = this.button(head, title, 'Toggle filter conditions', () => {
       this.togglePanel();
       (this.controls.querySelector('button') ?? this.toggle).focus();
     });
     this.icon(collapse,'chevron-down');
     if (this.callbacks.embedded) collapse.hidden = true;
+    if (filter && !this.callbacks.embedded) this.status(head,count);
     if (filter && count > 1) {
       const modes = head.createDiv({ cls:'pv-match-mode' });
       modes.setAttribute('role','group');
       modes.setAttribute('aria-label','Match conditions');
       for (const match of ['any','all'] as const) {
         const label = match === 'any' ? 'Any (OR)' : 'All (AND)';
-        const button = this.button(modes, label, 'Match ' + label, () => {
+        const button = this.button(modes, compact ? (match === 'any' ? 'Any' : 'All') : label, 'Match ' + label, () => {
           this.callbacks.match({ ...filter, mode:match, manual:true });
           this.controls.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
         });
@@ -157,9 +254,16 @@ export class FilterEditor {
         button.disabled = !!this.draft;
       }
     }
+    if (filter && this.saved && this.temporary) {
+      const reset = this.button(head,count > 1 ? '' : 'Reset','Reset to saved filters',() => this.reset());
+      this.icon(reset,'rotate-ccw');
+      reset.classList.add('pv-filter-reset');
+      reset.disabled = !!this.draft;
+    }
     this.list = this.controls.createDiv({ cls:'pv-condition-list' });
     filter?.conditions.forEach((condition,i) => this.row(i,condition));
     if (this.draft?.index === count) this.row(count);
+    this.feedback();
     this.list.scrollTop = scroll;
     if (this.draft?.index === count) this.list.scrollTop = this.list.scrollHeight;
   }
@@ -299,6 +403,14 @@ export class FilterEditor {
         this.choose('Find a value…',choices,item => change(key,operator,item));
       });
       pick.className = 'pv-rule-value';
+      if (value && isDateOperator(operator) && !usesTouchLayout(this.bar)) {
+        const text = relativeDateHint(operator,JSON.parse(value.id) as DateRule);
+        if (text) {
+          this.day = new Date().toDateString();
+          const hint = row.createDiv({cls:'pv-date-hint',text});
+          this.icon(hint,'calendar-days');
+        }
+      }
       if (value && value.label.length > 18) pick.classList.add('pv-long-value');
       if (draft) {
         const values = this.callbacks.source().properties.get(key.id)?.values;

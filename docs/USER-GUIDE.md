@@ -258,6 +258,15 @@ Available relative periods include the following.
 
 To find overdue work, combine `due is before Today` and `status is not Done` with **All (AND)**. To see everything due this week, use `due is on This week`. With **is between**, you can mix a fixed start date with a relative end such as **Today**. Choose **Apply** to update the results. Relative periods refresh at local midnight and when you return to the app after a date change.
 
+### Check and reset filters
+
+The bookmark means the active filters match the saved view. A clock marks temporary filters. With several conditions the icons stand alone to leave room for **Any** and **All**.
+
+- **Desktop** shows the saved value or saved conditions under a changed filter. Choose **Reset** to restore those conditions and the saved match mode. Your search, folders and selected property keys stay in place.
+- **Mobile** keeps the controls on the same row. Tap the clock in the expanded filter header to review the saved rules. Use the reset arrow to restore them directly.
+- **Clear** temporarily removes every condition. If the view has saved rules, choose **Restore** on desktop. On mobile, tap the funnel with the clock badge and choose **Restore saved filters** or **Add filter**. With no saved rules, Clear returns to the unfiltered view.
+- **Relative dates** show their local calendar boundaries below the applied rule on desktop. Tap the value on mobile to see the range in the date editor. For example, on December 16, **Next 7 days** covers December 16 through 22. The range moves each day.
+
 Filter edits are temporary in each tab until you [save filters with a view](#save-filters-with-a-view). Switching views restores the last filters you applied in each view, including All properties and Inline Properties. Closing the tab or restarting Obsidian clears temporary changes.
 
 Counts are distinct note paths, not property assignments or list items. For one note with `author: AJ`, `rating: 4`, and `topic: design`, filtering `author = AJ` shows **1 note** in the bar and **2 properties · 1 matching note** in the summary. The two properties are rating and topic.
@@ -380,7 +389,7 @@ To update, rename, or delete another saved view, switch to it first.
 
 Names cannot be blank or duplicate another view name, ignoring case. The input allows up to 80 characters. Update, Rename, and Delete require an active saved view.
 
-A view is marked **(modified)** when its current selection differs from the saved selection or you change a saved filter. Click Update to keep the changes, or reselect the currently active view to restore its saved keys, folders, and filters. Each dropdown count includes currently present, non-hidden properties in that entry’s own property selection and folders. All properties uses the full indexed source. Selecting another profile, applying a temporary Value filter, or searching the tree does not narrow the other dropdown counts. An active modified view uses its current selection and folders. A saved key that is temporarily absent from the vault is retained and becomes useful again when that property reappears.
+A view is marked **(modified)** when its property or folder selection differs from the saved selection. Temporary filters have their own clock indicator. Click Update to keep the changes, or reselect the currently active view to restore its saved keys, folders, and filters. Each dropdown count includes currently present, non-hidden properties in that entry’s own property selection and folders. All properties uses the full indexed source. Selecting another profile, applying a temporary Value filter, or searching the tree does not narrow the other dropdown counts. An active modified view uses its current selection and folders. A saved key that is temporarily absent from the vault is retained and becomes useful again when that property reappears.
 
 ## Folder filters
 
@@ -394,7 +403,7 @@ Folder filters are **per-view include lists**. **Excluded folders** remains a gl
 
 Choose **Save new** or **Update** to save the folder chips with a YAML or Inline view. Each source stores its selection independently. **All** properties with at least one folder is a valid custom view; **All** without folders or saved value filters is the built-in view. **None** still requires selecting a property before saving. All/None in the property panel change only property selection and preserve the folder chips and typed view name. Choosing the built-in **All properties** or **Inline Properties** view clears that source's folder filter. Applying an older saved view without folders also clears it.
 
-A saved view is marked **(modified)** when its selected keys, saved filters or normalized folders differ; folder order and redundant descendants do not matter. Saved property keys come from the full source index, so narrowing to folders never silently drops keys. Update saves both the property selection and folders. Deleting a saved view keeps the current folders as a custom selection.
+A saved view is marked **(modified)** when its selected keys or normalized folders differ; folder order and redundant descendants do not matter. Saved property keys come from the full source index, so narrowing to folders never silently drops keys. Update saves both the property selection and folders. Deleting a saved view keeps the current folders as a custom selection.
 
 Deleted or newly excluded folders remain as muted, dashed chips. They are not automatically removed or rewritten on folder rename. Remove them or choose replacement folders, then Update the saved view. An empty folder scope shows **No notes in the selected folders.**
 

@@ -1772,7 +1772,7 @@ it.each([false,true])('saves all keys with filters, reapplies them, and keeps ed
   click('Filters');
   changeOperator(1,'is not');
   expect(profile.filter.conditions[0].operator).toBe('is');
-  expect(document.querySelector('.pv-profile-select')!.textContent).toContain('(modified)');
+  expect(document.querySelector('.pv-filter-state')!.textContent).toBe('Temporary');
   chooseView(id);
   expect((view as any).filterPaths().has('New.md')).toBe(true);
   click('Filters');
@@ -2155,4 +2155,75 @@ it('rejects an outdated view order when another pane changes the saved views', (
   expect(plugin.prefs.profiles).toEqual([]);
   expect(plugin.save).not.toHaveBeenCalled();
   expect((Notice as any).messages.at(-1)).toContain('Views changed');
+});
+
+function savedStatus(inline = false) {
+  if (inline) enableInlineView();
+  const prefs = inline ? plugin.prefs.inlineViews : plugin.prefs;
+  const filter = {mode:'all',conditions:[{property:'status',propertyLabel:'status',operator:'exists'}]};
+  prefs.profiles = [{id:'work',name:'Work',keys:['status',inline?'author':'tags'],filter}];
+  view.render(); chooseView(inline?'inline:profile:work':'profile:work'); click('Filters');
+  return filter;
+}
+
+it.each([false,true])('resets only temporary filters without writing to the profile (inline %s)', inline => {
+  const saved = savedStatus(inline);
+  if (!inline) setFolders(['Projects']);
+  expect(document.querySelector('.pv-filter-state')?.textContent).toBe('Saved');
+  changeOperator(1,'is empty');
+  expect(document.querySelector('.pv-filter-original')?.textContent).toContain('status exists');
+  expect((view as any).filterPaths().size).toBe(0);
+  plugin.save.mockClear();
+  click('Reset to saved filters');
+  expect((view as any).filterPaths().size).toBe(1);
+  expect((view as any).filter).toEqual(saved);
+  expect((view as any).filter.conditions).not.toBe(saved.conditions);
+  expect(document.querySelector('.pv-filter-original')).toBeNull();
+  expect(plugin.save).not.toHaveBeenCalled();
+  if (!inline) {
+    expect(plugin.prefs.folders).toEqual(['Projects']);
+    expect(document.querySelector('.pv-profile-select')?.textContent).toContain('(modified)');
+  }
+  click('Clear property filter');
+  expect(document.querySelector<HTMLElement>('.pv-filter-cleared')!.hidden).toBe(false);
+  click('Restore saved filters');
+  expect((view as any).filter).toEqual(saved);
+  expect(document.querySelector<HTMLElement>('.pv-filter-cleared')!.hidden).toBe(true);
+});
+
+it('keeps the compact clock, reset and cleared-filter actions inside existing mobile rows', () => {
+  document.body.classList.add('is-mobile');
+  const saved = savedStatus();
+  changeOperator(1,'is empty');
+  expect(document.querySelector('.pv-filter-original')).toBeNull();
+  click('Review temporary filters');
+  expect(document.querySelector('.pv-filter-sheet')?.textContent).toContain('status exists');
+  document.querySelector<HTMLButtonElement>('.pv-filter-sheet .mod-cta')!.click();
+  expect((view as any).filter).toEqual(saved);
+  click('Clear property filter');
+  expect(document.querySelector<HTMLElement>('.pv-filter-cleared')!.hidden).toBe(true);
+  expect(document.querySelector('.pv-filter-button .pv-filter-clock')).not.toBeNull();
+  click('Filters');
+  document.querySelector<HTMLButtonElement>('.pv-filter-sheet .mod-cta')!.click();
+  expect((view as any).filter).toEqual(saved);
+  expect(document.querySelector('.pv-filter-clock')).toBeNull();
+});
+
+it('does not restore stale rules from a sheet after changing views', () => {
+  document.body.classList.add('is-mobile');
+  savedStatus(); click('Clear property filter'); click('Filters');
+  chooseView('all');
+  document.querySelector<HTMLButtonElement>('.pv-filter-sheet .mod-cta')!.click();
+  expect((view as any).filter).toBeNull();
+});
+
+it.each([true,false])('shows a relative range on demand and uses no extra mobile row (mobile %s)', mobile => {
+  document.body.classList.toggle('is-mobile',mobile);
+  plugin.typeResolver.configuredTypeFor=()=> 'date';
+  const value=JSON.stringify({withTime:false,start:{preset:'Next N days',value:'7'}});
+  (view as any).setFilter({mode:'all',conditions:[{property:'due',propertyLabel:'due',operator:'is on',value,label:'Next 7 days'}]});
+  expect(!!document.querySelector('.pv-date-hint')).toBe(!mobile);
+  click('Edit value for due is on Next 7 days');
+  expect(document.querySelector('.pv-date-filter .pv-date-hint')?.textContent).toContain('Includes today');
+  expect(document.querySelector('.pv-filter-reset')).toBeNull();
 });

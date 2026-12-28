@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { datePredicate, type DateOperator, type Preset, type Target } from '../src/date-filter';
+import { relativeDateHint, datePredicate, type DateOperator, type Preset, type Target } from '../src/date-filter';
 import { PropertyIndex } from '../src/index';
 import { hasRelativeDates, matchingNotes, type ValueFilter } from '../src/value-filter';
 
@@ -61,4 +61,18 @@ it('resolves local year rollover per evaluation and ignores empty or missing key
   expect(matchingNotes(source,current,new Date(2024,11,31,23,59))).toEqual(new Set(['old']));
   expect(matchingNotes(source,current,new Date(2025,0,1))).toEqual(new Set(['new']));
   expect(matchingNotes(source,filter('is before',preset('Today')),new Date(2025,0,1))).toEqual(new Set(['old']));
+});
+
+it('describes the exact local boundaries of rolling days and date-time comparisons', () => {
+  const today = new Date(2026,11,30,23,59);
+  const rule = {withTime:true,start:preset('Next N days','3')};
+  const format = (date:Date) => date.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+  const first = format(today) + ' 00:00', last = format(new Date(2027,0,1)) + ' 23:59';
+  expect(relativeDateHint('is on',rule,today)).toBe(first + ' – ' + last + ' · Includes today');
+  expect(relativeDateHint('is before',rule,today)).toBe('Before ' + first);
+  expect(relativeDateHint('is after',rule,today)).toBe('After ' + last);
+  expect(relativeDateHint('is on or before',rule,today)).toBe('Through ' + last);
+  expect(relativeDateHint('is on or after',rule,today)).toBe('From ' + first);
+  expect(relativeDateHint('is on',{withTime:false,start:specific('2026-12-31')},today)).toBe('');
+  expect(relativeDateHint('is between',{withTime:false,start:preset('Tomorrow'),end:preset('Yesterday')},today)).toBe('No dates in this range');
 });

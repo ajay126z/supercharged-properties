@@ -24,7 +24,7 @@ import { fitVisibleViewport, usesTouchLayout } from './mobile-layout';
 import { excludedFolders, isFolderExcluded } from './folder-exclusions';
 import { SortOrder, sortOptions, sortOrder, sortNodes, linkedValueSortKey } from './sorting';
 import { propertyQuery } from './search';
-import { copyFilter, sameFilter } from './saved-filter';
+import { copyFilter } from './saved-filter';
 import { loadProfiles, loadPinOverrides, loadViewState, sameKeys, PropertyProfile, PropertyViewState } from './profiles';
 import { PropertyTypeResolver, supportsTextSplit, noteEditType } from './property-types';
 import { editNotice, type BatchHistory } from './edit-notice';
@@ -905,7 +905,7 @@ export class PropertiesView extends ItemView {
     this.filterOwner = owner;
     this.savedFilter = saved;
     this.saveFilterChoice = undefined;
-    this.filterEditor.restore(this.filter);
+    this.filterEditor.restore(this.filter,this.savedFilter);
     this.filterNoteList.reset();
     this.selectedNotes = undefined;
     this.noteAnchor = undefined;
@@ -1054,8 +1054,7 @@ export class PropertiesView extends ItemView {
       if ((prefs.scope !== null || normalizeFolders(prefs.folders).length) && !active) choices.push({ label: `${inline ? 'Inline: ' : ''}Custom selection (${count(prefs.scope ?? source.properties.keys(), prefs.folders)})`, value: `${prefix}custom` });
       for (const profile of prefs.profiles) {
         const keys = profile === active ? prefs.scope ?? [...source.properties.keys()] : profile.keys;
-        const modified = profile === active && (!sameKeys(profile.keys, keys) || !sameFolders(profile.folders, prefs.folders)
-          || (inline === this.inlineView && !!profile.filter && !sameFilter(profile.filter,this.filter)));
+        const modified = profile === active && (!sameKeys(profile.keys, keys) || !sameFolders(profile.folders, prefs.folders));
         choices.push({ label: `${inline ? 'Inline: ' : ''}${profile.name}${modified ? ' (modified)' : ''} (${count(keys, profile === active ? prefs.folders : profile.folders)})`, value: `${prefix}profile:${profile.id}` });
       }
     };
@@ -1425,7 +1424,7 @@ export class PropertiesView extends ItemView {
     const displayedPaths = (this.filter || this.folders.length) && this.query ? searchPaths : valuePaths;
     const n = displayedPaths?.size ?? 0;
     const noteCount = `${n} matching ${n === 1 ? 'note' : 'notes'}`;
-    this.filterEditor.sync(this.filter);
+    this.filterEditor.sync(this.filter,this.savedFilter);
     this.filterNoteList.update(this.filter ? displayedPaths : null, !!this.query && !!valuePaths?.size);
     this.summary.textContent = `${visible} ${visible === 1 ? 'property' : 'properties'} · ${this.filter || this.folders.length ? noteCount : scope === null ? 'Entire vault' : 'Custom selection'}`;
     if (this.inlineView) {
