@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+
+- Combined the view picker and toolbar, emphasized property names, and enlarged mobile touch targets. The sidebar highlights the open note and shows matching note counts in the footer.
+
 ## [1.9.1] - 2026-12-26
 
 ### Changed

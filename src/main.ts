@@ -124,6 +124,11 @@ export default class SuperchargedPropertiesPlugin extends Plugin {
     } });
     registerBulkMenus(this, (mode, targets) => this.openBulkProperties(mode, recursive => resolveSelectionScope(targets, recursive, path => this.includesPath(path))));
     this.addSettingTab(new PreferencesTab(this));
+    this.registerEvent(this.app.workspace.on('file-open', file => {
+      for (const leaf of this.app.workspace.getLeavesOfType(VIEW)) {
+        if (leaf.view instanceof PropertiesView) leaf.view.highlightOpenNote(file?.path);
+      }
+    }));
     this.registerEvent(this.app.metadataCache.on('changed', (file, _data, cache) => {
       this.updateIndexedNote(file.path, cache.frontmatter);
       this.inline.update(file, _data);
@@ -475,6 +480,7 @@ export class PropertiesView extends ItemView {
     this.disposeViewport?.();
     this.disposeViewport = fitVisibleViewport(this.contentEl);
     const toolbar = el(this.contentEl, 'div', 'pv-toolbar');
+    const header = el(toolbar, 'div', 'pv-header');
     this.searchHeader = el(toolbar, 'div', 'pv-search-header');
     this.searchHeader.hidden = true;
     const search = el(this.searchHeader, 'div', 'pv-search');
@@ -490,7 +496,7 @@ export class PropertiesView extends ItemView {
       if (event.key === 'Escape') { event.preventDefault(); this.toggleSearch(false); }
       else if (event.key === 'Enter' && this.searchTimer !== undefined) { event.preventDefault(); this.render(); }
     });
-    const profileRow = el(toolbar, 'div', 'pv-profile-row');
+    const profileRow = el(header, 'div', 'pv-profile-row');
     this.scopeButton = this.iconButton(profileRow, 'Choose properties to show', 'panels-top-left', () => {
       this.scopePanel.hidden = !this.scopePanel.hidden;
       this.scopeButton.setAttribute('aria-expanded', String(!this.scopePanel.hidden));
@@ -519,8 +525,7 @@ export class PropertiesView extends ItemView {
       this.query = ''; this.input.value = ''; this.expandedValues.clear();
       void this.plugin.save(); this.plugin.refresh(); this.render();
     }, () => this.plugin.prefs.showTooltips !== false);
-    const actions = el(toolbar, 'div', 'pv-actions pv-nav-actions');
-    toolbar.prepend(actions);
+    const actions = el(header, 'div', 'pv-actions pv-nav-actions');
     this.sortButton = this.iconButton(actions, 'Sort properties', 'arrow-up-narrow-wide', () => this.openSortMenu());
     this.sortButton.setAttribute('aria-haspopup', 'menu');
     this.expandToggle = this.iconButton(actions, 'Expand all properties', 'chevrons-up-down', () => {
@@ -1186,6 +1191,8 @@ export class PropertiesView extends ItemView {
     const properties = this.sorted(index.properties.values()).filter(p => !hidden.has(p.id) && (scope === null || scope.includes(p.id)))
       .sort((a, b) => Number(pinned.has(b.id)) - Number(pinned.has(a.id)));
     this.sortButton.title = `Sort: ${sortOptions[this.plugin.prefs.sort]}`;
+    // Match the minimum row heights in styles.css for deferred search branches.
+    const rowHeight = usesTouchLayout(this.contentEl) ? 44 : 33;
     let visible = 0;
     const searchPaths = new Set<string>();
     // A missing-key match may have no remaining property row to contribute its path.
@@ -1244,7 +1251,7 @@ export class PropertiesView extends ItemView {
             applyTooltips(valueGroup, this.plugin.prefs.showTooltips !== false);
           };
           const noteCount = showNotes ? Math.min(this.searchMatchingPaths(property, value).size, this.limits.get(`notes:${id}`) ?? 100) : 0;
-          if (this.query) this.searchTree!.add(valueGroup, 28 + noteCount * 28, renderValue, eagerProperty); else renderValue();
+          if (this.query) this.searchTree!.add(valueGroup, (1 + noteCount) * rowHeight, renderValue, eagerProperty); else renderValue();
         }
         if (values.length > limit) this.button(children, `Show more (${values.length - limit})`, 'Show more values', () => { this.limits.set(property.id, limit + 100); this.render(); });
         // Properties with unsupported object values still expose their notes.
@@ -1253,11 +1260,11 @@ export class PropertiesView extends ItemView {
         if (otherPaths.size) this.renderNotes(children, property, { ...property, paths: otherPaths }, property.id, keyMatches);
       };
       const shownValues = values.slice(0, this.limits.get(property.id) ?? 100);
-      let estimatedHeight = shownValues.length * 28;
+      let estimatedHeight = shownValues.length * rowHeight;
       if (this.query) for (const value of shownValues) {
         const id = JSON.stringify([property.id, value.id]);
         const automatic = this.expandedValues.has(id) || (this.autoExpandSearchNotes && !keyMatches && !this.matches(value.label, 'value'));
-        if (this.searchValueExpansion.get(id) ?? automatic) estimatedHeight += Math.min(this.searchMatchingPaths(property, value).size, this.limits.get(`notes:${id}`) ?? 100) * 28;
+        if (this.searchValueExpansion.get(id) ?? automatic) estimatedHeight += Math.min(this.searchMatchingPaths(property, value).size, this.limits.get(`notes:${id}`) ?? 100) * rowHeight;
       }
       if (this.query) this.searchTree!.add(children, estimatedHeight, renderChildren, eagerProperty); else renderChildren();
     }
@@ -1271,10 +1278,10 @@ export class PropertiesView extends ItemView {
     setIcon(this.expandToggle, this.allExpanded ? 'chevrons-down-up' : 'chevrons-up-down');
     const displayedPaths = (this.filter || this.folders.length) && this.query ? searchPaths : valuePaths;
     const n = displayedPaths?.size ?? 0;
-    const noteCount = `${n} ${n === 1 ? 'note' : 'notes'}`;
+    const noteCount = `${n} matching ${n === 1 ? 'note' : 'notes'}`;
     this.filterEditor.sync(this.filter);
     this.filterNoteList.update(this.filter ? displayedPaths : null, !!this.query && !!valuePaths?.size);
-    this.summary.textContent = `${visible} properties · ${this.filter || this.folders.length ? `Filtered (${noteCount})` : scope === null ? 'Entire vault' : 'Custom selection'}`;
+    this.summary.textContent = `${visible} ${visible === 1 ? 'property' : 'properties'} · ${this.filter || this.folders.length ? noteCount : scope === null ? 'Entire vault' : 'Custom selection'}`;
     if (this.inlineView) {
       const pending = this.plugin.inline.pending, failures = this.plugin.inline.failures.size;
       this.summary.textContent += ` · Inline properties${pending ? ` · Indexing ${pending} ${pending === 1 ? 'note' : 'notes'}…` : ''}${failures ? ` · ${failures} ${failures === 1 ? 'note' : 'notes'} could not be read` : ''}`;
@@ -1311,8 +1318,18 @@ export class PropertiesView extends ItemView {
     if (this.plugin.prefs.counts) el(button, 'span', 'pv-count', String(count));
     return button;
   }
+
+  /** File changes should leave scroll, keyboard focus and multi-selection intact. */
+  highlightOpenNote(path: string | undefined): void {
+    this.contentEl.querySelectorAll<HTMLButtonElement>('.pv-file, .pv-filter-note').forEach(button => {
+      if (path && (button.dataset.notePath ?? button.dataset.path) === path) button.setAttribute('aria-current', 'true');
+      else button.removeAttribute('aria-current');
+    });
+  }
+
   private renderNotes(parent: HTMLElement, property: PropertyNode, node: ValueNode, id: string, ancestorMatches: boolean): void {
     const notes = el(parent, 'div', 'pv-notes');
+    const activePath = this.app.workspace.getActiveFile?.()?.path;
     const matchedPaths = !this.query || ancestorMatches ? node.paths : new Set([...node.paths].filter(path => this.matches(path, 'note')));
     const paths = noteRows(matchedPaths, this.plugin.prefs.sort === 'name-desc').map(note => note.path);
     const limitKey = `notes:${id}`; const limit = this.limits.get(limitKey) ?? 100;
@@ -1343,6 +1360,7 @@ export class PropertiesView extends ItemView {
       const button = this.button(row, '', path, () => {}); button.className = 'pv-file';
       button.dataset.pvFocus = rowId;
       button.dataset.notePath = path;
+      if (path === activePath) button.setAttribute('aria-current', 'true');
       button.classList.toggle('is-selected', this.selectedNotes?.property === property.id && this.selectedNotes.paths.has(path));
       if (this.canEditNotes(property)) {
         button.setAttribute('aria-haspopup', 'menu');

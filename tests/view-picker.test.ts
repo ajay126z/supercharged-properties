@@ -52,5 +52,7 @@ it('keeps the open list and focus when counts refresh', () => {
   picker.button.click();key('ArrowDown');
   picker.setChoices([{value:'0',label:'First (2)'},{value:'1',label:'Second (3)'}],'1');
   expect(options()).toHaveLength(2);expect(document.activeElement).toBe(options()[1]);
-  expect(picker.button.textContent).toBe('Second (3)');
+  expect(picker.button.textContent).toBe('Second');
+  expect(picker.button.title).toBe('Second (3)');
+  expect(options()[1].textContent).toBe('Second (3)');
 });

@@ -30,8 +30,11 @@ export class ViewPicker {
   setChoices(choices: ViewChoice[], value: string): void {
     this.choices = choices;
     this.button.value = value;
-    this.label.textContent = choices.find(choice => choice.value === value)?.label ?? 'Choose a view';
-    this.button.title = this.label.textContent;
+    const fullLabel = choices.find(choice => choice.value === value)?.label ?? 'Choose a view';
+    // Only omit the trailing generated count in the compact header.
+    this.label.textContent = fullLabel.replace(/ \(\d+\)$/, '');
+    this.button.title = fullLabel;
+    this.button.setAttribute('aria-description', fullLabel);
     applyTooltips(this.button, this.showTooltips());
     if (this.popup) {
       const focused = this.popup.contains(this.button.ownerDocument.activeElement);

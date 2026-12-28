@@ -76,3 +76,10 @@ it('opens from Enter with modifiers and keeps the list expanded', () => {
   expect(app.workspace.getLeaf).toHaveBeenCalledWith('tab'); expect(openFile).toHaveBeenCalledOnce();
   expect(panel.hidden).toBe(false);
 });
+
+it('highlights only the open path when matching notes have identical names', () => {
+  app.workspace.getActiveFile = () => ({path:'Work/Note 2.md'});
+  list.update(paths());
+  list.toggle.click();
+  expect(rows().filter(row => row.hasAttribute('aria-current')).map(row => row.dataset.path)).toEqual(['Work/Note 2.md']);
+});

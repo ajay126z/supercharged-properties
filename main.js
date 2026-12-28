@@ -4200,8 +4200,10 @@ var ViewPicker = class {
   setChoices(choices, value) {
     this.choices = choices;
     this.button.value = value;
-    this.label.textContent = choices.find((choice) => choice.value === value)?.label ?? "Choose a view";
-    this.button.title = this.label.textContent;
+    const fullLabel = choices.find((choice) => choice.value === value)?.label ?? "Choose a view";
+    this.label.textContent = fullLabel.replace(/ \(\d+\)$/, "");
+    this.button.title = fullLabel;
+    this.button.setAttribute("aria-description", fullLabel);
     applyTooltips(this.button, this.showTooltips());
     if (this.popup) {
       const focused = this.popup.contains(this.button.ownerDocument.activeElement);
@@ -4385,9 +4387,11 @@ var FilterNoteList = class {
     const rows = noteRows(this.paths).slice(0, this.limit);
     const ul = this.panel.createEl("ul", { cls: "pv-filter-note-list" });
     ul.setAttribute("aria-label", "Notes matching the value filter");
+    const openPath = this.app.workspace.getActiveFile?.()?.path;
     for (const row of rows) {
       const li = ul.createEl("li");
       const button = li.createEl("button", { cls: "pv-filter-note" });
+      if (row.path === openPath) button.setAttribute("aria-current", "true");
       button.type = "button";
       button.dataset.path = row.path;
       button.title = row.path;
@@ -4931,6 +4935,11 @@ var SuperchargedPropertiesPlugin = class extends import_obsidian18.Plugin {
     } });
     registerBulkMenus(this, (mode, targets) => this.openBulkProperties(mode, (recursive) => resolveSelectionScope(targets, recursive, (path) => this.includesPath(path))));
     this.addSettingTab(new PreferencesTab(this));
+    this.registerEvent(this.app.workspace.on("file-open", (file) => {
+      for (const leaf of this.app.workspace.getLeavesOfType(VIEW)) {
+        if (leaf.view instanceof PropertiesView) leaf.view.highlightOpenNote(file?.path);
+      }
+    }));
     this.registerEvent(this.app.metadataCache.on("changed", (file, _data, cache) => {
       this.updateIndexedNote(file.path, cache.frontmatter);
       this.inline.update(file, _data);
@@ -5264,6 +5273,7 @@ var PropertiesView = class extends import_obsidian18.ItemView {
     this.disposeViewport?.();
     this.disposeViewport = fitVisibleViewport(this.contentEl);
     const toolbar = el2(this.contentEl, "div", "pv-toolbar");
+    const header = el2(toolbar, "div", "pv-header");
     this.searchHeader = el2(toolbar, "div", "pv-search-header");
     this.searchHeader.hidden = true;
     const search = el2(this.searchHeader, "div", "pv-search");
@@ -5287,7 +5297,7 @@ var PropertiesView = class extends import_obsidian18.ItemView {
         this.render();
       }
     });
-    const profileRow = el2(toolbar, "div", "pv-profile-row");
+    const profileRow = el2(header, "div", "pv-profile-row");
     this.scopeButton = this.iconButton(profileRow, "Choose properties to show", "panels-top-left", () => {
       this.scopePanel.hidden = !this.scopePanel.hidden;
       this.scopeButton.setAttribute("aria-expanded", String(!this.scopePanel.hidden));
@@ -5328,8 +5338,7 @@ var PropertiesView = class extends import_obsidian18.ItemView {
       this.plugin.refresh();
       this.render();
     }, () => this.plugin.prefs.showTooltips !== false);
-    const actions = el2(toolbar, "div", "pv-actions pv-nav-actions");
-    toolbar.prepend(actions);
+    const actions = el2(header, "div", "pv-actions pv-nav-actions");
     this.sortButton = this.iconButton(actions, "Sort properties", "arrow-up-narrow-wide", () => this.openSortMenu());
     this.sortButton.setAttribute("aria-haspopup", "menu");
     this.expandToggle = this.iconButton(actions, "Expand all properties", "chevrons-up-down", () => {
@@ -6119,6 +6128,7 @@ var PropertiesView = class extends import_obsidian18.ItemView {
     const scope = this.viewPrefs.scope;
     const properties = this.sorted(index.properties.values()).filter((p) => !hidden.has(p.id) && (scope === null || scope.includes(p.id))).sort((a, b) => Number(pinned.has(b.id)) - Number(pinned.has(a.id)));
     this.sortButton.title = `Sort: ${sortOptions[this.plugin.prefs.sort]}`;
+    const rowHeight = usesTouchLayout(this.contentEl) ? 44 : 33;
     let visible = 0;
     const searchPaths = /* @__PURE__ */ new Set();
     if (this.filter && this.query && (this.searchScope === "note" || this.searchScope === "any")) {
@@ -6176,7 +6186,7 @@ var PropertiesView = class extends import_obsidian18.ItemView {
             applyTooltips(valueGroup, this.plugin.prefs.showTooltips !== false);
           };
           const noteCount2 = showNotes ? Math.min(this.searchMatchingPaths(property, value).size, this.limits.get(`notes:${id}`) ?? 100) : 0;
-          if (this.query) this.searchTree.add(valueGroup, 28 + noteCount2 * 28, renderValue, eagerProperty);
+          if (this.query) this.searchTree.add(valueGroup, (1 + noteCount2) * rowHeight, renderValue, eagerProperty);
           else renderValue();
         }
         if (values.length > limit) this.button(children, `Show more (${values.length - limit})`, "Show more values", () => {
@@ -6188,11 +6198,11 @@ var PropertiesView = class extends import_obsidian18.ItemView {
         if (otherPaths.size) this.renderNotes(children, property, { ...property, paths: otherPaths }, property.id, keyMatches);
       };
       const shownValues = values.slice(0, this.limits.get(property.id) ?? 100);
-      let estimatedHeight = shownValues.length * 28;
+      let estimatedHeight = shownValues.length * rowHeight;
       if (this.query) for (const value of shownValues) {
         const id = JSON.stringify([property.id, value.id]);
         const automatic = this.expandedValues.has(id) || this.autoExpandSearchNotes && !keyMatches && !this.matches(value.label, "value");
-        if (this.searchValueExpansion.get(id) ?? automatic) estimatedHeight += Math.min(this.searchMatchingPaths(property, value).size, this.limits.get(`notes:${id}`) ?? 100) * 28;
+        if (this.searchValueExpansion.get(id) ?? automatic) estimatedHeight += Math.min(this.searchMatchingPaths(property, value).size, this.limits.get(`notes:${id}`) ?? 100) * rowHeight;
       }
       if (this.query) this.searchTree.add(children, estimatedHeight, renderChildren, eagerProperty);
       else renderChildren();
@@ -6207,10 +6217,10 @@ var PropertiesView = class extends import_obsidian18.ItemView {
     (0, import_obsidian18.setIcon)(this.expandToggle, this.allExpanded ? "chevrons-down-up" : "chevrons-up-down");
     const displayedPaths = (this.filter || this.folders.length) && this.query ? searchPaths : valuePaths;
     const n = displayedPaths?.size ?? 0;
-    const noteCount = `${n} ${n === 1 ? "note" : "notes"}`;
+    const noteCount = `${n} matching ${n === 1 ? "note" : "notes"}`;
     this.filterEditor.sync(this.filter);
     this.filterNoteList.update(this.filter ? displayedPaths : null, !!this.query && !!valuePaths?.size);
-    this.summary.textContent = `${visible} properties \xB7 ${this.filter || this.folders.length ? `Filtered (${noteCount})` : scope === null ? "Entire vault" : "Custom selection"}`;
+    this.summary.textContent = `${visible} ${visible === 1 ? "property" : "properties"} \xB7 ${this.filter || this.folders.length ? noteCount : scope === null ? "Entire vault" : "Custom selection"}`;
     if (this.inlineView) {
       const pending = this.plugin.inline.pending, failures = this.plugin.inline.failures.size;
       this.summary.textContent += ` \xB7 Inline properties${pending ? ` \xB7 Indexing ${pending} ${pending === 1 ? "note" : "notes"}\u2026` : ""}${failures ? ` \xB7 ${failures} ${failures === 1 ? "note" : "notes"} could not be read` : ""}`;
@@ -6249,8 +6259,16 @@ var PropertiesView = class extends import_obsidian18.ItemView {
     if (this.plugin.prefs.counts) el2(button, "span", "pv-count", String(count));
     return button;
   }
+  /** File changes should leave scroll, keyboard focus and multi-selection intact. */
+  highlightOpenNote(path) {
+    this.contentEl.querySelectorAll(".pv-file, .pv-filter-note").forEach((button) => {
+      if (path && (button.dataset.notePath ?? button.dataset.path) === path) button.setAttribute("aria-current", "true");
+      else button.removeAttribute("aria-current");
+    });
+  }
   renderNotes(parent, property, node, id, ancestorMatches) {
     const notes = el2(parent, "div", "pv-notes");
+    const activePath = this.app.workspace.getActiveFile?.()?.path;
     const matchedPaths = !this.query || ancestorMatches ? node.paths : new Set([...node.paths].filter((path) => this.matches(path, "note")));
     const paths = noteRows(matchedPaths, this.plugin.prefs.sort === "name-desc").map((note) => note.path);
     const limitKey = `notes:${id}`;
@@ -6286,6 +6304,7 @@ var PropertiesView = class extends import_obsidian18.ItemView {
       button.className = "pv-file";
       button.dataset.pvFocus = rowId2;
       button.dataset.notePath = path;
+      if (path === activePath) button.setAttribute("aria-current", "true");
       button.classList.toggle("is-selected", this.selectedNotes?.property === property.id && this.selectedNotes.paths.has(path));
       if (this.canEditNotes(property)) {
         button.setAttribute("aria-haspopup", "menu");

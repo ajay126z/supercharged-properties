@@ -103,9 +103,11 @@ export class FilterNoteList {
     const rows = noteRows(this.paths).slice(0, this.limit);
     const ul = this.panel.createEl('ul', { cls: 'pv-filter-note-list' });
     ul.setAttribute('aria-label', 'Notes matching the value filter');
+    const openPath = this.app.workspace.getActiveFile?.()?.path;
     for (const row of rows) {
       const li = ul.createEl('li');
       const button = li.createEl('button', { cls: 'pv-filter-note' });
+      if (row.path === openPath) button.setAttribute('aria-current', 'true');
       button.type = 'button'; button.dataset.path = row.path; button.title = row.path;
       button.setAttribute('aria-label', `Open ${row.name}${row.folder ? ` in ${row.folder}` : ''}`);
       const icon = button.createSpan({ cls: 'pv-icon' }); icon.setAttribute('aria-hidden', 'true'); setIcon(icon, 'file-text');

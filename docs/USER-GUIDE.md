@@ -249,7 +249,7 @@ To find overdue work, combine `due is before Today` and `status is not Done` wit
 
 Filter edits are temporary in each tab until you [save filters with a view](#save-filters-with-a-view). Switching views restores the last filters you applied in each view, including All properties and Inline Properties. Closing the tab or restarting Obsidian clears temporary changes.
 
-Counts are distinct note paths, not property assignments or list items. For one note with `author: AJ`, `rating: 4`, and `topic: design`, filtering `author = AJ` shows **1 note** in the bar and **2 properties · Filtered (1 note)** in the summary. The two properties are rating and topic.
+Counts are distinct note paths, not property assignments or list items. For one note with `author: AJ`, `rating: 4`, and `topic: design`, filtering `author = AJ` shows **1 note** in the bar and **2 properties · 1 matching note** in the summary. The two properties are rating and topic.
 
 The expandable note list sorts by note name, with numeric ordering (Note 2 before Note 10) and full path as a tie-breaker. Folder labels and full-path tooltips (when Show tooltips is enabled) distinguish duplicate names. It initially shows up to 200 notes; **Show more** loads the next batch. The count includes all matching notes, even before all rows are loaded.
 
@@ -368,6 +368,8 @@ These changes have automated and simulated mobile-browser coverage; verify keybo
 | Rename | Select a saved view, type its new name, then click **Rename**. |
 | Delete | Select a saved view and click **Delete**. The saved view is removed immediately; the current property selection remains as a custom selection. Notes are untouched. |
 
+The sidebar header shows your current view alongside the sort, expand or collapse, filter, and search controls. In narrow panes, the controls can wrap onto another line. Open the view picker to see full names and property counts. The accent stripe marks the open note in the tree and matching notes list. Checkboxes still indicate which notes you selected for editing.
+
 The view picker opens below the view bar and scrolls within the available screen space. Long view names wrap in the list. Use Up/Down, Home/End, or type a view name to navigate; Enter/Space selects, Escape cancels, and clicking outside closes the list. The selected view is highlighted.
 
 Names cannot be blank or duplicate another view name, ignoring case. The input allows up to 80 characters. Update, Rename, and Delete require an active saved view.
@@ -382,7 +384,7 @@ Use **Choose properties to show → Folders → + Add folder** to limit the curr
 
 Selected folders appear as removable chips only inside **Choose properties to show**. Folder paths stay hidden while the panel is closed; the summary still indicates that the view is filtered. Remove a chip with **×**, or choose **Clear** in the panel’s Folders row to remove the folder filter. Multiple folders include notes from any of those folders, including descendants. Paths are case-sensitive and use exact folder boundaries: `Templates` does not match `Templates Archive`. There are no glob patterns. Adding an ancestor absorbs its selected descendants.
 
-Folder filters are **per-view include lists**. **Excluded folders** remains a global blacklist and always wins, including excluded subfolders inside a selected folder. Folder filters narrow the tree, property/value counts, copied note links, selected-note edits, bulk value edits, property rename/delete, inline edits, and inline-to-YAML conversion. A Value filter intersects this folder scope: notes must match both. Clearing one filter leaves the other in place. The summary shows **N properties · Filtered (M notes)**; counts use distinct indexed notes, not property assignments.
+Folder filters are **per-view include lists**. **Excluded folders** remains a global blacklist and always wins, including excluded subfolders inside a selected folder. Folder filters narrow the tree, property/value counts, copied note links, selected-note edits, bulk value edits, property rename/delete, inline edits, and inline-to-YAML conversion. A Value filter intersects this folder scope: notes must match both. Clearing one filter leaves the other in place. The summary shows **N properties · M matching notes**; counts use distinct indexed notes, not property assignments.
 
 Choose **Save new** or **Update** to save the folder chips with a YAML or Inline view. Each source stores its selection independently. **All** properties with at least one folder is a valid custom view; **All** without folders or saved value filters is the built-in view. **None** still requires selecting a property before saving. All/None in the property panel change only property selection and preserve the folder chips and typed view name. Choosing the built-in **All properties** or **Inline Properties** view clears that source's folder filter. Applying an older saved view without folders also clears it.
 

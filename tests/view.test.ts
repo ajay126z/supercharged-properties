@@ -195,7 +195,7 @@ it('keeps value filters and hidden branch expansion when collapsing', () => {
   const label=document.querySelector('.pv-filter-label')!.textContent;
   click('Collapse all properties');expect(input.value).toBe('work');
   click('Expand all properties');expect(document.querySelector('.pv-filter-label')!.textContent).toBe(label);
-  expect(document.querySelector('.pv-summary')!.textContent).toContain('Filtered (1 note)');
+  expect(document.querySelector('.pv-summary')!.textContent).toContain('1 matching note');
 });
 it('renders property text without interpreting HTML', () => {
   plugin.index.update('x.md', { '<img src=x>': '<script>bad</script>' }); view.render();
@@ -352,13 +352,13 @@ it('keeps the default header to action/profile rows and toggles search without h
 });
 it('displays available property counts alongside profile labels and updates them live', () => {
   const dropdown = document.querySelector('[aria-label="Property view"]') as HTMLSelectElement;
-  expect(dropdown.textContent).toBe('All properties (2)');
+  expect(dropdown.getAttribute('aria-description')).toBe('All properties (2)');
   plugin.prefs.profiles = [{ id: 'writing', name: 'Writing', keys: ['status', 'future'] }];
   chooseView('all');
   chooseView('profile:writing');
-  expect(dropdown.textContent).toBe('Writing (1)');
+  expect(dropdown.getAttribute('aria-description')).toBe('Writing (1)');
   plugin.index.update('Future.md', { future: 'yes' }); view.render();
-  expect(dropdown.textContent).toBe('Writing (2)');
+  expect(dropdown.getAttribute('aria-description')).toBe('Writing (2)');
 });
 
 it('opens the five-option sort menu and applies and saves the chosen order', () => {
@@ -710,7 +710,7 @@ it('filters counts, picker and links, preserves profiles, and clears with focus 
   plugin.prefs.activeProfile = 'test';
   view.render(); click('Expand status'); filterValue('Show notes with status: Done (1)');
   expect(document.querySelector('[aria-label="Edit filter status is Done"]')).not.toBeNull();
-  expect(document.querySelector('.pv-summary')!.textContent).toBe('1 properties · Filtered (1 note)');
+  expect(document.querySelector('.pv-summary')!.textContent).toBe('1 property · 1 matching note');
   expect(document.querySelector('[aria-label="Toggle status (1)"]')).toBeNull();
   expect(document.querySelector('[aria-label="Toggle tags (1)"]')).not.toBeNull();
   expect(document.querySelector('.pv-profile-select')!.textContent).not.toContain('(modified)');
@@ -795,12 +795,12 @@ it('shows one filtered note, separately from its two remaining properties', () =
   expect(document.querySelector('[aria-label="Show notes with author: AJ (1)"]')).not.toBeNull();
   filterValue('Show notes with author: AJ (1)');
   expect(document.querySelector('[aria-label="Edit filter author is AJ"]')).not.toBeNull();
-  expect(document.querySelector('.pv-summary')!.textContent).toBe('2 properties · Filtered (1 note)');
+  expect(document.querySelector('.pv-summary')!.textContent).toBe('2 properties · 1 matching note');
   expect(document.querySelector('[aria-label="Toggle rating (1)"]')).not.toBeNull();
   expect(document.querySelector('[aria-label="Toggle topic (1)"]')).not.toBeNull();
   plugin.index.remove('Note-A.md'); plugin.index.update('Renamed.md', fm); view.render();
   expect(document.querySelector('[aria-label="Edit filter author is AJ"]')).not.toBeNull();
-  expect(document.querySelector('.pv-summary')!.textContent).toBe('2 properties · Filtered (1 note)');
+  expect(document.querySelector('.pv-summary')!.textContent).toBe('2 properties · 1 matching note');
   // A genuinely different matching path counts once, even if its author is a list.
   plugin.index.update('Note-B.md', { ...fm, author: ['AJ', 'AJ'] }); view.render();
   expect(document.querySelector('.pv-filter-toggle')!.textContent).toBe('2 notes');
@@ -914,7 +914,7 @@ it('creates, updates, renames and deletes inline views independently of YAML vie
   nameProfile('Reading'); click('Save selection as new profile');
   const state=plugin.prefs.inlineViews, profile=state.profiles[0];
   expect(profile.keys).toEqual(['author']);
-  expect(document.querySelector('.pv-profile-select')!.textContent).toContain('Inline: Reading (1)');
+  expect(document.querySelector('.pv-profile-select')!.textContent).toBe('Inline: Reading');
   expect(document.querySelectorAll('.pv-property-row')).toHaveLength(1);
   click('Include rating'); expect(profile.keys).toEqual(['author']);
   expect(document.querySelector('.pv-profile-select')!.textContent).toContain('Inline: Reading (modified)');
@@ -954,7 +954,7 @@ it('supports search and value filters inside an inline saved view without changi
   input.value='';input.dispatchEvent(new Event('input'));
   expect(document.querySelectorAll('.pv-property-row')).toHaveLength(1);
   expect(document.querySelector('.pv-tree')!.textContent).toContain('rating');
-  expect(document.querySelector('.pv-summary')!.textContent).toContain('Filtered (1 note)');
+  expect(document.querySelector('.pv-summary')!.textContent).toContain('1 matching note');
   expect(profile.keys).toEqual(['author','rating']);
   expect(document.querySelector('.pv-profile-select')!.textContent).not.toContain('modified');
   click('Clear property filter');expect(document.querySelectorAll('.pv-property-row')).toHaveLength(2);
@@ -1007,7 +1007,7 @@ it.each([false,true])('allows individual arrows within Value filters, with and w
   expect(document.querySelectorAll('.pv-values')).toHaveLength(1);
   click(`Collapse ${property}`);expect(document.querySelectorAll('.pv-values')).toHaveLength(0);
   expect(input.value).toBe(property);
-  expect(document.querySelector('.pv-summary')!.textContent).toContain('Filtered (1 note)');
+  expect(document.querySelector('.pv-summary')!.textContent).toContain('1 matching note');
 });
 
 
@@ -1026,7 +1026,7 @@ it.each([false,true])('updates Value filter note lists with search in either act
   expect(noteNames()).toHaveLength(2);
   click('Toggle search');search('Projects/');
   expect(noteNames()).toHaveLength(1);expect(noteNames()[0]).toContain('Alpha');
-  expect(document.querySelector('.pv-summary')!.textContent).toContain('Filtered (1 note)');
+  expect(document.querySelector('.pv-summary')!.textContent).toContain('1 matching note');
   click('Collapse all properties');expect(noteNames()).toHaveLength(1);
   search('Archive/');expect(noteNames()[0]).toContain('Beta');
   search('not-found');expect(noteNames()).toHaveLength(0);
@@ -1196,7 +1196,7 @@ it('scopes inline conversion to Value and folder filters while tree search stays
 function setFolders(folders:string[]) { (view as any).setFolders(folders); }
 it('filters the tree and counts and provides removable folder chips and Clear',()=>{
  setFolders(['Projects']);expect(document.querySelector('[aria-label="Toggle status (1)"]')).not.toBeNull();
- expect(document.querySelector('.pv-summary')!.textContent).toBe('2 properties · Filtered (1 note)');
+ expect(document.querySelector('.pv-summary')!.textContent).toBe('2 properties · 1 matching note');
  click('Expand status');expect(document.querySelector('.pv-tree')!.textContent).not.toContain('Pending');
  click('Choose properties to show');expect(document.querySelector('.pv-folder-row')!.textContent).toContain('Projects');
  nameProfile('Keep this name');click('Clear folder filter');expect(plugin.prefs.folders).toEqual([]);expect(document.querySelector<HTMLInputElement>('[aria-label="Profile name"]')!.value).toBe('Keep this name');
@@ -1222,7 +1222,7 @@ it('clears folders when applying legacy or built-in views and retains them when 
 });
 it('intersects folder and Value filters, with independent clear actions',()=>{
  plugin.index.update('Other/Done.md',{status:'Done',tags:'other'});setFolders(['Projects']);click('Expand status');filterValue('Show notes with status: Done (1)');
- expect((view as any).filterPaths()).toEqual(new Set(['Projects/One.md']));expect(document.querySelector('.pv-summary')!.textContent).toContain('Filtered (1 note)');
+ expect((view as any).filterPaths()).toEqual(new Set(['Projects/One.md']));expect(document.querySelector('.pv-summary')!.textContent).toContain('1 matching note');
  click('Choose properties to show');click('Clear folder filter');expect((view as any).filterPaths()).toEqual(new Set(['Projects/One.md','Other/Done.md']));
  setFolders(['Projects']);click('Clear property filter');expect(plugin.prefs.folders).toEqual(['Projects']);expect((view as any).activeIndex().properties.has('status')).toBe(true);
 });
@@ -1256,7 +1256,7 @@ it('keeps pins local to an all-properties folder selection and resets folder sco
 it.each([false,true])('keeps folder paths inside the closed picker for inline=%s',inline=>{
  if(inline){enableInlineView();plugin.inline.index.update('Projects/Inline.md',{status:'active'});}
  setFolders(['Projects']);expect(document.querySelector('.pv-folder-bar')).toBeNull();expect(document.querySelector('.pv-folder-chip')).toBeNull();
- expect(document.querySelector('.pv-summary')!.textContent).toContain('Filtered');
+ expect(document.querySelector('.pv-summary')!.textContent).toContain('matching note');
  click('Choose properties to show');expect(document.querySelector('.pv-folder-row')!.textContent).toContain('Projects');expect(document.querySelector('[aria-label="Clear folder filter"]')).not.toBeNull();
  click('Choose properties to show');expect((document.querySelector('.pv-scope-panel') as HTMLElement).hidden).toBe(true);expect((view as any).filterPaths().size).toBeGreaterThan(0);
 });
@@ -1505,14 +1505,14 @@ it('counts each profile using its own folders while ignoring temporary search an
  const labels=()=>{click('Property view');const result=Array.from(document.querySelectorAll('.pv-view-option')).map(e=>e.textContent);(view as any).profilePicker.close(false);return result;};
  const expected=['All properties (4)','Books (2)','Other (2)'];expect(labels()).toEqual(expected);chooseView('profile:books');
  const status=plugin.index.properties.get('status'),value=[...status.values.values()].find((v:any)=>v.label==='active');(view as any).updateCondition(0,{operator:'is',property:status.id,propertyLabel:status.label,value:value.id,label:value.label});(view as any).query='author';(view as any).searchScope='key';view.render();expect(labels()).toEqual(expected);
- expect(propertyOrder()).toEqual(['author']);expect(document.querySelector('.pv-summary')?.textContent).toBe('1 properties · Filtered (1 note)');
+ expect(propertyOrder()).toEqual(['author']);expect(document.querySelector('.pv-summary')?.textContent).toBe('1 property · 1 matching note');
  plugin.prefs.hidden='author';view.render();expect(labels()).toEqual(['All properties (3)','Books (1)','Other (2)']);
  plugin.index.update('Books/New.md',{topic:'added'});view.render();expect(labels()).toEqual(['All properties (3)','Books (2)','Other (2)']);
 });
 it('keeps modified and custom folder-selection counts local to their dropdown entry',()=>{
  plugin.index=new PropertyIndex();plugin.index.update('Books/A.md',{author:'AJ',rating:4});plugin.index.update('Other/B.md',{topic:'maps'});
  plugin.prefs.profiles=[{id:'books',name:'Books',keys:['author','rating'],folders:['Books']},{id:'other',name:'Other',keys:['topic'],folders:['Other']}];view.render();chooseView('profile:books');plugin.prefs.folders=['Missing'];view.render();
- expect(document.querySelector('[aria-label="Property view"]')?.textContent).toBe('Books (modified) (0)');
+ expect(document.querySelector('[aria-label="Property view"]')?.getAttribute('aria-description')).toBe('Books (modified) (0)');
  plugin.prefs.activeProfile=null;plugin.prefs.scope=null;plugin.prefs.folders=['Other'];view.render();click('Property view');expect(Array.from(document.querySelectorAll('.pv-view-option')).map(e=>e.textContent)).toEqual(['All properties (3)','Custom selection (1)','Books (2)','Other (1)']);
 });
 
@@ -1954,4 +1954,35 @@ it.each(['date','datetime'])('defaults new %s filters to is on while retaining e
   expect(comparison(2)).toBe('is');
   pickFilterChoice('Choose filter property','journal-date');
   expect(comparison(2)).toBe('is on');
+});
+
+it('keeps counts in the picker and places the profile before the toolbar actions', () => {
+  const header = document.querySelector('.pv-header')!;
+  const picker = header.querySelector<HTMLButtonElement>('.pv-profile-select')!;
+  expect(picker.textContent).toBe('All properties');
+  expect(picker.getAttribute('aria-description')).toBe('All properties (2)');
+  expect(header.firstElementChild?.contains(picker)).toBe(true);
+  expect(header.lastElementChild?.classList.contains('pv-nav-actions')).toBe(true);
+  picker.click();
+  expect(document.querySelector('.pv-view-option')?.textContent).toBe('All properties (2)');
+});
+
+it('tracks the open path across duplicate basenames, rerenders and file changes without replacing rows', () => {
+  plugin.index.update('Archive/One.md', {status:'Done'});
+  const workspace = (view as any).app.workspace;
+  workspace.getActiveFile = () => ({path:'Projects/One.md'});
+  view.render();
+  click('Expand status'); click('Show notes with status: Done (2)');
+  const current = () => document.querySelector<HTMLButtonElement>('.pv-file[aria-current="true"]');
+  expect(current()?.dataset.notePath).toBe('Projects/One.md');
+  const first = current()!;
+  first.focus();
+  view.highlightOpenNote('Archive/One.md');
+  expect(current()?.dataset.notePath).toBe('Archive/One.md');
+  expect(document.activeElement).toBe(first);
+  expect(first.hasAttribute('aria-current')).toBe(false);
+  view.highlightOpenNote(undefined);
+  expect(current()).toBeNull();
+  view.render();
+  expect(current()?.dataset.notePath).toBe('Projects/One.md');
 });
