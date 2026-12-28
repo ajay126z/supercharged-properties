@@ -87,7 +87,7 @@ Open Supercharged Properties, expand `status`, then expand `doing` to find the n
 | Collapse all properties (inward chevrons) | Collapses displayed properties while preserving the search, active view, and Value filter. |
 | Show more | Reveals another page of a large value or note list. |
 
-The tree updates automatically as notes and metadata change, including note and folder renames. If the tree looks out of date, run **Refresh property index** from the command palette or choose **Settings → Supercharged Properties → Refresh property index → Refresh**. The bottom summary reports visible properties and whether a custom property selection is active.
+The tree updates automatically as notes and metadata change, including note and folder renames. If the tree looks out of date, run **Refresh property index** from the command palette or choose **Settings → Supercharged Properties → Maintenance → Refresh property index → Refresh**. The bottom summary reports visible properties and whether a custom property selection is active.
 
 Property rows show type icons based on the vault's configured property types, such as text, list, tags, number, checkbox, date, or date & time. Unrecognized or unavailable types fall back to text. Icons describe the configured property type; individual value rows retain the actual stored value's type.
 
@@ -136,7 +136,7 @@ Search operates within your current property selection and excludes hidden prope
 
 ## Inline properties
 
-Available in 1.5.0. Turn on **Settings → Supercharged Properties → Show inline properties**, then select **Inline Properties** in the view dropdown. It is a built-in view separate from **All properties** and your saved YAML views.
+Available in 1.5.0. Turn on **Settings → Supercharged Properties → Sidebar → Show inline properties**, then select **Inline Properties** in the view dropdown. It is a built-in view separate from **All properties** and your saved YAML views.
 
 Supported forms:
 
@@ -187,7 +187,7 @@ Saved inline views appear as **Inline: Name** in the dropdown. Use **Update**, *
 
 Inline selections and saved views are stored separately from YAML selections and views. Saved keys remain available even if no note currently uses them. Search and **Filter by value** work within an inline saved view without replacing its saved keys.
 
-YAML pins, hidden-property settings, and configured type icons do not apply to the inline tree; inline properties use a text icon. Sorting and the Show note counts setting apply to both sources. Inline expansion and filtering are local to the view; switching between sources clears search and note selection. Each source remembers its own temporary value filters in the current tab.
+YAML pins, hidden-property settings, and configured type icons do not apply to the inline tree; inline properties use a text icon. Sorting and the Sidebar note counts setting apply to both sources. Inline expansion and filtering are local to the view; switching between sources clears search and note selection. Each source remembers its own temporary value filters in the current tab.
 
 The setting is off by default. While enabled, the plugin reads included Markdown note bodies in a bounded background queue. The summary reports indexing progress and any unreadable notes. Metadata/body changes update results; renames, moves, deletions, and folder exclusions are respected. Use **Refresh property index** to retry failed reads or force a rescan. Disabling the setting clears the inline index, hides its dropdown entries, and switches an active inline view back to **All properties**. Saved inline views and selections are retained and become available when you enable the setting again. After plugin reload, choose your saved inline view from the dropdown; new panes initially open the YAML source.
 
@@ -303,17 +303,11 @@ A selection controls which properties are displayed, not which notes belong to a
 
 ## Exclude template or other folders
 
-In the 1.2.0, open **Settings → Supercharged Properties → Excluded folders** and enter one vault-relative folder path per line:
-
-```text
-Templates
-Resources/Templates
-Archive/Drafts
-```
+Open **Settings → Supercharged Properties → Folders & visibility → Excluded folders**. Choose **Add folder**, search for a folder such as `Resources/Templates`, select one or more paths and choose **Apply**. Selecting a parent covers its subfolders. Choose **Cancel** to discard changes.
 
 Each entry excludes that folder and all descendants. `Templates` excludes `Templates/Daily/Example.md`, but not `Templates Archive/Example.md` or a root note named `Templates.md`. Paths are case-sensitive and are literal paths, not wildcard patterns. Leading/trailing slashes and pasted backslash separators are normalized; blank lines are ignored. Use paths relative to the vault, not absolute filesystem paths. Entries containing `..` are ignored.
 
-Changes apply immediately and are saved for the next session. Clear an entry to restore its notes. Excluded notes do not contribute properties, values, counts, local tree-search results, copied note links, or bulk-edit previews. A bulk edit opened before the setting changed also skips newly excluded notes. Undo for ordinary YAML value, selected-note, and property-name edits remains available if their folders are later excluded. Add/Remove batches, inline edits, and inline-to-YAML conversion skip currently excluded notes during undo; remove the exclusion before retrying an Add/Remove batch’s pending undo.
+Changes are saved for the next session. Use × beside a saved folder to restore its notes. Excluded notes do not contribute properties, values, counts, local tree-search results, copied note links, or bulk-edit previews. A bulk edit opened before the setting changed also skips newly excluded notes. Undo for ordinary YAML value, selected-note, and property-name edits remains available if their folders are later excluded. Add/Remove batches, inline edits, and inline-to-YAML conversion skip currently excluded notes during undo; remove the exclusion before retrying an Add/Remove batch’s pending undo.
 
 This setting does not change your notes or Obsidian's global Search settings. **Open in Search** and copied search queries use Obsidian Search and can still return excluded notes. Saved profiles retain their property keys; properties used only by excluded notes disappear until an included note uses them again.
 
@@ -427,7 +421,7 @@ Pins set in **All properties** are inherited by other YAML views. Pinning inside
 
 Unsaved custom selections have their own local pin choices, which are copied when you save a new view. Deleting a saved view retains its current pin choices in the resulting custom selection. Inline views have separate pin settings and the same inheritance behavior within inline views.
 
-Choose **Hide property** to remove a property from the tree. To restore it, open **Settings → Supercharged Properties → Hidden properties** and remove its name. Hiding changes the display only; it does not delete metadata. Hidden-property names are matched without regard to capitalization or surrounding whitespace.
+Choose **Hide property** to remove a property from the tree. To restore it, open **Settings → Supercharged Properties → Folders & visibility** and remove its name from **Hidden YAML properties** or **Hidden inline properties**. Hiding changes the display only; it does not delete metadata. Hidden-property names are matched without regard to capitalization or surrounding whitespace.
 
 ### Reorder properties manually
 
@@ -522,16 +516,16 @@ The plugin does not send vault data to external services. Explicit YAML edits wr
 
 ## File explorer folder counts
 
-Available since **1.6.0**. Turn on **Settings → Supercharged Properties → Show note counts in the File explorer** to add a count beside folders in Obsidian’s built-in File explorer. This feature is off by default. It changes the display only and never edits notes.
+Available since **1.6.0**. Turn on **Settings → Supercharged Properties → Note counts → File explorer counts** to add a count beside folders in Obsidian’s built-in File explorer. This feature is off by default. It changes the display only and never edits notes.
 
 - **Including subfolders** shows all Markdown notes in a folder and its descendants (the default).
 - **Directly in the folder** counts only notes in that folder.
 - **Both (direct · total)** shows both numbers. For example, `3 · 12` means 3 notes directly in the folder and 12 including subfolders.
-- **Hide zero counts in the File explorer** is on by default. In Direct mode, a folder with notes only in subfolders has no badge. In Both mode, `0 · 5` remains visible.
-- **Count all files in the File explorer** includes attachments and other file types. It is off by default.
-- **Skip excluded folders in the File explorer counts** applies the plugin’s global Excluded folders list, including descendants. It is off by default; enable it if templates should not contribute to Explorer counts. Changes to exclusions update counts automatically.
+- **Hide zero counts** is on by default. In Direct mode, a folder with notes only in subfolders has no badge. In Both mode, `0 · 5` remains visible.
+- **Count all files** includes attachments and other file types. It is off by default.
+- **Skip excluded folders** applies the plugin’s global Excluded folders list, including descendants. It is off by default; enable it if templates should not contribute to Explorer counts. Changes to exclusions update counts automatically.
 
-Counts include notes without YAML or inline properties. Saved views, hidden properties, tree search, and Value and Folder filters do not narrow Explorer counts. **Show note counts** controls the property tree separately. File and folder creation, deletion, and moves refresh Explorer badges after a short delay. Collapsing a folder does not change its count. The vault-root folder, when shown, includes all counted files.
+Counts include notes without YAML or inline properties. Saved views, hidden properties, tree search, and Value and Folder filters do not narrow Explorer counts. **Sidebar note counts** controls the property tree separately. File and folder creation, deletion, and moves refresh Explorer badges after a short delay. Collapsing a folder does not change its count. The vault-root folder, when shown, includes all counted files.
 
 Use **Supercharged Properties: Toggle folder counts** in the command palette to turn badges on or off. The preference persists across restarts. Turning it off or unloading the plugin removes its badges. **Show tooltips** controls badge hover hints; accessible count descriptions remain available.
 
@@ -539,26 +533,17 @@ The built-in **Files** core plugin must be enabled to see the badges. If File ex
 
 ## Settings and commands
 
-Open **Settings → Supercharged Properties**.
+Open **Settings → Supercharged Properties**. Expand a group or search for a setting, such as “attachments”. Clear the search to return to your previous group.
 
-| Setting | Purpose |
+| Group | Controls |
 | --- | --- |
-| Refresh property index | Rebuilds the property tree, reloads property types, and rescans inline fields when enabled. |
-| Show tooltips | Show hover hints on browser controls and rows. On by default; changes apply to open views. Screen-reader labels and note previews remain available when off. |
-| Hidden inline properties | One inline property name per line; separate from YAML hiding. |
-| Show inline properties | Add a separate tree of inline fields from note bodies. Off by default. |
-| Show note counts | Shows or hides distinct-note counts beside rows. |
-| Sort by | Selects automatic sorting or Manual property ordering. |
-| Include subfolders by default | Default folder recursion for Add/Remove batches; on by default. |
-| Default when a note already has the property | Skip, Merge into list, or Overwrite in Add properties; defaults to Skip. |
-| List delimiter | One character separating items in Add properties; defaults to a comma. |
-| Excluded folders | One vault-relative folder per line, including subfolders; omitted from the index and new bulk edits. |
-| Hidden properties | One property name per line; remove a name to restore it. Leave empty to hide none. |
-| Show note counts in the File explorer | Optional folder badges; off by default. |
-| File explorer count to show | Including subfolders, directly in the folder, or both. |
-| Hide zero counts in the File explorer | Hide badges whose displayed count is zero; on by default. |
-| Count all files in the File explorer | Include attachments and other non-Markdown files; off by default. |
-| Skip excluded folders in the File explorer counts | Apply global folder exclusions to Explorer counts; off by default. |
+| Sidebar | **Sort properties by** sets the order. **Show tooltips** enables hover hints without affecting screen-reader labels or note previews. **Show inline properties** adds a separate tree for fields in note bodies. |
+| Folders & visibility | **Excluded folders** keeps entire folders out of the index and new bulk edits. **Hidden YAML properties** and **Hidden inline properties** control the two trees independently. |
+| Note counts | **Sidebar note counts** shows matching notes beside properties and values. **File explorer counts** adds folder badges independently. The previews use sample data. Enable explorer counts to see **Folder count**, **Hide zero counts**, **Count all files** and **Skip excluded folders**. |
+| Bulk editing | **Include subfolders** starts on. **Existing properties** defaults to Skip. **List delimiter** accepts one character and defaults to a comma. |
+| Maintenance | **Refresh property index** rebuilds the tree, reloads property types and rescans inline fields when enabled. |
+
+In **Folders & visibility**, choose **Add folder** or **Add property**. Search and select multiple entries, or type an exact path or name and choose **Add by name** if it isn't listed. **Apply** saves the selection. **Cancel** discards it. On the settings page, the × beside an entry removes it immediately.
 
 Preferences, pinned properties, property selections, and saved views are saved as plugin settings. They are not added to your notes. Bulk-edit undo is temporary and is not saved with preferences.
 

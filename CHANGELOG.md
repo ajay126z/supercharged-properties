@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- Find settings in five searchable groups on desktop and mobile. Choose folders and hidden properties with searchable lists, and preview sidebar and File explorer counts independently.
 - Navigate the property tree with arrow keys, Home and End. Press Space to select editable notes. Keyboard focus follows the full row and continues into newly loaded results.
 - Larger mobile selection and filter targets, wrapping names and paths, and theme-aware focus and selection styles.
 

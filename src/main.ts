@@ -1,3 +1,4 @@
+import { PreferencesTab } from './settings-tab';
 import { navigateTree } from './tree-navigation';
 import { ViewPanel } from './view-panel';
 import { normalizeOrder, sortByOrder, materializeOrder, moveWithinGroup, placeInGroup, type MoveAction } from './manual-order';
@@ -5,7 +6,7 @@ import { attachManualOrderDrag } from './manual-order-drag';
 import { FilterEditor } from './filter-editor';
 import { changeCondition, fromValue, hasRelativeDates, matchingNotes, type Condition, type ValueFilter } from './value-filter';
 import { SearchTreeRenderer } from './search-tree-renderer';
-import {bulkSettings,validDelimiter,type BulkSettings} from './bulk-properties';
+import {bulkSettings,type BulkSettings} from './bulk-properties';
 import {resolveSelectionScope,resolveTreeScope,type BulkScope} from './bulk-scope';
 import {propertyCatalog,valueSuggestions} from './property-catalog';
 import {BulkPropertiesService} from './bulk-properties-service';
@@ -18,7 +19,7 @@ import { InlineEditor } from './inline-editor';
 import { InlineEditModal } from './inline-dialog';
 import { inlineQuery, type InlineEdit } from './inline-edit';
 import { applyTooltips } from './tooltips';
-import { FuzzySuggestModal, ItemView, Menu, Notice, Plugin, PluginSettingTab, Setting, TFile, WorkspaceLeaf, setIcon } from 'obsidian';
+import { FuzzySuggestModal, ItemView, Menu, Notice, Plugin, TFile, WorkspaceLeaf, setIcon } from 'obsidian';
 import { fold, natural, PropertyIndex, PropertyNode, ValueNode } from './index';
 
 import { fitVisibleViewport, usesTouchLayout } from './mobile-layout';
@@ -45,7 +46,7 @@ import type { PropertyValueKind } from './frontmatter-values';
 import { noteEditError, textOnlyList, type ListItem } from './note-value-operations';
 
 // Folder Explorer Count
-import { ExplorerCounts, explorerCountsSettingDefinitions } from './explorer-counts/explorer-counts';
+import { ExplorerCounts } from './explorer-counts/explorer-counts';
 import { DEFAULT_EXPLORER_COUNTS, normalizeExplorerCounts, type ExplorerCountsSettings } from './explorer-counts/settings';
 
 const VIEW = 'supercharged-properties';
@@ -1844,74 +1845,4 @@ export class PropertiesView extends ItemView {
     menu.showAtMouseEvent(event);
   }
 
-}
-
-class PreferencesTab extends PluginSettingTab {
-  constructor(private plugin: SuperchargedPropertiesPlugin) { super(plugin.app, plugin); }
-  getSettingDefinitions() {
-    // New hosts index these definitions; display() keeps compatibility with Obsidian 1.7.2.
-    return [
-      { name: 'Include subfolders by default', desc: 'Default folder scope for Add and Remove properties.', render: (setting: Setting) => {
-        setting.addToggle(toggle=>toggle.setValue(this.plugin.prefs.bulkIncludeSubfolders).onChange(async value=>{this.plugin.prefs.bulkIncludeSubfolders=value;await this.plugin.save();}));
-      } },
-      { name: 'Default when a note already has the property', render: (setting: Setting) => {
-        setting.addDropdown(dropdown=>dropdown.addOptions({skip:'Skip',merge:'Merge into list',overwrite:'Overwrite'}).setValue(this.plugin.prefs.bulkExistsMode).onChange(async value=>{this.plugin.prefs.bulkExistsMode=bulkSettings({bulkExistsMode:value}).bulkExistsMode;await this.plugin.save();}));
-      } },
-      { name: 'List delimiter', desc: 'One character used to separate list items in Add properties.', render: (setting: Setting) => {
-        setting.addText(text=>text.setValue(this.plugin.prefs.bulkListDelimiter).onChange(async value=>{if(!validDelimiter(value)){text.setValue(this.plugin.prefs.bulkListDelimiter);new Notice('Use exactly one character.');return;}this.plugin.prefs.bulkListDelimiter=value;await this.plugin.save();}));
-      } },
-      { name: 'Show inline properties', desc: 'Add a separate Inline Properties view for Dataview-style fields in note bodies. Reads Markdown notes in included folders; no Dataview plugin is required.', render: (setting: Setting) => {
-        setting.addToggle(toggle => toggle.setValue(this.plugin.prefs.showInlineProperties).onChange(value => this.plugin.setShowInlineProperties(value)));
-      } },
-      { name: 'Show tooltips', desc: 'Show hover hints on the property browser controls and rows. Turning this off keeps screen-reader labels and note previews available.', render: (setting: Setting) => {
-        setting.addToggle(toggle => toggle.setValue(this.plugin.prefs.showTooltips).onChange(async value => {
-          this.plugin.prefs.showTooltips = value; this.plugin.explorerCounts?.refreshDisplay(); await this.plugin.save();
-        }));
-      } },
-      { name: 'Show note counts', render: (setting: Setting) => {
-        setting.addToggle(toggle => toggle.setValue(this.plugin.prefs.counts).onChange(async value => {
-          this.plugin.prefs.counts = value; await this.plugin.save();
-        }));
-      } },
-      { name: 'Sort by', desc: 'Manual lets you drag properties into your own order.', render: (setting: Setting) => {
-        setting.addDropdown(dropdown => dropdown.addOptions(sortOptions).setValue(this.plugin.prefs.sort).onChange(async value => {
-          if (this.plugin.prefs.sort !== 'manual') this.plugin.prefs.lastAutomaticSort = this.plugin.prefs.sort;
-          this.plugin.prefs.sort = sortOrder(value);
-          if (this.plugin.prefs.sort !== 'manual') this.plugin.prefs.lastAutomaticSort = this.plugin.prefs.sort;
-          await this.plugin.save();
-        }));
-      } },
-      { name: 'Excluded folders', desc: 'One vault-relative folder path per line, for example Templates or Resources/Templates. Includes subfolders; paths are case-sensitive, not patterns. Excluded notes are omitted from the tree, counts, copied links, and new bulk edits. Leave empty to include all folders.', render: (setting: Setting) => {
-        setting.addTextArea(text => text.setValue(this.plugin.prefs.excludedFolders).onChange(value => this.plugin.setExcludedFolders(value)));
-      } },
-      { name: 'Hidden inline properties', desc: 'One inline property name per line. Does not hide YAML properties.', render: (setting: Setting) => {
-        setting.addTextArea(text => text.setValue(this.plugin.prefs.inlineViews.hidden ?? '').onChange(async value => {
-          this.plugin.prefs.inlineViews.hidden = value; await this.plugin.save();
-        }));
-      } },
-      { name: 'Hidden properties', desc: 'One property name per line. Leave empty to show all YAML properties.', render: (setting: Setting) => {
-        setting.addTextArea(text => text.setValue(this.plugin.prefs.hidden).onChange(async value => {
-          this.plugin.prefs.hidden = value; await this.plugin.save();
-        }));
-      } },
-      { name: 'Refresh property index', desc: 'Refresh the tree and property types if they appear out of date. Rescans inline fields when enabled.', render: (setting: Setting) => {
-        setting.addButton(button => button.setButtonText('Refresh').onClick(() => {
-          this.plugin.rebuild(true);
-          new Notice('Property index refresh started.');
-        }));
-      } },
-      ...explorerCountsSettingDefinitions(
-        () => this.plugin.explorerCountsSettings(),
-        patch => this.plugin.updateExplorerCounts(patch)
-      )
-    ];
-  }
-  display(): void {
-    this.containerEl.replaceChildren();
-    for (const definition of this.getSettingDefinitions()) {
-      const setting = new Setting(this.containerEl).setName(definition.name);
-      if (definition.desc) setting.setDesc(definition.desc);
-      definition.render(setting);
-    }
-  }
 }

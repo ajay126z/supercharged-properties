@@ -280,7 +280,7 @@ it('offers a full manual refresh from both settings and the command palette', as
   const tab = vi.mocked(plugin.addSettingTab).mock.calls[0][0] as any;
   const refresh = tab.getSettingDefinitions().find((entry: any) => entry.name === 'Refresh property index');
   let click: () => void;
-  refresh.render({ addButton: (configure: any) => configure({
+  refresh.render({ settingEl:document.body.createDiv(), addButton: (configure: any) => configure({
     setButtonText() { return this; },
     onClick(run: () => void) { click = run; }
   }) });

@@ -219,6 +219,7 @@ export class ExplorerCounts {
 /** Same shape as the host's settings definitions (name, optional description, render callback). */
 export interface ExplorerCountsSettingDefinition {
   name: string;
+  aliases?: string[];
   desc?: string;
   render: (setting: Setting) => void;
 }
@@ -234,8 +235,9 @@ export function explorerCountsSettingDefinitions(
 ): ExplorerCountsSettingDefinition[] {
   return [
     {
-      name: 'Show note counts in the File explorer',
-      desc: "Optional. Adds a count next to each folder in Obsidian's built-in File explorer. Off by default; the options below apply only when this is on.",
+      name: 'File explorer counts',
+      aliases: ['Show note counts in the File explorer'],
+      desc: "Show folder totals in Obsidian’s File explorer.",
       render: setting => {
         setting.addToggle(toggle =>
           toggle.setValue(get().enabled).onChange(async value => {
@@ -245,7 +247,8 @@ export function explorerCountsSettingDefinitions(
       },
     },
     {
-      name: 'File explorer count to show',
+      name: 'Folder count',
+      aliases: ['File explorer count to show'],
       render: setting => {
         setting.addDropdown(dropdown =>
           dropdown
@@ -262,7 +265,8 @@ export function explorerCountsSettingDefinitions(
       },
     },
     {
-      name: 'Hide zero counts in the File explorer',
+      name: 'Hide zero counts',
+      aliases: ['Hide zero counts in the File explorer'],
       render: setting => {
         setting.addToggle(toggle =>
           toggle.setValue(get().hideZero).onChange(async value => {
@@ -272,8 +276,9 @@ export function explorerCountsSettingDefinitions(
       },
     },
     {
-      name: 'Count all files in the File explorer',
-      desc: 'Include attachments and other file types, not only notes.',
+      name: 'Count all files',
+      aliases: ['Count all files in the File explorer'],
+      desc: 'Include attachments and other file types.',
       render: setting => {
         setting.addToggle(toggle =>
           toggle.setValue(get().countAllFiles).onChange(async value => {
@@ -283,8 +288,9 @@ export function explorerCountsSettingDefinitions(
       },
     },
     {
-      name: 'Skip excluded folders in the File explorer counts',
-      desc: "Do not count files inside this plugin's Excluded folders.",
+      name: 'Skip excluded folders',
+      aliases: ['Skip excluded folders in the File explorer counts'],
+      desc: "Use the exclusions in Folders & visibility.",
       render: setting => {
         setting.addToggle(toggle =>
           toggle.setValue(get().skipExcludedFolders).onChange(async value => {

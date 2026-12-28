@@ -544,3 +544,64 @@
   .pv-view button[aria-current="true"] { border-inline-start:3px solid Highlight; }
   .pv-match-mode button[aria-pressed="true"] { border:2px solid Highlight; }
 }
+
+/* Settings use native controls, with a shared layout across both settings APIs. */
+.setting-item:is(.pv-pref-heading,.pv-pref-row,.pv-pref-search)[hidden], .pv-pref-help[hidden] { display:none; }
+.setting-item.pv-pref-heading, .setting-item.pv-pref-search { display:block; padding:0; }
+.setting-item.pv-pref-search { border:0; padding-block:6px 12px; }
+.pv-pref-heading > button, .pv-pref-options button.pv-pref-option, .pv-pref-chip button, .setting-item .pv-pref-add {
+  display:flex; align-items:center; gap:8px; background:transparent; box-shadow:none; border:0;
+  white-space:normal; height:auto; cursor:pointer; text-align:start; margin:0;
+}
+.pv-pref-heading > button, .pv-pref-options button.pv-pref-option { width:100%; justify-content:flex-start; min-height:42px; padding:8px; }
+.pv-pref-heading > button { min-height:52px; padding-inline:2px; font-size:var(--font-ui-medium,15px); font-weight:var(--font-semibold,600); }
+.pv-pref-heading > button:hover, .pv-pref-options button.pv-pref-option:hover, .pv-pref-chip button:hover, .setting-item .pv-pref-add:hover { background:var(--background-modifier-hover); }
+.pv-pref-heading button[aria-expanded=true], .pv-pref-heading button[aria-expanded=true] .pv-pref-summary, .setting-item .pv-pref-add { color:var(--text-accent); }
+.pv-pref-heading svg, .pv-pref-find svg, .pv-pref-option svg, .pv-pref-line svg, .pv-pref-add svg, .pv-pref-chip svg { display:block; width:16px; height:16px; }
+.pv-pref-summary { margin-inline-start:auto; text-align:end; font-size:var(--font-ui-smaller,12px); font-weight:400; color:var(--text-muted); }
+.pv-pref-find { display:flex; align-items:center; gap:8px; padding-inline:10px; border:1px solid var(--background-modifier-border); border-radius:var(--radius-m,8px); background:var(--background-primary); color:var(--text-muted); }
+.pv-pref-find input[type=search] { width:100%; min-width:0; min-height:36px; padding-inline:0; background:transparent; border:none; box-shadow:none; color:var(--text-normal); }
+.pv-pref-find:focus-within { border-color:var(--interactive-accent); }
+.pv-pref-help { color:var(--text-muted); font-size:var(--font-ui-small,13px); margin-top:6px; }
+.setting-item.pv-pref-row { padding:12px 0; gap:10px; }
+.pv-pref-row .setting-item-info { min-width:0; overflow-wrap:anywhere; }
+.pv-pref-row select { max-width:100%; }
+.pv-pref-row input.pv-pref-delimiter { width:48px; text-align:center; }
+.setting-item.pv-pref-list, .setting-item.pv-pref-count { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; }
+.pv-pref-example, .pv-pref-chips { grid-column:1/-1; min-width:0; }
+.pv-pref-example { display:flex; align-items:center; gap:12px; padding:10px 12px; background:var(--background-secondary); border-radius:var(--radius-m,8px); font-size:var(--font-ui-small,13px); }
+.pv-pref-example > div { flex:1; }
+.pv-pref-example small { max-width:42%; padding-inline-start:12px; border-inline-start:1px solid var(--background-modifier-border); }
+.pv-pref-example small, .pv-pref-option small, .pv-pref-footer span { color:var(--text-muted); font-size:var(--font-ui-smaller,12px); }
+.pv-pref-line { display:flex; gap:5px; align-items:center; min-height:26px; }
+.pv-pref-line svg { color:var(--text-muted); width:14px; height:14px; }
+.pv-pref-line strong { font-variant-numeric:tabular-nums; color:var(--text-accent); margin-inline-start:auto; white-space:nowrap; }
+.pv-pref-child { padding-inline-start:19px; }
+.setting-item.pv-pref-dependent { padding:9px 0 9px 14px; border-inline-start:2px solid var(--background-modifier-border); }
+.pv-pref-chips { display:flex; flex-wrap:wrap; gap:7px; }
+.pv-pref-chips:empty { display:none; }
+.pv-pref-chip { display:inline-flex; align-items:center; min-width:0; max-width:100%; overflow-wrap:anywhere; padding-inline-start:9px; border-radius:var(--radius-s,6px); font-size:var(--font-ui-small,13px); }
+.pv-pref-chip, .pv-pref-options button.pv-pref-option[aria-pressed=true] { background:var(--background-modifier-hover); background:color-mix(in srgb,var(--interactive-accent) 14%,var(--background-primary)); color:var(--text-accent); }
+.pv-pref-chip button { flex:none; padding:7px; color:inherit; width:auto; }
+.pv-pref-chip svg { width:14px; height:14px; }
+.modal.pv-pref-modal { width:460px; max-width:95vw; height:auto; max-height:85vh; min-height:0; display:flex; flex-direction:column; }
+.pv-pref-modal .modal-content { display:flex; flex-direction:column; gap:12px; min-height:0; overflow:hidden; }
+.pv-pref-modal .pv-pref-chips { max-height:22%; overflow:auto; flex:0 1 auto; }
+.pv-pref-modal .pv-pref-find, .pv-pref-footer { flex:none; }
+.pv-pref-options { overflow:auto; overscroll-behavior:contain; min-height:0; max-height:320px; }
+.pv-pref-options button.pv-pref-option { font-size:var(--font-ui-medium,14px); }
+.pv-pref-label { min-width:0; overflow-wrap:anywhere; flex:1; }
+.pv-pref-footer { display:flex; gap:8px; align-items:center; padding-top:12px; border-top:1px solid var(--background-modifier-border); }
+.pv-pref-footer span { margin-inline-end:auto; }
+.pv-pref-footer button { margin:0; }
+.modal-container.pv-pref-container.pv-touch-modal { position:fixed; inset:unset; top:var(--pv-dialog-top,0px); left:0; width:100%; height:var(--pv-dialog-height,100dvh); padding:8px 0 0; align-items:flex-end; justify-content:center; box-sizing:border-box; }
+.pv-pref-container.pv-touch-modal .modal.pv-pref-modal { width:100%; max-width:560px; height:auto; max-height:100%; margin:0; padding:16px 16px max(12px,env(safe-area-inset-bottom)); border-radius:18px 18px 0 0; box-sizing:border-box; }
+.pv-pref-container.pv-touch-modal .pv-pref-options { max-height:48vh; }
+.pv-touch-modal .pv-pref-modal :is(button:not(.modal-close-button),input), .is-mobile :is(.pv-pref-add,.pv-pref-find input,.pv-pref-chip button) { min-height:44px; }
+.pv-touch-modal .pv-pref-chip button, .is-mobile .pv-pref-chip button { min-width:44px; justify-content:center; }
+.pv-touch-modal .pv-pref-modal input, .is-mobile .pv-pref-find input { font-size:16px; }
+.is-mobile .pv-pref-footer button { width:auto; }
+.is-mobile .pv-pref-heading > button { font-size:var(--font-ui-small,14px); }
+.is-mobile .pv-pref-example small { max-width:36%; }
+.is-mobile .setting-item.pv-pref-row:has(select) { flex-direction:column; align-items:stretch; }
+.is-mobile .pv-pref-row :is(select,.setting-item-control:has(select)) { width:100%; min-height:44px; }

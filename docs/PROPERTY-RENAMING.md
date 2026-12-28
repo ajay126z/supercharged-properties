@@ -84,4 +84,4 @@ Renaming special property names such as `tags`, `aliases`, or `cssclasses` chang
 
 ## Excluded folders
 
-Version 1.2.0 respects **Settings → Supercharged Properties → Excluded folders** for previews and new writes. Search and saved views do not limit a batch, but folder exclusions do. Notes newly excluded after a preview are skipped at apply time. Undo remains available for earlier edits even if their folders are subsequently excluded.
+The plugin respects **Settings → Supercharged Properties → Folders & visibility → Excluded folders** for previews and new writes. Search and saved views do not limit a batch, but folder exclusions do. Notes newly excluded after a preview are skipped at apply time. Undo remains available for earlier edits even if their folders are subsequently excluded.

@@ -64,7 +64,7 @@ Undo restores values; YAML formatting such as comments and quoting may differ fr
 
 ## Defaults and keyboard controls
 
-Plugin settings provide **Include subfolders by default** (on), **Default when a note already has the property** (Skip), and a one-character **List delimiter** (`,`). Invalid delimiter input reverts to the saved value.
+Under **Settings → Supercharged Properties → Bulk editing**, choose **Include subfolders** (on), **Existing properties** (Skip), and a one-character **List delimiter** (`,`). Invalid delimiter input reverts to the saved value.
 
 The modal keeps its footer above the mobile keyboard. Native suggestions support keyboard navigation and Escape. **Ctrl/Cmd+Enter** triggers the current primary action. Enter in the last valid value field adds a row when a suggestion is not being selected. Validation focuses the first invalid field.
 

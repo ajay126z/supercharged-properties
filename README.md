@@ -114,6 +114,7 @@ Save Inline views, filter by value, and rename, replace, or delete inline fields
 
 - **Add or remove properties across folders.** Add up to 20 typed properties together, or remove whole keys, from an Explorer folder, multi-selection, or YAML row. Reuse existing names and values, preview each note, and choose how to handle existing values. [Batch-property guide](docs/ADD-REMOVE-PROPERTIES.md).
 - **Keep properties in your own order.** Choose **Manual** to restore a view’s saved arrangement. Open **Reorder properties…** to use drag handles, menu moves, or keyboard controls. Done keeps the arrangement; Cancel restores the previous automatic sort and discards the session’s moves. [Manual ordering](docs/USER-GUIDE.md#reorder-properties-manually).
+- **Find settings quickly.** Search [five settings groups](docs/USER-GUIDE.md#settings-and-commands), choose folders and hidden properties by name, and preview sidebar and File explorer counts separately.
 - **See folder sizes at a glance.** Optional File explorer badges show note counts for each folder, including subfolders if you choose. Include attachments or skip excluded folders to suit your workflow. [Folder counts](docs/USER-GUIDE.md#file-explorer-folder-counts).
 
 Add properties supports YAML `tags` as a List; choose **Merge into list** to keep existing tags. Remove properties can delete the entire YAML `tags` property with preview and undo, and **Select none** clears the removal selection. Tags written in the note body remain unchanged.
