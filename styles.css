@@ -265,7 +265,8 @@
   padding:6px; overflow:auto; overscroll-behavior:contain; border:1px solid var(--background-modifier-border);
   border-radius:var(--radius-l,12px); background:var(--background-primary); color:var(--text-normal); box-shadow:var(--shadow-s);
 }
-.pv-view-menu.is-sheet { padding:8px; padding-bottom:max(8px, env(safe-area-inset-bottom)); border-radius:16px; }
+.pv-picker-shade, .pv-view-menu.is-sheet { z-index:var(--layer-modal, 1000); }
+.pv-view-menu.is-sheet { padding:8px; border-radius:16px; }
 .pv-view-find { display:flex; flex-shrink:0; align-items:center; gap:8px; margin:3px; padding:0 10px; color:var(--text-muted); background:var(--background-modifier-form-field); border:1px solid var(--background-modifier-border); border-radius:var(--radius-s,6px); }
 .pv-view-find:focus-within { border-color:var(--interactive-accent); }
 .pv-view-find input[type=search] { width:100%; min-width:0; background:transparent; border:0; box-shadow:none; padding:0; height:34px; }

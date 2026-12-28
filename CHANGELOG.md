@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+
+- The mobile profile picker opens beneath the sidebar header and keeps its actions clear of the bottom navigation controls.
+
 ### Added
 
 - Find settings in five searchable groups on desktop and mobile. Choose folders and hidden properties with searchable lists, and preview sidebar and File explorer counts independently.

@@ -375,7 +375,7 @@ Use **Edit view** to rename or update the selected view. For immediate property 
 
 The sidebar header shows your current view alongside the sort, expand or collapse, filter, and search controls. In narrow panes, the controls can wrap onto another line. Open the view picker to see full names and property counts. The accent stripe marks the open note in the tree and matching notes list. Checkboxes still indicate which notes you selected for editing.
 
-The picker opens below the header on desktop and as a bottom sheet on mobile. **Find a view** searches across the YAML and Inline groups. A check marks the current view. Long names wrap and the numbers on the right count available properties. The list scrolls independently of the search and actions.
+The picker opens below the header on desktop and mobile. On mobile it stays within the sidebar and moves up when the keyboard leaves too little room. **Find a view** searches across the YAML and Inline groups. A check marks the current view. Long names wrap and the numbers on the right count available properties. The list scrolls independently of the search and actions.
 
 Use the arrow keys, Home, End, or type a prefix while the list has focus. Press Enter or Space to select, or Escape to cancel. From the search box, Enter chooses the first result.
 

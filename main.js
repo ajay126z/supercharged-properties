@@ -5818,14 +5818,20 @@ var ViewPicker = class {
       const rect = this.button.getBoundingClientRect();
       const sheet = this.popup.classList.contains("is-sheet");
       const anchor = this.button.closest(".pv-header")?.getBoundingClientRect() ?? rect;
-      const popupWidth = Math.max(0, Math.min(sheet ? 440 : Math.max(anchor.width, 270), width - 16));
       if (sheet) {
-        this.popup.style.left = `${left + (width - popupWidth) / 2}px`;
-        this.popup.style.width = `${popupWidth}px`;
-        this.popup.style.bottom = `${Math.max(0, win.innerHeight - top - height) + 8}px`;
-        this.popup.style.maxHeight = `${Math.max(0, height - 24)}px`;
+        const pane = this.button.closest(".pv-view")?.getBoundingClientRect();
+        const start = Math.max(left, pane?.width ? pane.left : left);
+        const end = Math.min(left + width, pane?.width ? pane.right : left + width);
+        const popupWidth2 = Math.max(0, Math.min(440, end - start - 16));
+        const bottom = Math.min(top + height, pane?.height ? pane.bottom : win.innerHeight, win.innerHeight - 56);
+        const y2 = Math.max(top + 8, Math.min(anchor.bottom + 4, bottom - 216));
+        this.popup.style.left = `${start + (end - start - popupWidth2) / 2}px`;
+        this.popup.style.width = `${popupWidth2}px`;
+        this.popup.style.top = `${y2}px`;
+        this.popup.style.maxHeight = `${Math.max(0, bottom - y2 - 8)}px`;
         return;
       }
+      const popupWidth = Math.max(0, Math.min(Math.max(anchor.width, 270), width - 16));
       const y = anchor.bottom + 4;
       this.popup.style.left = `${Math.max(left + 8, Math.min(anchor.left, left + width - popupWidth - 8))}px`;
       this.popup.style.top = `${y}px`;
@@ -5896,10 +5902,6 @@ var ViewPicker = class {
     this.typed = "";
     this.renderOptions();
     this.position();
-    if (touch) {
-      const height = this.popup.getBoundingClientRect().height;
-      if (height) this.popup.style.height = height + "px";
-    }
     this.focusOption();
     const outside = (event) => {
       if (event.target instanceof win.Node && !this.popup?.contains(event.target) && !this.button.contains(event.target)) this.close(false);

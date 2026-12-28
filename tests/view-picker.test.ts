@@ -75,7 +75,10 @@ it('keeps the touch sheet above the keyboard and removes the backdrop on dismiss
   picker.button.click();
   const sheet=document.querySelector<HTMLElement>('.pv-view-menu.is-sheet')!;
   viewport.height=274;viewport.dispatchEvent(new Event('resize'));
-  expect(sheet.style.maxHeight).toBe('250px');
+  expect(sheet.style.top).toBe('58px');
+  expect(sheet.style.maxHeight).toBe('208px');
+  viewport.height=650;viewport.dispatchEvent(new Event('resize'));
+  expect(sheet.style.top).toBe('74px');
   document.querySelector('.pv-picker-shade')!.dispatchEvent(new Event('pointerdown',{bubbles:true}));
   expect(document.querySelector('.pv-picker-shade')).toBeNull();
   document.body.classList.remove('is-mobile');
@@ -92,4 +95,32 @@ it('keeps the focused option inside the list when a keyboard reduces available s
   Object.defineProperty(list,'clientHeight',{value:120});
   window.dispatchEvent(new Event('resize'));
   expect(list.scrollTop).toBe(220);
+});
+
+it('anchors the mobile picker below the sidebar header and clears native controls on resize', () => {
+  document.body.classList.add('is-mobile');
+  try {
+    vi.stubGlobal('innerHeight',800);
+    vi.stubGlobal('innerWidth',390);
+    const pane=document.body.createDiv({cls:'pv-view'});
+    const header=pane.createDiv({cls:'pv-header'});
+    header.append(picker.button);
+    header.getBoundingClientRect=()=>({bottom:112} as DOMRect);
+    let bottom=700;
+    pane.getBoundingClientRect=()=>({left:60,right:390,width:330,height:bottom-60,bottom} as DOMRect);
+    picker.button.click();
+    const menu=document.querySelector<HTMLElement>('.pv-view-menu')!;
+    expect(menu.style.bottom).toBe('');
+    expect(menu.style.top).toBe('116px');
+    expect(menu.style.left).toBe('68px');
+    expect(menu.style.width).toBe('314px');
+    expect(menu.style.maxHeight).toBe('576px');
+    bottom=800;
+    window.dispatchEvent(new Event('resize'));
+    expect(menu.style.maxHeight).toBe('620px');
+    options()[11].click();
+    expect(change).toHaveBeenCalledWith('11');
+  } finally {
+    document.body.classList.remove('is-mobile');
+  }
 });
