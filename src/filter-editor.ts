@@ -19,6 +19,7 @@ class ChoicePicker extends FuzzySuggestModal<Choice> {
 
 interface Draft { index: number; key?: Choice; operator: Operator; input?: string; dates?: DateRule }
 interface Callbacks {
+  embedded?: boolean;
   source: () => PropertyIndex;
   propertyIcon: (key: string) => string;
   configuredType: (key: string) => string | undefined;
@@ -42,7 +43,7 @@ export class FilterEditor {
     this.add.textContent = 'Add filter';
     this.icon(this.add,'plus');
     this.bar.addEventListener('keydown', event => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || (this.callbacks.embedded && !this.draft)) return;
       event.preventDefault();
       event.stopPropagation();
       if (this.draft) this.cancel();
@@ -51,6 +52,8 @@ export class FilterEditor {
     });
     this.draw();
   }
+
+  get pending(): boolean { return !!this.draft; }
 
   restore(filter: ValueFilter | null): void {
     this.draft = undefined;
@@ -122,6 +125,7 @@ export class FilterEditor {
     const scroll = this.list?.scrollTop ?? 0;
     this.controls.replaceChildren();
     this.bar.hidden = this.collapsed || (!filter && !this.draft);
+    if (this.callbacks.embedded) this.toggle.hidden = !this.bar.hidden;
     if (this.collapsed) this.toggle.dataset.filterCount = String(count);
     else delete this.toggle.dataset.filterCount;
     if (filter) this.toggle.setAttribute('aria-description', count + (count === 1 ? ' active filter' : ' active filters'));
@@ -138,6 +142,7 @@ export class FilterEditor {
       (this.controls.querySelector('button') ?? this.toggle).focus();
     });
     this.icon(collapse,'chevron-down');
+    if (this.callbacks.embedded) collapse.hidden = true;
     if (filter && count > 1) {
       const modes = head.createDiv({ cls:'pv-match-mode' });
       modes.setAttribute('role','group');

@@ -1,3 +1,4 @@
+import { ViewPanel } from './view-panel';
 import { normalizeOrder, sortByOrder, materializeOrder, moveWithinGroup, placeInGroup, type MoveAction } from './manual-order';
 import { attachManualOrderDrag } from './manual-order-drag';
 import { FilterEditor } from './filter-editor';
@@ -496,6 +497,8 @@ export class PropertiesView extends ItemView {
   private inlineExpanded: string[] = [];
   private filterEditor!: FilterEditor;
   private filterNoteList!: FilterNoteList;
+  private panel?: ViewPanel;
+  private editButton!: HTMLButtonElement;
   private scopeButton!: HTMLButtonElement;
   private scopePanel!: HTMLElement;
   private orderLive!: HTMLElement;
@@ -560,7 +563,8 @@ export class PropertiesView extends ItemView {
       else if (event.key === 'Enter' && this.searchTimer !== undefined) { event.preventDefault(); this.render(); }
     });
     const profileRow = el(header, 'div', 'pv-profile-row');
-    this.scopeButton = this.iconButton(profileRow, 'Choose properties to show', 'panels-top-left', () => {
+    this.editButton = this.iconButton(profileRow,'Edit view','panels-top-left',() => this.openPanel('edit'));
+    this.scopeButton = this.button(this.contentEl,'','Choose properties to show', () => {
       this.scopePanel.hidden = !this.scopePanel.hidden;
       this.scopeButton.setAttribute('aria-expanded', String(!this.scopePanel.hidden));
       if (!this.scopePanel.hidden) {
@@ -587,11 +591,7 @@ export class PropertiesView extends ItemView {
       this.restoreProfileFilter(true);
       this.query = ''; this.input.value = ''; this.expandedValues.clear();
       void this.plugin.save(); this.plugin.refresh(); this.render();
-    }, () => this.plugin.prefs.showTooltips !== false, create => {
-      if (this.scopePanel.hidden) this.scopeButton.click();
-      if (create) this.profileName.focus();
-      else this.scopePanel.querySelector<HTMLInputElement>('.pv-picker-search input')?.focus();
-    });
+    }, () => this.plugin.prefs.showTooltips !== false, create => this.openPanel(create ? 'create' : 'manage'));
     const actions = el(header, 'div', 'pv-actions pv-nav-actions');
     this.sortButton = this.iconButton(actions, 'Sort properties', 'arrow-up-narrow-wide', () => this.openSortMenu());
     this.sortButton.setAttribute('aria-haspopup', 'menu');
@@ -632,7 +632,7 @@ export class PropertiesView extends ItemView {
     });
     const filterNotes = el(this.contentEl, 'div', 'pv-filter-notes');
     this.filterNoteList = new FilterNoteList(this.app, actionsBar, filterNotes, clearFilter, this, VIEW, () => this.plugin.prefs.showTooltips !== false);
-    this.summary = el(this.contentEl, 'div', 'pv-summary'); this.summary.setAttribute('aria-live', 'polite');
+    this.summary = this.scopeButton; this.summary.classList.add('pv-summary'); this.summary.setAttribute('aria-live', 'polite');
     this.selectionBar = el(this.contentEl, 'div', 'pv-note-selection');
     this.selectionBar.hidden = true;
     this.orderActions = el(this.contentEl, 'div', 'pv-order-actions'); this.orderActions.hidden = true;
@@ -649,6 +649,7 @@ export class PropertiesView extends ItemView {
   }
 
   async onClose(): Promise<void> {
+    this.panel?.destroy(); this.panel = undefined;
     this.temporaryFilters = new WeakMap();
     this.filterOwner = undefined;
     this.savedFilter = undefined;
@@ -742,15 +743,16 @@ export class PropertiesView extends ItemView {
   private openSortMenu(): void {
     const menu = new Menu();
     for (const [value, label] of Object.entries(sortOptions)) {
-      menu.addItem(item => item.setTitle(label).setChecked(this.plugin.prefs.sort === value).onClick(() => {
+      menu.addItem(item => item.setTitle(label).setChecked(this.propertySort === value).onClick(() => {
         this.orderSession = undefined;
+        if (this.activeView) delete this.activeView.manual;
         if (this.plugin.prefs.sort !== 'manual') this.plugin.prefs.lastAutomaticSort = this.plugin.prefs.sort;
         this.plugin.prefs.sort = sortOrder(value);
         if (this.plugin.prefs.sort !== 'manual') this.plugin.prefs.lastAutomaticSort = this.plugin.prefs.sort;
         void this.plugin.save(); this.plugin.refresh(); this.render();
       }));
     }
-    if (this.plugin.prefs.sort === 'manual') {
+    if (this.propertySort === 'manual') {
       menu.addSeparator();
       if (!this.orderSession) menu.addItem(item => item.setTitle('Reorder properties…').setIcon('grip-vertical').onClick(() => this.beginOrder()));
       menu.addItem(item => item.setTitle('Reset manual order').setDisabled(this.layerOrder === undefined).onClick(() => {
@@ -761,7 +763,7 @@ export class PropertiesView extends ItemView {
     menu.showAtPosition({ x: rect.left, y: rect.bottom });
   }
   private sorted<T extends ValueNode>(nodes: Iterable<T>): T[] {
-    return this.plugin.prefs.sort === 'manual' ? sortByOrder(nodes, this.effectiveOrder()) : sortNodes(nodes, this.plugin.prefs.sort);
+    return this.propertySort === 'manual' ? sortByOrder(nodes, this.effectiveOrder()) : sortNodes(nodes, this.propertySort);
   }
   private get inlinePrefs(): PropertyViewState { return this.plugin.prefs.inlineViews ??= loadViewState(null); }
   private get viewPrefs(): PropertyViewState { return this.inlineView ? this.inlinePrefs : this.plugin.prefs; }
@@ -778,14 +780,15 @@ export class PropertiesView extends ItemView {
     const automatic = this.plugin.prefs.sort === 'manual' ? this.plugin.prefs.lastAutomaticSort ?? 'name' : this.plugin.prefs.sort;
     this.plugin.prefs.lastAutomaticSort = automatic === 'manual' ? 'name' : automatic;
     this.orderSession = {target, field, original: target[field] ? [...target[field]] : undefined, previousSort: this.plugin.prefs.lastAutomaticSort};
-    this.plugin.prefs.sort = 'manual';
+    if (!this.activeView?.manual) this.plugin.prefs.sort = 'manual';
     if (!this.manualHintShown) { new Notice('Drag the handle or use the property menu to reorder.'); this.manualHintShown = true; }
     void this.plugin.save(); this.plugin.refresh(); this.render();
   }
   private restoreOrder(): void {
     const session = this.orderSession; if (!session) return;
     session.target[session.field] = session.original ? [...session.original] : undefined;
-    this.plugin.prefs.sort = session.previousSort; this.orderSession = undefined;
+    if (!this.activeView?.manual) this.plugin.prefs.sort = session.previousSort;
+    this.orderSession = undefined;
   }
   private finishOrder(keep: boolean): void {
     if (!this.orderSession) return;
@@ -798,7 +801,7 @@ export class PropertiesView extends ItemView {
     return this.visibleKeys.filter(item => pins.has(item) === pins.has(key));
   }
   private reorderProperty(key: string, action: MoveAction | {before: string | null}): void {
-    if (this.plugin.prefs.sort !== 'manual' || !this.orderSession) return;
+    if (this.propertySort !== 'manual' || !this.orderSession) return;
     const group = this.orderGroup(key);
     if (!group.includes(key) || group.length < 2) return;
     const source = this.sourceIndex().properties;
@@ -812,7 +815,7 @@ export class PropertiesView extends ItemView {
   }
   private disposeOrderControls(): void { const disposers = this.orderDisposers; this.orderDisposers = []; for (const dispose of disposers) dispose(); }
   private renderOrderControls(): void {
-    if (this.plugin.prefs.sort !== 'manual' || !this.orderSession) return;
+    if (this.propertySort !== 'manual' || !this.orderSession) return;
     const rows = Array.from(this.body.querySelectorAll<HTMLElement>(':scope > .pv-group'));
     for (const row of rows) {
       const key = row.dataset.pvProperty!, property = this.sourceIndex().properties.get(key)!;
@@ -908,6 +911,88 @@ export class PropertiesView extends ItemView {
     this.noteAnchor = undefined;
   }
 
+  private openPanel(mode: 'edit' | 'create' | 'manage'): void {
+    if (this.panel) return;
+    if (this.orderSession) { new Notice('Finish reordering properties first.'); return; }
+    const close = () => {
+      this.panel?.destroy();
+      this.panel = undefined;
+      this.editButton.focus({preventScroll:true});
+    };
+    const save = () => {
+      close();
+      void this.plugin.save(); this.plugin.refresh(); this.render();
+    };
+    if (mode === 'manage') {
+      const group = (inline:boolean, prefs:PropertyViewState, source:PropertyIndex) => ({
+        name:inline ? 'Inline properties' : 'YAML properties',
+        builtin:inline ? 'Inline Properties' : 'All properties',
+        profiles:() => prefs.profiles,active:inline === this.inlineView ? prefs.activeProfile : null,
+        count:(profile:PropertyProfile) => this.profileCount(prefs,source,profile.keys,profile.folders)
+      });
+      const groups = [group(false,this.plugin.prefs,this.plugin.index)];
+      if (this.plugin.prefs.showInlineProperties) groups.push(group(true,this.inlinePrefs,this.plugin.inline.index));
+      this.panel = ViewPanel.manage(this.contentEl,groups,save,close);
+      return;
+    }
+    const prefs = this.viewPrefs, source = this.sourceIndex(), active = this.activeView;
+    const excluded = excludedFolders(this.plugin.prefs.excludedFolders ?? '');
+    const profileList = prefs.profiles;
+    const snapshot = JSON.stringify([active,prefs.scope,prefs.folders]);
+    const keys = prefs.scope ?? [...source.properties.keys()];
+    const selected = new Set(keys);
+    const sequence = this.sorted(source.properties.values()).filter(p => selected.has(p.id)).map(p => p.id);
+    this.panel = ViewPanel.edit(this.contentEl,{
+      app:this.app,source,profiles:prefs.profiles,active:mode === 'edit' ? active : undefined,
+      keys:[...new Set([...sequence,...keys])],folders:this.folders,current:this.filter,
+      order:this.layerOrder,manualOverride:active?.manual,manual:this.propertySort === 'manual',pins:this.effectivePins(),
+      hidden:new Set((prefs.hidden ?? '').split('\n').map(fold)),excluded,
+      available:path => !excluded.includes(path) && !isFolderExcluded(path,excluded) && !!this.app.vault.getFolderByPath(path),
+      choose:(folders,add) => this.addFolder(folders,add),
+      type:key => this.inlineView ? 'text' : this.plugin.typeResolver.configuredTypeFor?.(key),
+      glyph:key => this.inlineView ? 'text' : this.plugin.typeResolver.iconFor({id:key}),
+      save:(original,draft,changedFilter) => {
+        if (this.viewPrefs !== prefs || prefs.profiles !== profileList || active !== this.activeView || snapshot !== JSON.stringify([active,prefs.scope,prefs.folders])) {
+          new Notice('The view changed in another pane. Reopen the editor to try again.'); return;
+        }
+        if (original) {
+          if (!changedFilter) draft.filter = original.filter;
+          Object.assign(original,draft);
+        } else {
+          if (this.pinOverrides) draft.pinOverrides = {...this.pinOverrides};
+          prefs.profiles.push(draft);
+        }
+        prefs.activeProfile = draft.id;
+        prefs.scope = [...draft.keys];
+        prefs.folders = normalizeFolders(draft.folders);
+        if (!original || changedFilter) this.restoreProfileFilter(true);
+        this.scopePanel.hidden = true;
+        this.scopeButton.setAttribute('aria-expanded','false');
+        save();
+      }
+    },close);
+  }
+  private get activeView(): PropertyProfile | undefined {
+    const prefs = this.viewPrefs;
+    return prefs.profiles.find(p => p.id === prefs.activeProfile);
+  }
+  private get propertySort(): SortOrder {
+    const manual = this.activeView?.manual;
+    if (manual) return 'manual';
+    if (manual === false && this.plugin.prefs.sort === 'manual') return this.plugin.prefs.lastAutomaticSort ?? 'name';
+    return this.plugin.prefs.sort;
+  }
+  private profileCount(prefs:PropertyViewState,source:PropertyIndex,keys:Iterable<string>,folders?:string[]): number {
+    const hidden = new Set((prefs.hidden ?? '').split('\n').map(fold).filter(Boolean));
+    const included = normalizeFolders(folders);
+    return new Set([...keys].filter(key => {
+      const property = source.properties.get(key);
+      if (!property || hidden.has(key)) return false;
+      if (!included.length) return true;
+      for (const path of property.paths) if (isFolderExcluded(path, included)) return true;
+      return false;
+    })).size;
+  }
   private renderScope(): void {
     this.scopePanel.replaceChildren();
     const actions = el(this.scopePanel, 'div', 'pv-actions');
@@ -963,18 +1048,7 @@ export class PropertiesView extends ItemView {
     const choices: ViewChoice[] = [];
     const addSource = (inline: boolean, prefs: PropertyViewState, source: PropertyIndex) => {
       const active = prefs.profiles.find(profile => profile.id === prefs.activeProfile);
-      const hidden = new Set((inline ? this.inlinePrefs.hidden ?? '' : this.plugin.prefs.hidden).split('\n').map(fold).filter(Boolean));
-      // Each dropdown entry describes its own scope, never the active tree's temporary filters.
-      const count = (keys: Iterable<string>, folders?: string[]) => {
-        const included = normalizeFolders(folders);
-        return new Set([...keys].filter(key => {
-          const property = source.properties.get(key);
-          if (!property || hidden.has(key)) return false;
-          if (!included.length) return true;
-          for (const path of property.paths) if (isFolderExcluded(path, included)) return true;
-          return false;
-        })).size;
-      };
+      const count = (keys:Iterable<string>,folders?:string[]) => this.profileCount(prefs,source,keys,folders);
       const prefix = inline ? 'inline:' : '';
       choices.push({ label: `${inline ? 'Inline Properties' : 'All properties'} (${count(source.properties.keys())})`, value: inline ? 'inline' : 'all' });
       if ((prefs.scope !== null || normalizeFolders(prefs.folders).length) && !active) choices.push({ label: `${inline ? 'Inline: ' : ''}Custom selection (${count(prefs.scope ?? source.properties.keys(), prefs.folders)})`, value: `${prefix}custom` });
@@ -1163,9 +1237,8 @@ export class PropertiesView extends ItemView {
     this.selectedNotes = undefined; this.noteAnchor = undefined; this.filterNoteList.reset();
     void this.plugin.save(); this.render();
   }
-  private addFolder(): void {
-    const items = () => folderChoices(this.app.vault.getAllFolders().map(folder => folder.path), this.folders, excludedFolders(this.plugin.prefs.excludedFolders ?? ''));
-    const choose = (path: string) => this.setFolders([...this.folders, path]);
+  private addFolder(folders = this.folders, choose = (path: string) => this.setFolders([...folders, path])): void {
+    const items = () => folderChoices(this.app.vault.getAllFolders().map(folder => folder.path), folders, excludedFolders(this.plugin.prefs.excludedFolders ?? ''));
     class FolderSuggest extends FuzzySuggestModal<string> {
       getItems(): string[] { return items(); }
       getItemText(path: string): string { return path; }
@@ -1232,7 +1305,7 @@ export class PropertiesView extends ItemView {
     }
     this.restoreProfileFilter();
     const layer = this.orderLayer;
-    if (this.orderSession && (this.plugin.prefs.sort !== 'manual' || layer.target !== this.orderSession.target || layer.field !== this.orderSession.field)) this.orderSession = undefined;
+    if (this.orderSession && (this.propertySort !== 'manual' || layer.target !== this.orderSession.target || layer.field !== this.orderSession.field)) this.orderSession = undefined;
     this.orderActions.hidden = !this.orderSession;
     const expansionContext = JSON.stringify([this.inlineView, this.query, this.searchScope, this.viewPrefs.scope, this.viewPrefs.activeProfile, this.viewPrefs.folders, this.filter]);
     if (expansionContext !== this.expansionContext) {
@@ -1242,6 +1315,9 @@ export class PropertiesView extends ItemView {
       this.searchPropertyExpansion.clear();
       this.searchValueExpansion.clear();
     }
+    const editLabel = this.activeView ? 'Edit view' : 'New view';
+    this.editButton.title = editLabel;
+    this.editButton.setAttribute('aria-label',editLabel);
     this.scopeButton.disabled = false;
     this.scopeButton.title = 'Choose properties to show';
     this.syncDateRefresh();
@@ -1260,7 +1336,7 @@ export class PropertiesView extends ItemView {
     const scope = this.viewPrefs.scope;
     const properties = this.sorted(index.properties.values()).filter(p => !hidden.has(p.id) && (scope === null || scope.includes(p.id)))
       .sort((a, b) => Number(pinned.has(b.id)) - Number(pinned.has(a.id)));
-    this.sortButton.title = `Sort: ${sortOptions[this.plugin.prefs.sort]}`;
+    this.sortButton.title = `Sort: ${sortOptions[this.propertySort]}`;
     // Match the minimum row heights in styles.css for deferred search branches.
     const rowHeight = usesTouchLayout(this.contentEl) ? 44 : 33;
     let visible = 0;
@@ -1670,7 +1746,7 @@ export class PropertiesView extends ItemView {
     }));
     menu.addSeparator();
     if (node === property) {
-      if (this.plugin.prefs.sort === 'manual' && this.orderSession) {
+      if (this.propertySort === 'manual' && this.orderSession) {
         const group = this.orderGroup(property.id), index = group.indexOf(property.id);
         for (const [action, title, icon] of [['up','Move up','arrow-up'],['down','Move down','arrow-down'],['top','Move to top','arrow-up-to-line'],['bottom','Move to bottom','arrow-down-to-line']] as const) {
           const disabled = index < 0 || (action === 'up' || action === 'top' ? index === 0 : index === group.length - 1);

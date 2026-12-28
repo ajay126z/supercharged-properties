@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- Create, edit and duplicate YAML and Inline views in a draft with live counts, folder suggestions, saved filters and per-view property ordering. Cancel discards the draft.
+- Reorder saved views within each source using drag handles or arrow buttons in **Manage views**. Built-in views stay first.
+- Open quick property selection from the sidebar summary. The icon beside a saved view now opens **Edit view**.
+
 - Review affected notes in **Changes** and **Skipped**, with before/after values, scope warnings and a confirmation count. Mobile editing uses a bottom sheet that keeps confirmation controls above the keyboard.
 - Undo a completed edit from its notification and inspect skipped notes or failures through **View details**. An older notification cannot undo a newer batch.
 

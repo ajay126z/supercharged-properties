@@ -61,3 +61,9 @@ it('rejects corrupt groups as a whole without losing the profile or an older vie
     expect(loadProfiles([{...profile,filter:{mode:'all',conditions:[valid,rule]}}])).toEqual([profile]);
   }
 });
+
+it('round trips local property sort choices and ignores malformed flags', () => {
+  const profile = {id:'books',name:'Books',keys:['title']};
+  for (const manual of [true,false]) expect(loadProfiles([{...profile,manual}])).toEqual([{...profile,manual}]);
+  expect(loadProfiles([{...profile,manual:'yes'}])).toEqual([profile]);
+});

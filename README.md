@@ -56,7 +56,9 @@ A reading list needs different fields from a project dashboard. Show the propert
 
 Pin frequently used properties, hide distracting fields, and exclude template folders so they don’t inflate your results. Folder filters include subfolders and can be saved with both YAML and Inline views.
 
-**Save filters with a view.** Apply `status is active`, then open **Choose properties to show**. Select `due` and `owner`, add the Projects folder, and check **Save filters with view**. Name the view **Active projects** and choose **Save new**.
+**Save filters with a view.** Apply `status is active`, then choose **New view** in the view picker. Select `due` and `owner`, add the Projects folder, and review **Filters**. Name the view **Active projects** and choose **Create view**. The preview shows how many notes match before you save.
+
+**Make a variation.** Open **Edit view** beside the view name and choose **Duplicate**. Change the filter or arrange the properties without changing the original. Use **Manage views** in the picker to put frequently used views first.
 
 When you switch views, the funnel badge shows how many filters are active. Select it to show or hide the controls on desktop and mobile. Each view also remembers its temporary filters while the tab is open. Switch from Reading to Projects and back to resume where you left off. Reselect the active view to restore its saved filters.
 
@@ -127,7 +129,7 @@ For manual installation, download `main.js`, `manifest.json`, and `styles.css` f
 1. Click the ribbon icon or run **Supercharged Properties: Open sidebar** from the command palette.
 2. Expand a property you use often, then expand a value to see its notes.
 3. Right-click or long-press a value and choose **Filter by value** to explore that group.
-4. Open **Choose properties to show**, select useful fields and optional folders, enter a view name, and choose **Save new**.
+4. Choose **New view** in the view picker, select useful fields and optional folders, enter a name, and choose **Create view**.
 
 Saved views keep your property and folder selection. Value filters are optional. [Save filters with a view](docs/USER-GUIDE.md#save-filters-with-a-view). To work in a full tab instead, run **Supercharged Properties: Open in tab**.
 

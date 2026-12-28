@@ -339,7 +339,7 @@ it('keeps the default header to action/profile rows and toggles search without h
   expect(document.querySelector('.pv-controls')).toBeNull();
   expect(Array.from(document.querySelectorAll('.pv-nav-actions button'), button => button.getAttribute('aria-label')))
     .toEqual(['Sort properties', 'Expand all properties', 'Filters', 'Toggle search']);
-  const picker = document.querySelector('[aria-label="Choose properties to show"]')!;
+  const picker = document.querySelector('[aria-label="New view"]')!;
   expect(picker.parentElement).toBe(document.querySelector('[aria-label="Property view"]')!.parentElement);
   click('Toggle search'); expect(header.hidden).toBe(false);
   const input = document.querySelector('[aria-label="Filter properties and values"]') as HTMLInputElement;
@@ -2044,4 +2044,115 @@ it('distinguishes scope of a search-limited deletion from a value edit with hidd
   const [deletion,scope]=plugin.deleteProperty.mock.calls[0];
   expect(deletion.paths).toEqual(review.visible);
   expect(scope.label).toContain('Search results');
+});
+
+function draftClick(label:string) {
+  document.querySelector<HTMLButtonElement>('.pv-view-editor [aria-label="' + label + '"]')!.click();
+}
+function editProjects() {
+  const profile = {id:'p',name:'Projects',folders:['Projects'],keys:['status','tags'],order:['status','tags']};
+  plugin.prefs.profiles = [profile];
+  view.render(); chooseView('profile:p');
+  plugin.save.mockClear();
+  click('Edit view');
+  return profile;
+}
+it.each([false,true])('isolates draft folders, keys, name and order on Cancel (mobile %s)',mobile => {
+  document.body.classList.toggle('is-mobile',mobile);
+  editProjects();
+  const before = JSON.stringify(plugin.prefs);
+  const input = document.querySelector<HTMLInputElement>('.pv-edit-name input')!;
+  expect(input.value).toBe('Projects');
+  input.value = 'Draft';
+  draftClick('None'); draftClick('All');
+  expect(input.value).toBe('Draft');
+  draftClick('Folders'); draftClick('Remove Projects');
+  expect(document.querySelector('.pv-edit-foot')!.textContent).toContain('2 matching notes');
+  draftClick('Property order'); draftClick('Manual'); draftClick('Move tags up');
+  view.render();
+  draftClick('Cancel');
+  expect(JSON.stringify(plugin.prefs)).toBe(before);
+  expect(plugin.save).not.toHaveBeenCalled();
+  expect(document.querySelector('.pv-configuring')).toBeNull();
+});
+it('previews folder counts, keeps edits local to a profile and restores its manual order',() => {
+  plugin.index.update('Books/Sub/A.md',{tags:'x',status:'Done'});
+  const profile = editProjects();
+  draftClick('Folders');
+  draftClick('Include folder Books');
+  expect(document.querySelector('.pv-edit-foot')!.textContent).toContain('2 matching notes');
+  draftClick('Property order'); draftClick('Manual'); draftClick('Move status down');
+  expect(profile.folders).toEqual(['Projects']);
+  draftClick('Save changes');
+  expect(profile).toMatchObject({manual:true,order:['tags','status'],folders:['Books','Projects']});
+  expect(plugin.prefs.sort).toBe('name');
+  chooseView('all'); expect((view as any).propertySort).toBe('name');
+  chooseView('profile:p'); expect((view as any).propertySort).toBe('manual');
+});
+it('duplicates a profile without sharing its filters, pins or order',() => {
+  const profile = {id:'p',name:'Projects',keys:['tags'],pinOverrides:{tags:true},order:['tags'],
+    filter:{mode:'all',conditions:[{property:'status',propertyLabel:'status',operator:'is not empty'}]}};
+  plugin.prefs.profiles = [profile,{id:'b',name:'Projects copy',keys:['tags']}];
+  view.render(); chooseView('profile:p');
+  click('Edit view'); draftClick('Duplicate'); draftClick('Create view');
+  const duplicate = plugin.prefs.profiles[2];
+  expect(duplicate).toMatchObject({...profile,id:expect.any(String),name:'Projects copy 2'});
+  expect(duplicate.id).not.toBe(profile.id);
+  expect(duplicate.filter.conditions[0]).not.toBe(profile.filter.conditions[0]);
+  expect(duplicate.pinOverrides).not.toBe(profile.pinOverrides);
+  expect(duplicate.order).not.toBe(profile.order);
+  click('Edit view'); draftClick('Filters'); draftClick('Clear'); draftClick('Save changes');
+  expect(duplicate.filter).toBeUndefined();
+  expect(profile.filter.conditions).toHaveLength(1);
+});
+it('rejects an empty selection, a built-in name and an unfinished condition',() => {
+  click('New view');
+  const input = document.querySelector<HTMLInputElement>('.pv-edit-name input')!;
+  input.value = 'All properties'; draftClick('Create view');
+  input.value = 'Draft'; draftClick('None'); draftClick('Create view');
+  document.querySelector<HTMLInputElement>('.pv-edit-choice input')!.click();
+  draftClick('Filters'); draftClick('Add filter'); draftClick('Create view');
+  expect(plugin.prefs.profiles).toEqual([]);
+  expect((Notice as any).messages).toEqual(['A view with that name already exists.','Please select at least one property.','Finish or cancel the pending filter first.']);
+});
+it('keeps built-ins first and reorders YAML and inline groups only after Save order',() => {
+  enableInlineView();
+  const pair = (prefix:string) => ['A','B'].map(id => ({id,name:prefix + id,keys:['status']}));
+  plugin.prefs.profiles = pair('Y');
+  plugin.prefs.inlineViews.profiles = pair('I');
+  view.render(); chooseView('inline:profile:A');
+  const manage = () => {
+    click('Property view');
+    document.querySelector<HTMLButtonElement>('.pv-view-footer button:last-child')!.click();
+    draftClick('Move YA down'); draftClick('Move IB up');
+  };
+  manage(); draftClick('Cancel');
+  expect(plugin.prefs.profiles[0].id).toBe('A');
+  expect(plugin.prefs.inlineViews.profiles[0].id).toBe('A');
+  manage(); draftClick('Save order');
+  expect(availableViews()).toEqual(['all','profile:B','profile:A','inline','inline:profile:B','inline:profile:A']);
+  expect(plugin.prefs.inlineViews.activeProfile).toBe('A');
+});
+
+it('keeps temporary filters private to the active view until explicitly copied', () => {
+  editProjects(); draftClick('Cancel');
+  click('Expand status'); filterValue('Show notes with status: Done (1)');
+  click('Edit view');
+  document.querySelector<HTMLInputElement>('.pv-edit-name input')!.value = 'Renamed';
+  draftClick('Save changes');
+  expect(plugin.prefs.profiles[0].filter).toBeUndefined();
+  expect((view as any).filter.conditions[0].label).toBe('Done');
+  click('Edit view'); draftClick('Filters'); draftClick('Use current filters');
+  draftClick('Save changes');
+  expect(plugin.prefs.profiles[0].filter.conditions[0].label).toBe('Done');
+});
+it('rejects an outdated view order when another pane changes the saved views', () => {
+  editProjects(); draftClick('Cancel');
+  click('Property view');
+  document.querySelector<HTMLButtonElement>('.pv-view-footer button:last-child')!.click();
+  plugin.prefs.profiles = [];
+  draftClick('Save order');
+  expect(plugin.prefs.profiles).toEqual([]);
+  expect(plugin.save).not.toHaveBeenCalled();
+  expect((Notice as any).messages.at(-1)).toContain('Views changed');
 });

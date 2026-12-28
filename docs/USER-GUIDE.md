@@ -178,8 +178,8 @@ Conversion honors Value filters, folder filters, and excluded folders; tree sear
 ### Save an inline view
 
 1. Choose **Inline Properties** from the view dropdown.
-2. Open **Choose properties to show** and select the inline fields you want.
-3. Enter a view name and choose **Save new**.
+2. Open **New view** in the picker and select the inline fields you want.
+3. Enter a view name and choose **Create view**.
 
 Saved inline views appear as **Inline: Name** in the dropdown. Use **Update**, **Rename**, and **Delete** just as you would for a YAML view. Changing the selection marks a saved view **(modified)** until you update it or select the saved view again. Deleting a view keeps its current selection as a custom selection and does not change any notes.
 
@@ -282,7 +282,7 @@ Changing or clearing a filter clears note selection. Live updates remove selecte
 
 ## Choose properties
 
-Click **Choose properties to show** to open the property picker.
+Select the count summary at the bottom of the sidebar to open **Choose properties to show**. This quick picker updates the tree immediately. To preview changes before applying them, use the icon beside the view name instead.
 
 1. Check the properties you want to include.
 2. Uncheck those you do not want in this view.
@@ -325,59 +325,50 @@ The table describes property/value-row bulk actions. “Full indexed note set”
 
 ## Save and manage views
 
-Saved views, also called profiles, store a **property selection**, optional **folder and value filters**, and local pin/unpin choices. YAML and Inline sources can each store their own manual property order. The selected sort mode is global; the manual arrangement belongs to the view. Search text and hidden-property settings are not saved separately per profile.
+Saved views, also called profiles, store a **property selection**, optional **folder and value filters**, and local pin/unpin choices. YAML and Inline sources can each store their own manual property order. The toolbar sort is shared. A view can override property ordering in its editor. Search text and hidden-property settings are not saved separately per profile.
 
 ### Create a view
 
-1. Open **Choose properties to show**.
-2. Select properties, for example `status`, `author`, and `topics`.
-3. Enter a name such as `Writing` in **View name**.
-4. Click **Save new**.
+1. Open the **Property view** dropdown and choose **New view**. Start in the YAML or Inline group you want to use.
+2. Enter a name such as `Writing`. Open **Properties** to search and select fields such as `status`, `author`, and `topics`.
+3. Optionally choose **Folders**, **Filters**, and **Property order**. The footer previews the number of visible properties and distinct matching notes.
+4. Choose **Create view** to save and switch to it. **Cancel** or **×** discards the draft.
 
-Choose a saved view from the **Property view** dropdown to restore its selection. Use **All properties** to return to every non-hidden property, including properties added later. A saved view records the selected keys at save time. Choose at least one property. To save all properties, include a folder or save a value filter.
+A saved view records the selected keys at save time. Choose at least one property. To save all properties, include a folder or a value filter. The built-in views include new properties automatically.
+
+### Edit, duplicate and arrange views
+
+Open the icon beside a saved view name to **Edit view**. Change its name or settings and choose **Save changes**. The tree stays unchanged until you save. With a built-in view or custom selection, the same icon starts a new view.
+
+- **Duplicate** starts a separate copy of the draft with a suggested name. Adjust the copy and choose **Create view**. It keeps the selection, folders, filters, local pin choices and property order.
+- **Property order → Manual** lets you drag handles or use arrows to move fields within their pinned or unpinned group. **Default** returns to automatic property sorting. Choosing a sort in the toolbar clears the active view’s override.
+- **Manage views** in the picker lets you reorder saved views by dragging or using the arrows. YAML and Inline views move separately. Each built-in view stays first. Choose **Save order** to keep the arrangement or **Cancel** to discard it.
 
 ### Save filters with a view
 
-1. Use **Filters** to complete one or more conditions. For a YAML view, combine `due is before Today` and `status is not Done` with **All (AND)**. For an Inline view, try `topic contains design`.
-2. Open **Choose properties to show**. Select the properties and folders you want. You can leave all properties selected.
-3. Check **Save filters with view**. The number beside it counts completed conditions.
-4. Enter a name such as **Overdue** and choose **Save new**, or choose **Update** to change the active view.
+1. Complete conditions in **Filters**. For a YAML view, try `due is before Today` and `status is not Done` with **All (AND)**. For an Inline view, try `topic contains design`.
+2. Choose **New view** to start with your current filters, or **Edit view** to review a view’s saved rules. If the active filters differ, **Use current filters** copies them into the draft.
+3. Review the count, then choose **Create view** or **Save changes**. Finish or cancel an incomplete condition first.
 
 The first time you open the view in a tab, its saved conditions and **Any (OR)** or **All (AND)** mode apply automatically. The plugin stores the rules in its settings and finds matching notes each time. New matches appear automatically. Relative dates stay relative. Search text and unfinished rows stay temporary.
 
 - **Try a change.** Edit or clear filters without updating the view. Switch away and back to resume your last applied conditions, including a temporary **Clear**. Unfinished rows are discarded.
 - **Reset the active view.** Select the currently active view again in the dropdown to restore its saved rules. If it has no saved filters, this clears its temporary filters.
-- **Keep the changes.** With **Save filters with view** checked, choose **Update**. Renaming a view leaves its filters alone.
-- **Remove saved filters.** Clear the filter bar, uncheck **Keep saved filters**, and choose **Update**. If the resulting view would duplicate the built-in view, select fewer properties or add a folder first.
+- **Keep the changes.** Choose **Edit view → Filters → Use current filters**, then **Save changes**. Renaming alone preserves saved rules.
+- **Remove saved filters.** Choose **Clear** in the editor’s **Filters** section and save. If this would duplicate the built-in view, select fewer properties or add a folder first.
 - **Reopen the plugin.** The active YAML profile restores its saved filters. Choose an Inline profile from the dropdown to restore its filters.
 
 ### All, None, and the default view
 
-In 1.2.1, **All** and **None** preserve any view name you have typed on both desktop and mobile. You can adjust the selection and then save without retyping the name.
-
-- **All → Save new (without folders or saved filters):** shows **All properties View already exists.** No duplicate view is created, and your typed name stays in the field.
-- **None → Save new:** shows **Please select at least one property.** Select one or more properties and retry with the same name.
-- Selecting every indexed property manually follows the same rule.
-- **Update** also rejects empty selections and duplicates of the built-in view.
-- **All properties** is the built-in default and cannot be renamed or deleted. Choosing All clears the active saved-view selection, disables its Update/Rename/Delete controls, and keeps your saved views intact.
-- **All → Save new with folders:** saves a custom view containing the full property selection and the folder filter.
-- The name **All properties** is reserved for the default view. Done/Enter uses the same validation as Save new.
+**All** and **None** preserve the name you typed. **None** clears the selection, so select at least one property before saving. **All** with no folders or filters belongs to the built-in view. Built-in names are reserved and their views cannot be renamed or deleted.
 
 ### Save a view on mobile
 
-In 1.2.1, the saved-view name field and buttons appear above the property choices on touch and narrow screens. Opening **Choose properties to show** leaves the keyboard closed until you tap a text field. The panel scrolls within the space above the keyboard, so **Save new**, **Update**, **Rename**, and **Delete** remain reachable even on a short screen.
-
-Type a name and tap **Save new**, or press the keyboard's **Done/Enter** action to save a new view. Enter always creates a new view; use **Rename** to rename the active one. Successful actions dismiss the name-field keyboard when it still has focus. Blank or duplicate names keep the input available for correction. Composing characters with an input method does not prematurely submit the name.
-
-These changes have automated and simulated mobile-browser coverage; verify keyboard behavior on your device's Obsidian app.
+Tap the name field to open the keyboard. Scroll through the draft while the actions stay at the bottom. Tap **Create view** or **Save changes**, or press **Done/Enter** in the name field.
 
 ### Change or remove a view
 
-| Action | Steps and result |
-| --- | --- |
-| Update | Select a saved view, change the checkboxes or folders, then click **Update** to replace its saved selection. |
-| Rename | Select a saved view, type its new name, then click **Rename**. |
-| Delete | Select a saved view and click **Delete**. The saved view is removed immediately; the current property selection remains as a custom selection. Notes are untouched. |
+Use **Edit view** to rename or update the selected view. For immediate property selection, open the count summary at the bottom of the tree. This quick picker also retains **Save new**, **Update**, **Rename**, and **Delete**. **Delete** removes the active saved view immediately and keeps the selection as a custom selection. Your notes stay unchanged.
 
 The sidebar header shows your current view alongside the sort, expand or collapse, filter, and search controls. In narrow panes, the controls can wrap onto another line. Open the view picker to see full names and property counts. The accent stripe marks the open note in the tree and matching notes list. Checkboxes still indicate which notes you selected for editing.
 
@@ -385,7 +376,7 @@ The picker opens below the header on desktop and as a bottom sheet on mobile. **
 
 Use the arrow keys, Home, End, or type a prefix while the list has focus. Press Enter or Space to select, or Escape to cancel. From the search box, Enter chooses the first result.
 
-**New view** opens the existing selection editor at the name field. **Manage views** opens the editor for the current view. To update, rename, or delete another saved view, switch to it first.
+To update, rename, or delete another saved view, switch to it first.
 
 Names cannot be blank or duplicate another view name, ignoring case. The input allows up to 80 characters. Update, Rename, and Delete require an active saved view.
 
@@ -397,7 +388,7 @@ The property picker shows only properties found in the selected folders. Saved s
 
 Use **Choose properties to show → Folders → + Add folder** to limit the current view to notes in selected folders. Type part of a folder path in the fuzzy chooser, then select it. The root, already selected folders, their descendants, and globally excluded folders are omitted from suggestions. Desktop and mobile use the same controls.
 
-Selected folders appear as removable chips only inside **Choose properties to show**. Folder paths stay hidden while the panel is closed; the summary still indicates that the view is filtered. Remove a chip with **×**, or choose **Clear** in the panel’s Folders row to remove the folder filter. Multiple folders include notes from any of those folders, including descendants. Paths are case-sensitive and use exact folder boundaries: `Templates` does not match `Templates Archive`. There are no glob patterns. Adding an ancestor absorbs its selected descendants.
+In the draft editor, open **Folders** to review included folders, choose a suggested folder with its matching note count, or use **+ Add folder** to search. The quick picker also shows removable folder chips. Folder paths stay hidden while the panel is closed; the summary still indicates that the view is filtered. Remove a chip with **×**, or choose **Clear** in the panel’s Folders row to remove the folder filter. Multiple folders include notes from any of those folders, including descendants. Paths are case-sensitive and use exact folder boundaries: `Templates` does not match `Templates Archive`. There are no glob patterns. Adding an ancestor absorbs its selected descendants.
 
 Folder filters are **per-view include lists**. **Excluded folders** remains a global blacklist and always wins, including excluded subfolders inside a selected folder. Folder filters narrow the tree, property/value counts, copied note links, selected-note edits, bulk value edits, property rename/delete, inline edits, and inline-to-YAML conversion. A Value filter intersects this folder scope: notes must match both. Clearing one filter leaves the other in place. The summary shows **N properties · M matching notes**; counts use distinct indexed notes, not property assignments.
 
