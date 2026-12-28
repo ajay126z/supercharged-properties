@@ -575,7 +575,20 @@ Available command-palette commands use the prefix **Supercharged Properties:**.
 
 ## Keyboard and mobile use
 
-Tab through controls and use their normal keyboard activation. With a property, value, or editable note row focused, press **Shift+F10** or the **Context Menu** key to open its row menu. **Escape** in the tree search closes it and clears the query. Ctrl-click or Cmd-click on a note opens a new tab.
+Tab to a tree row. The outline follows keyboard focus, the accent stripe marks the open note, and checked boxes show selected notes. Moving focus leaves the open note unchanged.
+
+| Key | In the property tree |
+| --- | --- |
+| ↑ / ↓ | Move to the previous or next visible row. |
+| → | Expand a property or value. Press again to enter the branch. |
+| ← | Collapse an expanded branch or move to the parent. |
+| Home / End | Jump to the first or last visible row. |
+| Enter | Toggle a branch, open a note or activate **Show more**. |
+| Space | Toggle selection of an editable note without opening it. |
+| Shift + ↑ / ↓ | Extend selection to the adjacent note within the same property. |
+| Escape | Clear note selection. |
+
+**Show more** moves focus to the first new result. On touch screens the checkbox target extends beyond its visible square. Long property names, values and file paths wrap to fit the pane. With a property, value, or editable note row focused, press **Shift+F10** or the **Context Menu** key to open its row menu. **Escape** in the tree search closes it and clears the query. Ctrl-click or Cmd-click on a note opens a new tab.
 
 For note selection on desktop, Alt/Option-click toggles individual notes, Shift-click adds a displayed range, and Shift+Up/Down adds notes while moving keyboard focus. Escape clears note selection. Checkboxes toggle notes on both desktop and mobile without opening them; Shift-clicking a checkbox adds a range.
 

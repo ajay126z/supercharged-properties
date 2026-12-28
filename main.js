@@ -26,6 +26,55 @@ __export(main_exports, {
 });
 module.exports = __toCommonJS(main_exports);
 
+// src/tree-navigation.ts
+var rows = ".pv-node, .pv-file, .pv-values > button, .pv-notes > button";
+function navigateTree(event, flush) {
+  if (event.defaultPrevented || event.isComposing || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+  const key = event.key;
+  if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"].includes(key)) return;
+  const button2 = event.target;
+  const group = button2.closest(".pv-group");
+  if (!group || !button2.matches(rows)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const property = (element) => element.querySelector(".pv-property-row .pv-node");
+  const last = (element) => {
+    flush(element);
+    const items2 = element.querySelectorAll(rows);
+    return items2[items2.length - 1];
+  };
+  if (key === "Home" || key === "End") {
+    const tree = group.parentElement;
+    const groups = tree.querySelectorAll(":scope > .pv-group");
+    (key === "Home" ? property(groups[0]) : last(groups[groups.length - 1]))?.focus();
+    return;
+  }
+  if (key === "ArrowLeft") {
+    if (button2.getAttribute("aria-expanded") === "true") button2.click();
+    else {
+      const parent = button2.closest(".pv-notes")?.closest(".pv-value-group")?.querySelector(".pv-node");
+      (parent ?? property(group))?.focus();
+    }
+    return;
+  }
+  if (key === "ArrowRight" && button2.getAttribute("aria-expanded") !== "true") {
+    if (button2.hasAttribute("aria-expanded")) button2.click();
+    return;
+  }
+  flush(group);
+  const items = Array.from(group.querySelectorAll(rows));
+  const index = items.indexOf(button2);
+  const next = items[index + (key === "ArrowUp" ? -1 : 1)];
+  if (next) {
+    if (key !== "ArrowRight" || button2.parentElement?.parentElement?.contains(next)) next.focus();
+    return;
+  }
+  if (key === "ArrowRight") return;
+  const previous = key === "ArrowUp";
+  const adjacent = previous ? group.previousElementSibling : group.nextElementSibling;
+  if (adjacent?.matches(".pv-group")) (previous ? last(adjacent) : property(adjacent))?.focus();
+}
+
 // src/view-panel.ts
 var import_obsidian3 = require("obsidian");
 
@@ -1235,7 +1284,7 @@ var FilterEditor = class {
 };
 
 // src/manual-order-drag.ts
-function attachManualOrderDrag({ rows, keys, scrollEl, onDrop, onStart, onEnd }) {
+function attachManualOrderDrag({ rows: rows2, keys, scrollEl, onDrop, onStart, onEnd }) {
   const doc = scrollEl.ownerDocument, win = doc.defaultView;
   let state;
   let indicator, frame;
@@ -1261,8 +1310,8 @@ function attachManualOrderDrag({ rows, keys, scrollEl, onDrop, onStart, onEnd })
     if (!state?.active || !indicator) return;
     const y = state.currentY, viewport = scrollEl.getBoundingClientRect();
     const allRows = Array.from(scrollEl.querySelectorAll(":scope > .pv-group"));
-    const firstIndex = allRows.indexOf(rows[0]), lastIndex = allRows.indexOf(rows[rows.length - 1]);
-    const first = header(rows[0]).getBoundingClientRect(), last = rows[rows.length - 1].getBoundingClientRect();
+    const firstIndex = allRows.indexOf(rows2[0]), lastIndex = allRows.indexOf(rows2[rows2.length - 1]);
+    const first = header(rows2[0]).getBoundingClientRect(), last = rows2[rows2.length - 1].getBoundingClientRect();
     const top = firstIndex > 0 ? first.top : viewport.top;
     const bottom = lastIndex < allRows.length - 1 ? allRows[lastIndex + 1].getBoundingClientRect().top : viewport.bottom;
     if (state.currentX < viewport.left || state.currentX > viewport.right || y < Math.max(top, viewport.top) || y >= Math.min(bottom, viewport.bottom)) {
@@ -1270,13 +1319,13 @@ function attachManualOrderDrag({ rows, keys, scrollEl, onDrop, onStart, onEnd })
       indicator.hidden = true;
       return;
     }
-    const target = rows.findIndex((row) => {
+    const target = rows2.findIndex((row) => {
       const rect = header(row).getBoundingClientRect();
       return y < rect.top + rect.height / 2;
     });
     before = target < 0 ? null : keys[target];
     indicator.hidden = false;
-    const indicatorTop = target < 0 ? last.bottom : header(rows[target]).getBoundingClientRect().top;
+    const indicatorTop = target < 0 ? last.bottom : header(rows2[target]).getBoundingClientRect().top;
     indicator.style.top = `${indicatorTop - viewport.top + scrollEl.scrollTop}px`;
   };
   const tick = () => {
@@ -1290,8 +1339,8 @@ function attachManualOrderDrag({ rows, keys, scrollEl, onDrop, onStart, onEnd })
   const down = (event) => {
     if (event.button !== 0 || event.isPrimary === false || state) return;
     const grip = event.target.closest(".pv-grip");
-    const row = grip?.closest(".pv-group"), index = row ? rows.indexOf(row) : -1;
-    if (!grip || index < 0 || rows.length < 2) return;
+    const row = grip?.closest(".pv-group"), index = row ? rows2.indexOf(row) : -1;
+    if (!grip || index < 0 || rows2.length < 2) return;
     grip.focus({ preventScroll: true });
     state = { id: event.pointerId, key: keys[index], grip, x: event.clientX, y: event.clientY, currentY: event.clientY, currentX: event.clientX, active: false };
     onStart?.();
@@ -1307,7 +1356,7 @@ function attachManualOrderDrag({ rows, keys, scrollEl, onDrop, onStart, onEnd })
     if (!state.active && Math.hypot(event.clientX - state.x, event.clientY - state.y) >= 4) {
       state.active = true;
       scrollEl.classList.add("pv-dragging");
-      scrollEl.querySelectorAll(":scope > .pv-group").forEach((row) => row.classList.toggle("pv-drag-other-group", !rows.includes(row)));
+      scrollEl.querySelectorAll(":scope > .pv-group").forEach((row) => row.classList.toggle("pv-drag-other-group", !rows2.includes(row)));
       indicator = scrollEl.createDiv({ cls: "pv-drop-indicator" });
       indicator.setAttribute("aria-hidden", "true");
       frame = win.requestAnimationFrame(tick);
@@ -1428,7 +1477,7 @@ var ViewPanel = class _ViewPanel {
       const result = placeInGroup(keys, key, keys, before);
       move(result);
     };
-    const rows = keys.map((key, i) => {
+    const rows2 = keys.map((key, i) => {
       const row = list.createDiv({ cls: "pv-group pv-edit-row" });
       const handle = icon(row, "grip-vertical");
       handle.classList.add("pv-grip");
@@ -1447,7 +1496,7 @@ var ViewPanel = class _ViewPanel {
       }
       return row;
     });
-    this.detach.push(attachManualOrderDrag({ rows, keys, scrollEl: list, onDrop: drop }));
+    this.detach.push(attachManualOrderDrag({ rows: rows2, keys, scrollEl: list, onDrop: drop }));
   }
   static manage(host, groups, save, close) {
     const initial = groups.map((group) => [...group.profiles()]);
@@ -1909,9 +1958,9 @@ function parseValue(type, raw, delimiter) {
   const error = noteEditError({ type, mode: "set", value: text }, "");
   return error ? { ok: false, error } : { ok: true, value: text };
 }
-function validateRows(rows, delimiter) {
+function validateRows(rows2, delimiter) {
   const errors = /* @__PURE__ */ new Map(), used = /* @__PURE__ */ new Set();
-  for (const row of rows) {
+  for (const row of rows2) {
     const parsed = parseValue(row.type, row.value, delimiter), key = fold(row.key);
     const error = !key ? "Enter a property name" : isReserved(key) ? `${row.key} is not supported yet` : used.has(key) ? "Already listed above" : propertyNameError(row.key) ?? ((textOnlyList(key) || fold(key) === "tags") && row.type !== "list" ? "Use List for this property" : !parsed.ok ? parsed.error : void 0);
     if (error)
@@ -1920,12 +1969,12 @@ function validateRows(rows, delimiter) {
   }
   return errors;
 }
-function previewAdd(path, fm, rows, mode, delimiter) {
+function previewAdd(path, fm, rows2, mode, delimiter) {
   const result = { path, changes: [], skipped: [] };
-  const errors = validateRows(rows, delimiter);
-  if (errors.size || rows.length > 20 || !rows.length)
+  const errors = validateRows(rows2, delimiter);
+  if (errors.size || rows2.length > 20 || !rows2.length)
     throw new Error([...errors.values()][0] ?? "Use 1 to 20 properties.");
-  for (const row of rows) {
+  for (const row of rows2) {
     const matches3 = matchingKeys(fm, row.key);
     if (matches3.length > 1) {
       result.skipped.push({ key: row.key, reason: "ambiguous-key" });
@@ -2352,11 +2401,11 @@ function reviewChanges(parent, plan, scope, deletion = false) {
   if (conflicts.length) warning(parent, conflicts.length === 1 ? conflicts[0].path + ": " + conflicts[0].message : notes(conflicts.length) + " will be skipped. Review the reasons under Skipped.");
   const list = reviewTabs(parent, plan.changes.length, conflicts.map((c) => c.path + ": " + c.message), plan.unchanged);
   let shown = 0;
-  const rows = list.createDiv();
+  const rows2 = list.createDiv();
   const more = list.createEl("button", { text: "Show more changes", attr: { type: "button" } });
   const render = () => {
     for (const change of plan.changes.slice(shown, shown + 50)) {
-      const row = rows.createDiv({ cls: "pv-edit-change" });
+      const row = rows2.createDiv({ cls: "pv-edit-change" });
       noteLabel(row, change.path);
       const before = deletion || change.targetKey ? change.key + ": " + change.before : change.before;
       const after = change.targetKey ? change.targetKey + ": " + change.before : deletion ? "Removed" : change.after === "null" ? "(empty)" : change.after;
@@ -2775,8 +2824,8 @@ var BulkPropertiesModal = class extends import_obsidian7.Modal {
         field.focus();
         return;
       }
-      const rows = this.rows.map((row) => ({ ...row, key: this.choice(row.key)?.key ?? row.key.trim() }));
-      this.plan = this.options.preview(this.bulkScope.paths, { rows, exists: this.exists, delimiter: this.options.settings.bulkListDelimiter });
+      const rows2 = this.rows.map((row) => ({ ...row, key: this.choice(row.key)?.key ?? row.key.trim() }));
+      this.plan = this.options.preview(this.bulkScope.paths, { rows: rows2, exists: this.exists, delimiter: this.options.settings.bulkListDelimiter });
       this.screen = "preview";
       this.render();
     }, true);
@@ -5195,11 +5244,11 @@ var FilterNoteList = class {
       if (hadFocus || active === this.toggle && !n) (n ? this.toggle : this.clear).focus({ preventScroll: true });
       return;
     }
-    const rows = noteRows(this.paths).slice(0, this.limit);
+    const rows2 = noteRows(this.paths).slice(0, this.limit);
     const ul = this.panel.createEl("ul", { cls: "pv-filter-note-list" });
     ul.setAttribute("aria-label", "Notes matching the value filter");
     const openPath = this.app.workspace.getActiveFile?.()?.path;
-    for (const row of rows) {
+    for (const row of rows2) {
       const li = ul.createEl("li");
       const button2 = li.createEl("button", { cls: "pv-filter-note" });
       if (row.path === openPath) button2.setAttribute("aria-current", "true");
@@ -5237,13 +5286,13 @@ var FilterNoteList = class {
         this.app.workspace.trigger("hover-link", { event, source: this.source, hoverParent: this.hoverParent, targetEl: button2, linktext: row.path, sourcePath: "" });
       });
     }
-    if (n > rows.length) {
+    if (n > rows2.length) {
       const footer = this.panel.createDiv({ cls: "pv-filter-note-more" });
-      footer.createSpan({ text: `Showing ${rows.length} of ${n} notes` });
-      const more = footer.createEl("button", { cls: "pv-filter-note-more-button", text: `Show ${Math.min(batchSize, n - rows.length)} more` });
+      footer.createSpan({ text: `Showing ${rows2.length} of ${n} notes` });
+      const more = footer.createEl("button", { cls: "pv-filter-note-more-button", text: `Show ${Math.min(batchSize, n - rows2.length)} more` });
       more.type = "button";
       more.addEventListener("click", () => {
-        const firstNew = rows.length;
+        const firstNew = rows2.length;
         this.limit += batchSize;
         this.render();
         this.buttons()[firstNew]?.focus();
@@ -6143,6 +6192,7 @@ var PropertiesView = class extends import_obsidian22.ItemView {
         event.preventDefault();
         event.stopPropagation();
         this.selectedNotes = void 0;
+        this.noteAnchor = void 0;
         this.render();
       }
     };
@@ -6284,10 +6334,14 @@ var PropertiesView = class extends import_obsidian22.ItemView {
     this.button(this.orderActions, "Cancel", "Cancel property reordering", () => this.finishOrder(false));
     this.body = el2(this.contentEl, "div", "pv-tree");
     this.searchTree = new SearchTreeRenderer(this.body);
+    this.body.addEventListener("keydown", (event) => navigateTree(event, (branch) => this.searchTree?.flush(branch)));
+    this.selectionBar.setAttribute("aria-live", "polite");
     this.orderLive = el2(this.contentEl, "div", "pv-sr-only");
     this.orderLive.setAttribute("aria-live", "polite");
     this.orderLive.setAttribute("aria-atomic", "true");
+    this.body.setAttribute("role", "group");
     this.body.setAttribute("aria-label", "Properties, values and notes");
+    this.body.setAttribute("aria-description", "Use arrow keys to navigate. Enter opens a note. Space selects an editable note.");
     this.contentEl.appendChild(this.summary);
     this.render();
   }
@@ -6506,8 +6560,8 @@ var PropertiesView = class extends import_obsidian22.ItemView {
   }
   renderOrderControls() {
     if (this.propertySort !== "manual" || !this.orderSession) return;
-    const rows = Array.from(this.body.querySelectorAll(":scope > .pv-group"));
-    for (const row of rows) {
+    const rows2 = Array.from(this.body.querySelectorAll(":scope > .pv-group"));
+    for (const row of rows2) {
       const key = row.dataset.pvProperty, property = this.sourceIndex().properties.get(key);
       const group = this.orderGroup(key), position = group.indexOf(key) + 1;
       const header = row.querySelector(".pv-property-row");
@@ -6531,7 +6585,7 @@ var PropertiesView = class extends import_obsidian22.ItemView {
     }
     const pins = this.effectivePins();
     for (const pinned of [true, false]) {
-      const groupRows = rows.filter((row) => pins.has(row.dataset.pvProperty) === pinned);
+      const groupRows = rows2.filter((row) => pins.has(row.dataset.pvProperty) === pinned);
       if (groupRows.length > 1) this.orderDisposers.push(attachManualOrderDrag({
         rows: groupRows,
         keys: groupRows.map((row) => row.dataset.pvProperty),
@@ -7140,6 +7194,7 @@ var PropertiesView = class extends import_obsidian22.ItemView {
       const expanded = this.propertyExpanded(property.id);
       const toggle = this.iconButton(row, `${expanded ? "Collapse" : "Expand"} ${property.label}`, expanded ? "chevron-down" : "chevron-right", () => this.toggleProperty(property.id));
       toggle.className = "pv-toggle";
+      toggle.tabIndex = -1;
       toggle.dataset.pvFocus = JSON.stringify(["toggle", property.id]);
       toggle.setAttribute("aria-expanded", String(expanded));
       const button2 = this.nodeButton(row, property, property, () => this.toggleProperty(property.id), matchingPaths.size);
@@ -7166,6 +7221,7 @@ var PropertiesView = class extends import_obsidian22.ItemView {
             };
             const valueToggle = this.iconButton(valueRow, `${showNotes ? "Collapse" : "Expand"} notes for ${property.label}: ${value.label}`, showNotes ? "chevron-down" : "chevron-right", toggleValue);
             valueToggle.className = "pv-toggle";
+            valueToggle.tabIndex = -1;
             valueToggle.dataset.pvFocus = JSON.stringify(["value-toggle", property.id, value.id]);
             valueToggle.setAttribute("aria-expanded", String(showNotes));
             const matchingCount = this.searchMatchingPaths(property, value).size;
@@ -7178,10 +7234,13 @@ var PropertiesView = class extends import_obsidian22.ItemView {
           if (this.query) this.searchTree.add(valueGroup, (1 + noteCount2) * rowHeight, renderValue, eagerProperty);
           else renderValue();
         }
-        if (values.length > limit) this.button(children, `Show more (${values.length - limit})`, "Show more values", () => {
-          this.limits.set(property.id, limit + 100);
-          this.render();
-        });
+        if (values.length > limit) {
+          const more = this.button(children, `Show more (${values.length - limit})`, "Show more values", () => {
+            more.dataset.pvFocus = JSON.stringify([property.id, values[limit].id]);
+            this.limits.set(property.id, limit + 100);
+            this.render();
+          });
+        }
         const assigned = new Set([...property.values.values()].flatMap((value) => [...value.paths]));
         const otherPaths = new Set([...property.paths].filter((path) => !assigned.has(path)));
         if (otherPaths.size) this.renderNotes(children, property, { ...property, paths: otherPaths }, property.id, keyMatches);
@@ -7303,7 +7362,9 @@ var PropertiesView = class extends import_obsidian22.ItemView {
       this.renderedNotes.set(property.id, rendered);
       const row = el2(notes2, "div", "pv-note-row");
       if (this.selectedNotes?.property === property.id) {
-        const checkbox = el2(row, "input", "pv-note-checkbox");
+        const hit = el2(row, "label", "pv-checkbox-hit");
+        const checkbox = el2(hit, "input", "pv-note-checkbox");
+        checkbox.tabIndex = -1;
         checkbox.type = "checkbox";
         checkbox.checked = this.selectedNotes.paths.has(path);
         checkbox.setAttribute("aria-label", `Select ${path} for ${property.label}`);
@@ -7331,21 +7392,35 @@ var PropertiesView = class extends import_obsidian22.ItemView {
       button2.classList.toggle("is-selected", this.selectedNotes?.property === property.id && this.selectedNotes.paths.has(path));
       if (this.canEditNotes(property)) {
         button2.setAttribute("aria-haspopup", "menu");
+        button2.setAttribute("aria-pressed", String(button2.classList.contains("is-selected")));
+        button2.setAttribute("aria-keyshortcuts", "Space Shift+ArrowUp Shift+ArrowDown");
         this.noteMenuDisposers.push(attachNoteMenu(button2, (point) => this.showNoteMenu(point, property, path, rowId2)));
         button2.addEventListener("keydown", (event) => {
-          if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+          if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+          if (event.key === " " && !event.shiftKey) {
+            event.preventDefault();
+            event.stopPropagation();
+            if (!event.repeat) this.toggleNoteSelection(property, rowId2, path);
+            return;
+          }
+          if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
+            event.stopPropagation();
+            if (!event.repeat) openNote(false);
+            return;
+          }
+          if (!event.shiftKey || event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
           event.preventDefault();
+          event.stopPropagation();
           const notes3 = this.orderedRenderedNotes(property);
           const index = notes3.findIndex((note) => note.row === rowId2);
           const next = notes3[index + (event.key === "ArrowDown" ? 1 : -1)];
           if (!next) return;
-          if (event.shiftKey) {
-            const paths2 = new Set(this.selectedNotes?.property === property.id ? this.selectedNotes.paths : []);
-            paths2.add(path);
-            paths2.add(next.path);
-            this.selectedNotes = { property: property.id, paths: paths2, context: this.noteSelectionContext() };
-            this.render();
-          }
+          const selected = new Set(this.selectedNotes?.property === property.id ? this.selectedNotes.paths : []);
+          selected.add(path);
+          selected.add(next.path);
+          this.selectedNotes = { property: property.id, paths: selected, context: this.noteSelectionContext() };
+          this.render();
           Array.from(this.body.querySelectorAll(".pv-file")).find((note) => note.dataset.pvFocus === next.row)?.focus();
         });
       }
@@ -7357,6 +7432,14 @@ var PropertiesView = class extends import_obsidian22.ItemView {
         markMatches(name, this.query, path, path.lastIndexOf("/") + 1);
         if (location) markMatches(location, this.query, path);
       }
+      const openNote = (newTab) => {
+        if (this.canEditNotes(property)) this.noteAnchor = { property: property.id, row: rowId2, context: this.noteSelectionContext() };
+        else this.noteAnchor = void 0;
+        this.selectedNotes = void 0;
+        this.render();
+        const file = this.app.vault.getAbstractFileByPath(path);
+        if (file instanceof import_obsidian22.TFile) void this.app.workspace.getLeaf(newTab).openFile(file).catch(() => new import_obsidian22.Notice("Unable to open note."));
+      };
       button2.addEventListener("click", (event) => {
         const modifiedOpen = event.ctrlKey || event.metaKey;
         if (this.canEditNotes(property)) {
@@ -7367,35 +7450,38 @@ var PropertiesView = class extends import_obsidian22.ItemView {
           }
           if (!modifiedOpen && (event.altKey || usesTouchLayout(this.contentEl) && this.selectedNotes?.property === property.id)) {
             event.preventDefault();
-            const paths2 = new Set(this.selectedNotes?.property === property.id ? this.selectedNotes.paths : []);
-            if (paths2.has(path)) paths2.delete(path);
-            else {
-              paths2.add(path);
-              this.noteAnchor = { property: property.id, row: rowId2, context: this.noteSelectionContext() };
-            }
-            this.selectedNotes = { property: property.id, paths: paths2, context: this.noteSelectionContext() };
-            this.render();
+            this.toggleNoteSelection(property, rowId2, path);
             return;
           }
-          this.noteAnchor = { property: property.id, row: rowId2, context: this.noteSelectionContext() };
-        } else this.noteAnchor = void 0;
-        this.selectedNotes = void 0;
-        this.render();
-        const file = this.app.vault.getAbstractFileByPath(path);
-        if (file instanceof import_obsidian22.TFile) void this.app.workspace.getLeaf(event.ctrlKey || event.metaKey).openFile(file).catch(() => new import_obsidian22.Notice("Unable to open note."));
+        }
+        openNote(modifiedOpen);
       });
     }
-    if (paths.length > limit) this.button(notes2, "Show more notes", "Show 100 more notes", () => {
-      this.limits.set(limitKey, limit + 100);
-      this.render();
-    });
+    if (paths.length > limit) {
+      const more = this.button(notes2, "Show more notes", "Show 100 more notes", () => {
+        more.dataset.pvFocus = JSON.stringify(["note", property.id, id, paths[limit]]);
+        this.limits.set(limitKey, limit + 100);
+        this.render();
+      });
+    }
+  }
+  toggleNoteSelection(property, row, path) {
+    const paths = new Set(this.selectedNotes?.property === property.id ? this.selectedNotes.paths : []);
+    const context = this.noteSelectionContext();
+    if (paths.has(path)) paths.delete(path);
+    else {
+      paths.add(path);
+      this.noteAnchor = { property: property.id, row, context };
+    }
+    this.selectedNotes = { property: property.id, paths, context };
+    this.render();
   }
   orderedRenderedNotes(property) {
     const branch = Array.from(this.body.querySelectorAll(".pv-values")).find((element) => element.dataset.pvProperty === property.id);
     if (branch) this.searchTree?.flush(branch);
-    const rows = new Map((this.renderedNotes.get(property.id) ?? []).map((note) => [note.row, note]));
+    const rows2 = new Map((this.renderedNotes.get(property.id) ?? []).map((note) => [note.row, note]));
     return Array.from(this.body.querySelectorAll(".pv-file")).flatMap((button2) => {
-      const note = rows.get(button2.dataset.pvFocus ?? "");
+      const note = rows2.get(button2.dataset.pvFocus ?? "");
       return note ? [note] : [];
     });
   }

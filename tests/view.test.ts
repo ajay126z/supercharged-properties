@@ -2227,3 +2227,79 @@ it.each([true,false])('shows a relative range on demand and uses no extra mobile
   expect(document.querySelector('.pv-date-filter .pv-date-hint')?.textContent).toContain('Includes today');
   expect(document.querySelector('.pv-filter-reset')).toBeNull();
 });
+
+function treeKey(key:string) {
+  document.activeElement!.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+  return document.activeElement?.getAttribute('aria-label');
+}
+it('uses one tab stop per tree row and follows the expanded hierarchy',()=>{
+  const status = document.querySelector<HTMLButtonElement>('[aria-label="Toggle status (2)"]')!;
+  status.focus();
+  expect(treeKey('ArrowRight')).toBe('Toggle status (2)');
+  expect(treeKey('ArrowRight')).toBe('Show notes with status: Done (1)');
+  treeKey('ArrowRight');
+  expect(treeKey('ArrowRight')).toBe('Projects/One.md');
+  expect(treeKey('ArrowDown')).toBe('Show notes with status: Pending (1)');
+  expect(treeKey('ArrowUp')).toBe('Projects/One.md');
+  expect(treeKey('ArrowLeft')).toBe('Show notes with status: Done (1)');
+  treeKey('ArrowLeft');
+  expect(document.querySelector('.pv-file')).toBeNull();
+  expect(treeKey('ArrowLeft')).toBe('Toggle status (2)');
+  expect(treeKey('End')).toBe('Toggle tags (1)');
+  expect(treeKey('ArrowUp')).toBe('Show notes with status: Pending (1)');
+  expect(treeKey('Home')).toBe('Toggle status (2)');
+  expect([...document.querySelectorAll<HTMLButtonElement>('.pv-toggle')].every(b=>b.tabIndex===-1)).toBe(true);
+  expect(openFile).not.toHaveBeenCalled();
+});
+it.each([true,false])('selects with Space and opens with Enter without losing the focused note (touch %s)',touch=>{
+  document.body.classList.toggle('is-mobile',touch);
+  rangeNotes();
+  document.querySelector<HTMLButtonElement>('.pv-file')!.focus();
+  expect(treeKey(' ')).toBe('A.md');
+  expect(document.activeElement?.getAttribute('aria-pressed')).toBe('true');
+  expect(document.querySelector<HTMLInputElement>('.pv-checkbox-hit input')!.tabIndex).toBe(-1);
+  expect(treeKey('ArrowDown')).toBe('B.md');
+  treeKey(' ');
+  expect(checkedNotes()).toEqual(['Select A.md for status','Select B.md for status']);
+  expect(treeKey('Escape')).toBe('B.md');
+  expect(checkedNotes()).toEqual([]);
+  treeKey(' ');
+  expect(openFile).not.toHaveBeenCalled();
+  treeKey('Enter');
+  expect(openFile).toHaveBeenCalledOnce();
+  expect(checkedNotes()).toEqual([]);
+});
+it('navigates inline note rows without enabling selected-note editing',()=>{
+  enableInlineView();
+  click('Expand author');click('Show notes with author: AJ (1)');
+  document.querySelector<HTMLButtonElement>('.pv-file')!.focus();
+  expect(treeKey('ArrowLeft')).toBe('Show notes with author: AJ (1)');
+  expect(treeKey('ArrowDown')).toBe('Inline.md');
+  expect(document.activeElement?.hasAttribute('aria-pressed')).toBe(false);
+  expect(treeKey('ArrowDown')).toBe('Toggle rating (1)');
+});
+it('loads pending search children when navigating without mounting the whole tree',()=>{
+  vi.stubGlobal('IntersectionObserver',class {observe(){} unobserve(){} disconnect(){}});
+  try {
+    (view as any).query='projects';(view as any).searchScope='note';view.render();
+    document.querySelector<HTMLButtonElement>('.pv-node')!.focus();
+    expect(treeKey('ArrowDown')).toBe('Show notes with status: Done (1)');
+    expect(treeKey('ArrowDown')).toBe('Projects/One.md');
+    expect(document.querySelector('.pv-group[data-pv-property="tags"] .pv-search-pending')).not.toBeNull();
+    expect(treeKey('ArrowDown')).toBe('Toggle tags (1)');
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('moves focus to the first newly displayed value or note after Show more',()=>{
+  plugin.index=new PropertyIndex();
+  for(let i=1;i<=101;i++) plugin.index.update('Note '+i+'.md',{topic:'Topic '+i,status:'active'});
+  view.render();
+  click('Expand topic');
+  const values=document.querySelector<HTMLButtonElement>('[aria-label="Show more values"]')!;
+  values.focus();values.click();
+  expect(document.activeElement?.getAttribute('aria-label')).toBe('Show notes with topic: Topic 101 (1)');
+  click('Expand status');click('Show notes with status: active (101)');
+  const notes=document.querySelector<HTMLButtonElement>('[aria-label="Show 100 more notes"]')!;
+  notes.focus();notes.click();
+  expect(document.activeElement?.getAttribute('aria-label')).toBe('Note 101.md');
+});

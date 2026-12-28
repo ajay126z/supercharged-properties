@@ -29,8 +29,8 @@
 .pv-icon { color:var(--text-muted); display:inline-flex; flex-shrink:0; }
 .pv-type-icon { width:14px; min-width:14px; color:var(--text-muted); }
 .pv-type-icon svg { width:14px; height:14px; }
-.pv-label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; unicode-bidi:plaintext; }
-.pv-count { margin-inline-start:auto; min-width:18px; text-align:right; padding:0 4px; color:var(--text-muted); font-size:max(12px, var(--font-ui-smaller, 12px)); font-variant-numeric:tabular-nums; }
+.pv-label { min-width:0; overflow-wrap:anywhere; white-space:normal; line-height:1.32; unicode-bidi:plaintext; }
+.pv-count { margin-inline-start:auto; min-width:18px; text-align:right; padding:0 4px; color:var(--text-muted); font-size:max(13px, .92em); font-variant-numeric:tabular-nums; }
 .pv-values { margin-inline-start:var(--pv-indent); padding-inline-start:var(--pv-inset); border-inline-start:1px solid var(--background-modifier-border); }
 .pv-values .pv-node { color:var(--text-muted); }
 .pv-kind { margin-inline-start:auto; color:var(--text-faint); font-size:9px; }
@@ -38,13 +38,13 @@
 .pv-pin { color:var(--text-faint); display:flex; flex-shrink:0; }
 .pv-pin svg { width:11px; height:11px; }
 .pv-notes { margin:0 0 3px; margin-inline-start:var(--pv-indent); padding-inline-start:var(--pv-inset); border-inline-start:1px solid var(--background-modifier-border); }
-.pv-view button.pv-file { display:flex; justify-content:flex-start; align-items:center; gap:9px; width:100%; min-height:var(--pv-row); height:auto; padding:4px 10px; background:transparent; border:0; border-radius:var(--radius-s, 5px); box-shadow:none; color:var(--text-normal); text-align:start; }
+.pv-view button.pv-file { position:relative; display:flex; flex-wrap:wrap; justify-content:flex-start; align-items:center; gap:3px 9px; width:100%; min-height:var(--pv-row); height:auto; padding:4px 10px; padding-inline-start:33px; background:transparent; border:0; border-radius:var(--radius-s, 5px); box-shadow:none; color:var(--text-normal); text-align:start; }
 .pv-view button.pv-file:hover { background:var(--background-modifier-hover); }
 .pv-file:hover .pv-note-name { color:var(--text-accent); }
-.pv-file .pv-icon { color:var(--text-muted); }
+.pv-file .pv-icon { position:absolute; inset-inline-start:10px; top:calc((var(--pv-row) - 14px) / 2); color:var(--text-muted); }
 .pv-file .pv-icon svg { width:14px; height:14px; }
-.pv-note-name { flex:1 1 auto; min-width:0; text-align:left; font-size:calc(var(--pv-tree-size) - 1px); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-.pv-note-path { flex:0 1 auto; min-width:0; max-width:40%; color:var(--text-muted); font-size:calc(var(--pv-tree-size) - 3px); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.pv-note-name { flex:1 1 auto; min-width:0; max-width:100%; text-align:start; font-size:var(--pv-tree-size); line-height:1.32; white-space:normal; overflow-wrap:anywhere; }
+.pv-note-path { flex:0 1 auto; min-width:0; max-width:100%; text-align:start; color:var(--text-muted); font-size:max(12px,calc(var(--pv-tree-size) - 3px)); white-space:normal; overflow-wrap:anywhere; }
 .pv-view button:focus-visible, .pv-view select:focus-visible { outline:2px solid var(--interactive-accent); outline-offset:-2px; }
 .pv-scope-panel { display:flex; flex-direction:column; flex:0 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; scroll-padding-block:8px; margin-top:8px; padding:8px; border:1px solid var(--background-modifier-border); border-radius:var(--radius-s, 4px); background:var(--background-secondary); }
 .pv-scope-panel[hidden] { display:none; }
@@ -70,7 +70,7 @@
 .pv-nav-actions button { background:transparent; border:0; box-shadow:none; color:var(--text-muted); border-radius:var(--radius-s, 4px); height:26px; }
 .pv-nav-actions button:hover, .pv-view button.pv-icon-button:hover { background:var(--background-modifier-hover); color:var(--text-normal); }
 .pv-row:hover .pv-count, .pv-row:focus-within .pv-count { color:var(--text-muted); }
-.pv-view .pv-toggle svg { width:12px; height:12px; }
+.pv-view .pv-toggle svg { width:15px; height:15px; }
 
 .pv-picker-search { margin-top:8px; }
 
@@ -120,11 +120,10 @@
 
 /* Selected-note edits: keep actions outside the scrolling tree and dialog fields. */
 .pv-note-row { display:flex; align-items:center; min-width:0; }
-.pv-note-row .pv-note-checkbox { flex-shrink:0; margin:6px; }
 .pv-view .pv-note-row button.pv-file { flex:1; min-width:0; -webkit-touch-callout:none; user-select:none; }
-.pv-note-selection { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px; border-bottom:1px solid var(--background-modifier-border); flex-shrink:0; }
+.pv-note-selection { display:flex; flex-wrap:wrap; align-items:center; background:var(--background-secondary); gap:6px; padding:8px; border-bottom:1px solid var(--background-modifier-border); flex-shrink:0; }
 .pv-note-selection[hidden], .pv-note-edit [hidden] { display:none; }
-.pv-selection-count { flex:1 1 100%; overflow-wrap:anywhere; }
+.pv-selection-count { flex:1 1 88px; min-width:0; font-size:max(13px,var(--font-ui-smaller,12px)); font-weight:var(--font-semibold,600); overflow-wrap:anywhere; }
 .modal.pv-note-value-modal { width:640px; max-width:calc(100vw - 32px); height:min(680px, 85vh); min-height:0; overflow:hidden; }
 .modal.pv-note-value-modal .modal-header { flex-shrink:0; }
 .modal.pv-note-value-modal .modal-content.pv-note-edit { display:flex; flex:1 1 0; flex-direction:column; min-height:0; max-height:none; overflow:hidden; }
@@ -135,10 +134,10 @@
 .pv-note-edit .pv-edit-actions { flex-shrink:0; padding-block:8px; flex-wrap:wrap; }
 .pv-note-edit select, .pv-note-edit input:not([type="checkbox"]), .pv-note-edit textarea { width:100%; }
 .is-mobile .pv-note-edit input:not([type="checkbox"]), .is-mobile .pv-note-edit select { font-size:16px; min-height:40px; }
-.is-mobile .pv-note-selection button, .is-mobile .pv-note-edit button { min-height:40px; }
+.is-mobile .pv-note-edit button { min-height:40px; }
 @media (pointer:coarse) {
   .pv-note-edit input:not([type="checkbox"]), .pv-note-edit select { font-size:16px; min-height:40px; }
-  .pv-note-selection button, .pv-note-edit button { min-height:40px; }
+  .pv-note-edit button { min-height:40px; }
 }
 
 .pv-view button.pv-file.is-selected { background:var(--nav-item-background-selected, var(--background-modifier-hover)); color:var(--nav-item-color-selected, var(--text-normal)); }
@@ -203,7 +202,7 @@
 .pv-comparison .pv-icon svg { width:12px; height:12px; }
 /* The native picker covers a caption sized to the current comparison. */
 .pv-filter-bar .pv-comparison select { position:absolute; inset:0; width:100%; height:100%; min-width:0; opacity:0; cursor:pointer; }
-.pv-filter-bar button.pv-rule-value { flex:1 1 5em; background:var(--pv-tint); color:var(--text-normal); }
+.pv-filter-bar button.pv-rule-value { font-weight:var(--font-medium,500); flex:1 1 5em; background:var(--pv-tint); color:var(--text-normal); }
 .pv-filter-bar button.pv-rule-value.pv-long-value { flex-basis:100%; justify-content:flex-start; }
 .pv-filter-bar .pv-draft button.pv-rule-value { flex-basis:8em; }
 .pv-filter-bar button.pv-rule-remove { grid-column:2; grid-row:1; width:var(--pv-hit); padding:0; }
@@ -223,8 +222,8 @@
 .pv-filter-bar button.pv-rule-apply:enabled:hover { background:var(--interactive-accent-hover,var(--interactive-accent)); }
 .pv-filter-bar .pv-filter-actions button:first-child, .pv-nav-actions button.is-filtered { color:var(--text-accent); }
 .pv-filter-bar .pv-filter-toggle { color:var(--text-normal); font-weight:500; }
-.is-mobile .pv-filter-bar { --pv-hit:40px; }
-@media (pointer:coarse) { .pv-filter-bar { --pv-hit:40px; } }
+.is-mobile .pv-filter-bar { --pv-hit:44px; padding-block:4px; gap:4px; }
+@media (pointer:coarse) { .pv-filter-bar { --pv-hit:44px; padding-block:4px; gap:4px; } }
 
 .pv-filter-toggle { display:inline-flex; align-items:center; gap:4px; white-space:nowrap; }
 .pv-filter-toggle .pv-icon svg { width:12px; height:12px; }
@@ -431,7 +430,7 @@
 
 /* View editing and saved-view order share the sidebar's keyboard-aware height. */
 .pv-view.pv-configuring > :not(.pv-view-editor) { display:none; }
-.pv-view button.pv-summary { display:block; width:100%; height:auto; text-align:start; white-space:normal; border-radius:0; background:transparent; box-shadow:none; color:var(--text-muted); }
+.pv-view button.pv-summary { font-size:max(12px,calc(var(--pv-tree-size) - 3px)); display:block; width:100%; height:auto; text-align:start; white-space:normal; border-radius:0; background:transparent; box-shadow:none; color:var(--text-muted); }
 .pv-view button.pv-summary:hover, .pv-view button.pv-summary[aria-expanded=true] { background:var(--background-modifier-hover); color:var(--text-normal); }
 .pv-view-editor { display:flex; flex:1; min-height:0; flex-direction:column; background:var(--background-secondary); font-size:var(--pv-tree-size); --pv-line:1px solid var(--background-modifier-border); }
 .pv-view-editor [hidden] { display:none; }
@@ -519,3 +518,29 @@
 .pv-filter-sheet .modal { width:100%; max-width:500px; height:auto; margin:0; min-height:0; max-height:85vh; padding:18px 18px max(14px,env(safe-area-inset-bottom)); border-radius:16px 16px 0 0; overflow:auto; }
 .pv-filter-sheet .modal-content { display:flex; flex-direction:column; gap:10px; overflow-wrap:anywhere; }
 .pv-filter-sheet .modal-content button { min-height:44px; width:100%; margin:0; }
+
+/* Keep keyboard focus separate from the active-note stripe and selection. */
+.pv-tree :is(.pv-row,.pv-note-row):has(> :is(.pv-file,.pv-node,.pv-toggle):focus-visible) {
+  outline:2px solid var(--text-accent); outline-offset:-2px; border-radius:var(--radius-s,5px);
+  background:var(--background-modifier-hover);
+  background:color-mix(in srgb,var(--text-accent) 11%,var(--background-primary));
+}
+.pv-tree .pv-row:has(> :focus-visible) :is(.pv-label,.pv-count,.pv-toggle) { color:var(--text-accent); font-weight:var(--font-semibold,600); }
+.pv-tree :is(.pv-row,.pv-note-row):has(> :focus-visible) > :is(.pv-file,.pv-node,.pv-toggle):focus-visible { outline:none; }
+.pv-checkbox-hit { display:flex; align-items:center; justify-content:center; flex:none; width:var(--pv-tool); min-height:var(--pv-row); cursor:pointer; }
+/* Hit-test the full label so touch adjustment cannot favor an adjacent small input. */
+.pv-checkbox-hit input.pv-note-checkbox { pointer-events:none; margin:0; width:17px; height:17px; accent-color:var(--interactive-accent); }
+.pv-note-row:has(.pv-note-checkbox:checked) { background:var(--nav-item-background-selected,var(--background-modifier-hover)); border-radius:var(--radius-s,5px); }
+.pv-view .pv-note-row:has(.pv-note-checkbox:checked) button.pv-file.is-selected { background:transparent; }
+.pv-note-selection button { padding-inline:7px; max-width:100%; min-height:var(--pv-tool); width:auto; height:auto; white-space:normal; overflow-wrap:anywhere; font-size:max(13px,var(--font-ui-smaller,12px)); }
+.pv-note-selection button:first-of-type { color:var(--text-on-accent,white); background:var(--interactive-accent); font-weight:var(--font-semibold,600); }
+.pv-filter-bar button.pv-rule-remove { color:var(--text-normal); background:var(--background-modifier-hover); border-radius:var(--radius-s,5px); }
+.pv-filter-bar :is(button,select,input):focus-visible { outline-color:var(--text-accent); }
+.pv-filter-bar .pv-comparison { min-width:var(--pv-hit); justify-content:center; }
+.is-mobile .pv-checkbox-hit input.pv-note-checkbox { width:20px; height:20px; }
+@media (pointer:coarse) { .pv-checkbox-hit input.pv-note-checkbox { width:20px; height:20px; } }
+@media (forced-colors:active) {
+  .pv-tree :is(.pv-row,.pv-note-row):has(> :focus-visible) { outline-color:Highlight; }
+  .pv-view button[aria-current="true"] { border-inline-start:3px solid Highlight; }
+  .pv-match-mode button[aria-pressed="true"] { border:2px solid Highlight; }
+}

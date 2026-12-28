@@ -1,3 +1,4 @@
+import { navigateTree } from './tree-navigation';
 import { ViewPanel } from './view-panel';
 import { normalizeOrder, sortByOrder, materializeOrder, moveWithinGroup, placeInGroup, type MoveAction } from './manual-order';
 import { attachManualOrderDrag } from './manual-order-drag';
@@ -641,9 +642,13 @@ export class PropertiesView extends ItemView {
     this.button(this.orderActions, 'Cancel', 'Cancel property reordering', () => this.finishOrder(false));
     this.body = el(this.contentEl, 'div', 'pv-tree');
     this.searchTree = new SearchTreeRenderer(this.body);
+    this.body.addEventListener('keydown', event => navigateTree(event, branch => this.searchTree?.flush(branch)));
+    this.selectionBar.setAttribute('aria-live','polite');
     this.orderLive = el(this.contentEl, 'div', 'pv-sr-only');
     this.orderLive.setAttribute('aria-live', 'polite'); this.orderLive.setAttribute('aria-atomic', 'true');
+    this.body.setAttribute('role','group');
     this.body.setAttribute('aria-label', 'Properties, values and notes');
+    this.body.setAttribute('aria-description','Use arrow keys to navigate. Enter opens a note. Space selects an editable note.');
     this.contentEl.appendChild(this.summary);
     this.render();
   }
@@ -1362,7 +1367,7 @@ export class PropertiesView extends ItemView {
       const row = el(group, 'div', 'pv-row pv-property-row');
       const expanded = this.propertyExpanded(property.id);
       const toggle = this.iconButton(row, `${expanded ? 'Collapse' : 'Expand'} ${property.label}`, expanded ? 'chevron-down' : 'chevron-right', () => this.toggleProperty(property.id));
-      toggle.className = 'pv-toggle';
+      toggle.className = 'pv-toggle'; toggle.tabIndex = -1;
       toggle.dataset.pvFocus = JSON.stringify(['toggle', property.id]); toggle.setAttribute('aria-expanded', String(expanded));
       const button = this.nodeButton(row, property, property, () => this.toggleProperty(property.id), matchingPaths.size);
       button.setAttribute('aria-expanded', String(expanded));
@@ -1386,7 +1391,7 @@ export class PropertiesView extends ItemView {
               this.render();
             };
             const valueToggle = this.iconButton(valueRow, `${showNotes ? 'Collapse' : 'Expand'} notes for ${property.label}: ${value.label}`, showNotes ? 'chevron-down' : 'chevron-right', toggleValue);
-            valueToggle.className = 'pv-toggle';
+            valueToggle.className = 'pv-toggle'; valueToggle.tabIndex = -1;
             valueToggle.dataset.pvFocus = JSON.stringify(['value-toggle', property.id, value.id]);
             valueToggle.setAttribute('aria-expanded', String(showNotes));
             const matchingCount = this.searchMatchingPaths(property, value).size;
@@ -1398,7 +1403,13 @@ export class PropertiesView extends ItemView {
           const noteCount = showNotes ? Math.min(this.searchMatchingPaths(property, value).size, this.limits.get(`notes:${id}`) ?? 100) : 0;
           if (this.query) this.searchTree!.add(valueGroup, (1 + noteCount) * rowHeight, renderValue, eagerProperty); else renderValue();
         }
-        if (values.length > limit) this.button(children, `Show more (${values.length - limit})`, 'Show more values', () => { this.limits.set(property.id, limit + 100); this.render(); });
+        if (values.length > limit) {
+          const more = this.button(children, `Show more (${values.length - limit})`, 'Show more values', () => {
+            more.dataset.pvFocus = JSON.stringify([property.id,values[limit].id]);
+            this.limits.set(property.id, limit + 100);
+            this.render();
+          });
+        }
         // Properties with unsupported object values still expose their notes.
         const assigned = new Set([...property.values.values()].flatMap(value => [...value.paths]));
         const otherPaths = new Set([...property.paths].filter(path => !assigned.has(path)));
@@ -1514,7 +1525,9 @@ export class PropertiesView extends ItemView {
       this.renderedNotes.set(property.id, rendered);
       const row = el(notes, 'div', 'pv-note-row');
       if (this.selectedNotes?.property === property.id) {
-        const checkbox = el(row, 'input', 'pv-note-checkbox');
+        const hit = el(row, 'label', 'pv-checkbox-hit');
+        const checkbox = el(hit, 'input', 'pv-note-checkbox');
+        checkbox.tabIndex = -1;
         checkbox.type = 'checkbox'; checkbox.checked = this.selectedNotes.paths.has(path);
         checkbox.setAttribute('aria-label', `Select ${path} for ${property.label}`);
         checkbox.dataset.pvFocus = JSON.stringify(['note-select', property.id, id, path]);
@@ -1538,20 +1551,31 @@ export class PropertiesView extends ItemView {
       button.classList.toggle('is-selected', this.selectedNotes?.property === property.id && this.selectedNotes.paths.has(path));
       if (this.canEditNotes(property)) {
         button.setAttribute('aria-haspopup', 'menu');
+        button.setAttribute('aria-pressed',String(button.classList.contains('is-selected')));
+        button.setAttribute('aria-keyshortcuts','Space Shift+ArrowUp Shift+ArrowDown');
         this.noteMenuDisposers.push(attachNoteMenu(button, point => this.showNoteMenu(point, property, path, rowId)));
         button.addEventListener('keydown', event => {
-          if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-          event.preventDefault();
+          if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+          if (event.key === ' ' && !event.shiftKey) {
+            event.preventDefault(); event.stopPropagation();
+            if (!event.repeat) this.toggleNoteSelection(property,rowId,path);
+            return;
+          }
+          if (event.key === 'Enter' && !event.shiftKey) {
+            event.preventDefault(); event.stopPropagation();
+            if (!event.repeat) openNote(false);
+            return;
+          }
+          if (!event.shiftKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+          event.preventDefault(); event.stopPropagation();
           const notes = this.orderedRenderedNotes(property);
           const index = notes.findIndex(note => note.row === rowId);
           const next = notes[index + (event.key === 'ArrowDown' ? 1 : -1)];
           if (!next) return;
-          if (event.shiftKey) {
-            const paths = new Set(this.selectedNotes?.property === property.id ? this.selectedNotes.paths : []);
-            paths.add(path); paths.add(next.path);
-            this.selectedNotes = { property: property.id, paths, context: this.noteSelectionContext() };
-            this.render();
-          }
+          const selected = new Set(this.selectedNotes?.property === property.id ? this.selectedNotes.paths : []);
+          selected.add(path); selected.add(next.path);
+          this.selectedNotes = { property: property.id, paths:selected, context: this.noteSelectionContext() };
+          this.render();
           Array.from(this.body.querySelectorAll<HTMLElement>('.pv-file')).find(note => note.dataset.pvFocus === next.row)?.focus();
         });
       }
@@ -1563,6 +1587,14 @@ export class PropertiesView extends ItemView {
         markMatches(name, this.query, path, path.lastIndexOf('/') + 1);
         if (location) markMatches(location, this.query, path);
       }
+      const openNote = (newTab:boolean) => {
+        if (this.canEditNotes(property)) this.noteAnchor = { property: property.id, row: rowId, context: this.noteSelectionContext() };
+        else this.noteAnchor = undefined;
+        this.selectedNotes = undefined;
+        this.render();
+        const file = this.app.vault.getAbstractFileByPath(path);
+        if (file instanceof TFile) void this.app.workspace.getLeaf(newTab).openFile(file).catch(() => new Notice('Unable to open note.'));
+      };
       button.addEventListener('click', event => {
         const modifiedOpen = event.ctrlKey || event.metaKey;
         if (this.canEditNotes(property)) {
@@ -1573,24 +1605,33 @@ export class PropertiesView extends ItemView {
           }
           if (!modifiedOpen && (event.altKey || (usesTouchLayout(this.contentEl) && this.selectedNotes?.property === property.id))) {
             event.preventDefault();
-            const paths = new Set(this.selectedNotes?.property === property.id ? this.selectedNotes.paths : []);
-            if (paths.has(path)) paths.delete(path);
-            else {
-              paths.add(path);
-              this.noteAnchor = { property: property.id, row: rowId, context: this.noteSelectionContext() };
-            }
-            this.selectedNotes = { property: property.id, paths, context: this.noteSelectionContext() };
-            this.render(); return;
+            this.toggleNoteSelection(property,rowId,path);
+            return;
           }
-          this.noteAnchor = { property: property.id, row: rowId, context: this.noteSelectionContext() };
-        } else this.noteAnchor = undefined;
-        this.selectedNotes = undefined;
-        this.render();
-        const file = this.app.vault.getAbstractFileByPath(path);
-        if (file instanceof TFile) void this.app.workspace.getLeaf(event.ctrlKey || event.metaKey).openFile(file).catch(() => new Notice('Unable to open note.'));
+        }
+        openNote(modifiedOpen);
       });
     }
-    if (paths.length > limit) this.button(notes, 'Show more notes', 'Show 100 more notes', () => { this.limits.set(limitKey, limit + 100); this.render(); });
+    if (paths.length > limit) {
+      const more = this.button(notes, 'Show more notes', 'Show 100 more notes', () => {
+        // Reuse the tree's focus restoration to land on the first newly revealed note.
+        more.dataset.pvFocus = JSON.stringify(['note',property.id,id,paths[limit]]);
+        this.limits.set(limitKey, limit + 100);
+        this.render();
+      });
+    }
+  }
+
+  private toggleNoteSelection(property:PropertyNode, row:string, path:string): void {
+    const paths = new Set(this.selectedNotes?.property === property.id ? this.selectedNotes.paths : []);
+    const context = this.noteSelectionContext();
+    if (paths.has(path)) paths.delete(path);
+    else {
+      paths.add(path);
+      this.noteAnchor = {property:property.id,row,context};
+    }
+    this.selectedNotes = {property:property.id,paths,context};
+    this.render();
   }
 
   private orderedRenderedNotes(property: PropertyNode): Array<{row: string; path: string}> {
@@ -1622,7 +1663,7 @@ export class PropertiesView extends ItemView {
   private onSelectionKeydown = (event: KeyboardEvent): void => {
     if (event.key === 'Escape' && this.selectedNotes) {
       event.preventDefault(); event.stopPropagation();
-      this.selectedNotes = undefined;
+      this.selectedNotes = undefined; this.noteAnchor = undefined;
       this.render();
     }
   };

@@ -14,6 +14,8 @@ Switch views and search, sort, expand, or filter from the sidebar header. Find a
 
 Start with what you know about a note - its status, author, rating, or topic. Expand a property to see its values, then open the notes that use them. Search property names, values, note names, or paths to find what you need. The sidebar remembers your last search mode in this vault after a restart.
 
+**Browse with the keyboard.** Use the arrow keys to move through the tree, Enter to open a note and Space to select an editable note. On mobile, tap anywhere in the checkbox area to toggle selection. [Keyboard and mobile controls](docs/USER-GUIDE.md#keyboard-and-mobile-use).
+
 ## Explore notes sharing a value
 
 Select the funnel icon and choose a property. Each row shows the property icon, comparison, and highlighted value. Select any of them to edit the filter. You can switch from `>` to `≥` without retyping a number.

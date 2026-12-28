@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- Navigate the property tree with arrow keys, Home and End. Press Space to select editable notes. Keyboard focus follows the full row and continues into newly loaded results.
+- Larger mobile selection and filter targets, wrapping names and paths, and theme-aware focus and selection styles.
+
 - Identify saved and temporary filters and reset only the filters for the current view. Desktop shows the saved conditions and mobile offers a compact review sheet.
 - Check the calendar dates behind relative filters below the rule on desktop and in the date editor on mobile.
 
