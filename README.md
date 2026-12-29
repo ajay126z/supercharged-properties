@@ -64,6 +64,8 @@ Pin frequently used properties, hide distracting fields, and exclude template fo
 
 **Try a filter without losing your saved rules.** Change `active` to `todo` and choose **Reset** to return to `active` while keeping your search and folder selection. On mobile, tap the clock to review saved conditions.
 
+Click or tap **matching notes** at the bottom of the sidebar to see the notes in a filtered view without expanding the filter controls. To change which properties appear, select the view name and choose **Choose properties to show**.
+
 When you switch views, the funnel badge shows how many filters are active. Select it to show or hide the controls on desktop and mobile. Each view also remembers its temporary filters while the tab is open. Switch from Reading to Projects and back to resume where you left off. Reselect the active view to restore its saved filters.
 
 ![Save an active status filter with the Projects folder and selected properties, then reopen it from the numbered funnel](docs/media/02-saved-views.gif)

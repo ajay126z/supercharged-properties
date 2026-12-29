@@ -55,7 +55,10 @@ beforeEach(async () => {
   await view.onOpen();
 });
 afterEach(async () => { await view.onClose(); document.body.classList.remove('is-mobile'); });
-const click = (label: string) => (document.querySelector(`[aria-label="${label}"]`) as HTMLElement).click();
+const click = (label: string) => {
+  if (label === 'Choose properties to show' && !document.querySelector('.pv-view-menu')) click('Property view');
+  document.querySelector<HTMLElement>(`[aria-label="${label}"]`)!.click();
+};
 it('uses a single property tree and expands notes inline', () => {
   expect(document.querySelector('.pv-results')).toBeNull();
   click('Expand status'); click('Show notes with status: Done (1)');
@@ -726,7 +729,7 @@ it('filters counts, picker and links, preserves profiles, and clears with focus 
   click('Clear property filter');
   expect((document.querySelector('.pv-filter-bar') as HTMLElement).hidden).toBe(true);
   expect(document.querySelector('[aria-label="Toggle tags (2)"]')).not.toBeNull();
-  expect(document.activeElement?.getAttribute('aria-label')).toBe('Choose properties to show');
+  expect(document.activeElement?.getAttribute('aria-label')).toBe('Property view');
 });
 it('keeps a missing filter clearable and distinguishes no other visible properties', () => {
   click('Expand status'); filterValue('Show notes with status: Done (1)');
@@ -882,7 +885,9 @@ function enableInlineView() {
 it('offers separate inline search and edit actions without YAML note editing', () => {
   expect(availableViews()).not.toContain('inline');enableInlineView();
   expect(document.querySelector('.pv-summary')!.textContent).toContain('Inline properties');
+  click('Property view');
   expect(document.querySelector('[aria-label="Choose properties to show"]')!.hasAttribute('disabled')).toBe(false);
+  click('Property view');
   click('Expand status');expect(document.querySelector('.pv-tree')!.textContent).toContain('inline only');expect(document.querySelector('.pv-tree')!.textContent).not.toContain('Done');
   document.querySelector('[aria-label="Toggle status (1)"]')!.dispatchEvent(new MouseEvent('contextmenu'));
   expect((Menu as any).items.map((i:any)=>i.title)).toEqual(['status · 1 note','Open in Search','Copy search query','Copy matching note links','Rename property…','Pin property','Hide property','Convert to YAML property…','Replace selected values…','Delete property…']);
@@ -2368,4 +2373,64 @@ it.each(['has-native-chrome', 'is-sidebar-web-view'])('keeps live sidebar input 
   }
   click('Toggle search');
   expect(input.type).toBe('search');
+});
+
+it.each([false, true])('separates the property count, matching notes and view controls (mobile=%s)', mobile => {
+  document.body.classList.toggle('is-mobile', mobile);
+  const summary = document.querySelector<HTMLElement>('.pv-summary')!;
+  const count = summary.querySelector<HTMLButtonElement>('.pv-summary-notes')!;
+  const notes = document.querySelector<HTMLElement>('.pv-filter-notes')!;
+  const scope = document.querySelector<HTMLElement>('.pv-scope-panel')!;
+  expect(count.hidden).toBe(true);
+  expect(summary.matches('button')).toBe(false);
+  setFolders(['Projects']);
+  summary.querySelector('span')!.click();
+  expect(scope.hidden).toBe(true);
+  expect(notes.hidden).toBe(true);
+  expect(count.textContent).toBe('1 matching note');
+  expect(count.getAttribute('aria-controls')).toBe(notes.id);
+  count.click();
+  expect(notes.hidden).toBe(false);
+  expect(notes.querySelector<HTMLElement>('.pv-filter-note')!.dataset.path).toBe('Projects/One.md');
+  expect(scope.hidden).toBe(true);
+  count.click();
+  expect(notes.hidden).toBe(true);
+  setFolders(['Missing']);
+  expect(count.disabled).toBe(true);
+  expect(count.textContent).toBe('0 matching notes');
+  setFolders([]);
+  expect(count.hidden).toBe(true);
+  click('Property view');
+  document.querySelector<HTMLButtonElement>('.pv-view-choose')!.click();
+  expect(scope.hidden).toBe(false);
+  click('Close property selection');
+  expect(scope.hidden).toBe(true);
+  expect(document.activeElement).toBe(document.querySelector('.pv-profile-select'));
+});
+
+it.each([false,true])('shares one matching list with collapsed and expanded filters (inline=%s)', inline => {
+  if (inline) enableInlineView();
+  const index = inline ? plugin.inline.index : plugin.index;
+  index.update('Projects/Extra.md', {status:'Done', author:'AJ'});
+  view.render();
+  (view as any).setFilter({mode:'all',conditions:[{property:'status',propertyLabel:'status',operator:'exists'}]});
+  click('Filters');
+  const count = document.querySelector<HTMLButtonElement>('.pv-summary-notes')!;
+  const bar = document.querySelector<HTMLElement>('.pv-filter-bar')!;
+  const toggle = document.querySelector<HTMLButtonElement>('.pv-filter-toggle')!;
+  expect(bar.hidden).toBe(true);
+  count.click();
+  expect(bar.hidden).toBe(true);
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  expect(document.querySelectorAll('.pv-filter-note')).toHaveLength(inline ? 2 : 3);
+  click('Toggle search');
+  const input = document.querySelector<HTMLInputElement>('.pv-search-header input')!;
+  input.value = 'Extra.md';
+  input.dispatchEvent(new Event('input'));
+  expect(count.textContent).toBe('1 matching note');
+  expect(document.querySelectorAll('.pv-filter-note')).toHaveLength(1);
+  click('Filters');
+  toggle.click();
+  expect(count.getAttribute('aria-expanded')).toBe('false');
+  expect(document.querySelector('.pv-filter-note')).toBeNull();
 });

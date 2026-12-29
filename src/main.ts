@@ -493,7 +493,8 @@ export class PropertiesView extends ItemView {
   private searchToggle!: HTMLButtonElement;
   private searchScopeButton!: HTMLButtonElement;
   private body!: HTMLElement;
-  private summary!: HTMLElement;
+  private summaryLabel!: HTMLElement;
+  private summaryStatus!: HTMLElement;
   private filter: ValueFilter | null = null;
   private inlineView = false;
   private inlineExpanded: string[] = [];
@@ -501,7 +502,6 @@ export class PropertiesView extends ItemView {
   private filterNoteList!: FilterNoteList;
   private panel?: ViewPanel;
   private editButton!: HTMLButtonElement;
-  private scopeButton!: HTMLButtonElement;
   private scopePanel!: HTMLElement;
   private orderLive!: HTMLElement;
   private orderDisposers: Array<() => void> = [];
@@ -581,21 +581,12 @@ export class PropertiesView extends ItemView {
     });
     const profileRow = el(header, 'div', 'pv-profile-row');
     this.editButton = this.iconButton(profileRow,'Edit view','panels-top-left',() => this.openPanel('edit'));
-    this.scopeButton = this.button(this.contentEl,'','Choose properties to show', () => {
-      this.scopePanel.hidden = !this.scopePanel.hidden;
-      this.scopeButton.setAttribute('aria-expanded', String(!this.scopePanel.hidden));
-      if (!this.scopePanel.hidden) {
-        this.renderScope();
-        if (!usesTouchLayout(this.contentEl)) this.scopePanel.querySelector('input')?.focus();
-      }
-    });
-    this.scopeButton.setAttribute('aria-expanded', 'false');
     this.profilePicker = new ViewPicker(profileRow, value => {
       const wasInline = this.inlineView;
       this.inlineView = (value === 'inline' || value.startsWith('inline:')) && this.plugin.prefs.showInlineProperties;
       if (wasInline !== this.inlineView) {
         this.scopeQuery = '';
-        this.scopePanel.hidden = true; this.scopeButton.setAttribute('aria-expanded', 'false');
+        this.scopePanel.hidden = true;
       }
       const prefs = this.viewPrefs;
       if (value === 'all' || value === 'inline') { prefs.scope = null; prefs.activeProfile = null; prefs.folders = []; }
@@ -608,7 +599,7 @@ export class PropertiesView extends ItemView {
       this.restoreProfileFilter(true);
       this.query = ''; this.input.value = ''; this.expandedValues.clear();
       void this.plugin.save(); this.plugin.refresh(); this.render();
-    }, () => this.plugin.prefs.showTooltips !== false, create => this.openPanel(create ? 'create' : 'manage'));
+    }, () => this.plugin.prefs.showTooltips !== false, create => this.openPanel(create ? 'create' : 'manage'), () => this.toggleScope());
     const actions = el(header, 'div', 'pv-actions pv-nav-actions');
     this.sortButton = this.iconButton(actions, 'Sort properties', 'arrow-up-narrow-wide', () => this.openSortMenu());
     this.sortButton.setAttribute('aria-haspopup', 'menu');
@@ -649,7 +640,7 @@ export class PropertiesView extends ItemView {
     });
     const filterNotes = el(this.contentEl, 'div', 'pv-filter-notes');
     this.filterNoteList = new FilterNoteList(this.app, actionsBar, filterNotes, clearFilter, this, VIEW, () => this.plugin.prefs.showTooltips !== false);
-    this.summary = this.scopeButton; this.summary.classList.add('pv-summary'); this.summary.setAttribute('aria-live', 'polite');
+
     this.selectionBar = el(this.contentEl, 'div', 'pv-note-selection');
     this.selectionBar.hidden = true;
     this.orderActions = el(this.contentEl, 'div', 'pv-order-actions'); this.orderActions.hidden = true;
@@ -673,7 +664,11 @@ export class PropertiesView extends ItemView {
     this.body.setAttribute('role','group');
     this.body.setAttribute('aria-label', 'Properties, values and notes');
     this.body.setAttribute('aria-description','Use arrow keys to navigate. Enter opens a note. Space selects an editable note.');
-    this.contentEl.appendChild(this.summary);
+    const summary = el(this.contentEl, 'div', 'pv-summary');
+    summary.setAttribute('aria-live', 'polite');
+    this.summaryLabel = el(summary, 'span');
+    this.filterNoteList.addFooterToggle(summary);
+    this.summaryStatus = el(summary, 'span');
     this.render();
   }
 
@@ -1017,7 +1012,6 @@ export class PropertiesView extends ItemView {
         prefs.folders = normalizeFolders(draft.folders);
         if (!original || changedFilter) this.restoreProfileFilter(true);
         this.scopePanel.hidden = true;
-        this.scopeButton.setAttribute('aria-expanded','false');
         save();
       }
     },close);
@@ -1043,6 +1037,15 @@ export class PropertiesView extends ItemView {
       return false;
     })).size;
   }
+  private toggleScope(): void {
+    this.scopePanel.hidden = !this.scopePanel.hidden;
+    if (this.scopePanel.hidden) this.profilePicker.button.focus({preventScroll:true});
+    else {
+      this.renderScope();
+      if (!usesTouchLayout(this.contentEl)) this.scopePanel.querySelector('input')?.focus();
+    }
+  }
+
   private renderScope(): void {
     this.scopePanel.replaceChildren();
     const actions = el(this.scopePanel, 'div', 'pv-actions');
@@ -1056,6 +1059,7 @@ export class PropertiesView extends ItemView {
       this.render();
     });
     this.button(actions, 'None', 'Clear property selection', () => { this.viewPrefs.scope = []; void this.plugin.save(); this.render(); });
+    this.button(actions, 'Done', 'Close property selection', () => this.toggleScope());
     this.folderRow = el(this.scopePanel, 'div', 'pv-folder-row');
     this.renderFolders();
     const search = el(this.scopePanel, 'div', 'pv-search pv-picker-search');
@@ -1172,7 +1176,7 @@ export class PropertiesView extends ItemView {
     this.profileName.value = '';
     if (usesTouchLayout(this.contentEl) && this.contentEl.ownerDocument.activeElement === this.profileName) {
       this.profileName.blur();
-      this.scopeButton.focus({ preventScroll: true });
+      this.profilePicker.button.focus({ preventScroll: true });
     }
     void this.plugin.save(); this.plugin.refresh(); this.render();
   }
@@ -1272,7 +1276,7 @@ export class PropertiesView extends ItemView {
     this.selectedNotes = undefined;
     this.noteAnchor = undefined;
     this.render();
-    (this.inlineView ? this.searchToggle : this.scopeButton).focus({ preventScroll: true });
+    this.profilePicker.button.focus({ preventScroll: true });
   }
 
   private get folders(): string[] { return normalizeFolders(this.viewPrefs.folders); }
@@ -1319,7 +1323,7 @@ export class PropertiesView extends ItemView {
     }
     if (focusParent) {
       const buttons = Array.from(focusParent.querySelectorAll<HTMLButtonElement>('button'));
-      (buttons.find(button => button.getAttribute('aria-label') === focusLabel) ?? buttons[0] ?? this.scopeButton).focus({ preventScroll: true });
+      (buttons.find(button => button.getAttribute('aria-label') === focusLabel) ?? buttons[0] ?? this.profilePicker.button).focus({ preventScroll: true });
     }
   }
 
@@ -1367,8 +1371,6 @@ export class PropertiesView extends ItemView {
     const editLabel = this.activeView ? 'Edit view' : 'New view';
     this.editButton.title = editLabel;
     this.editButton.setAttribute('aria-label',editLabel);
-    this.scopeButton.disabled = false;
-    this.scopeButton.title = 'Choose properties to show';
     this.syncDateRefresh();
     const valuePaths = this.filterPaths();
     const index = this.activeIndex(valuePaths);
@@ -1486,20 +1488,19 @@ export class PropertiesView extends ItemView {
     this.expandToggle.disabled = this.visibleKeys.length === 0;
     setIcon(this.expandToggle, this.allExpanded ? 'chevrons-down-up' : 'chevrons-up-down');
     const displayedPaths = (this.filter || this.folders.length) && this.query ? searchPaths : valuePaths;
-    const n = displayedPaths?.size ?? 0;
-    const noteCount = `${n} matching ${n === 1 ? 'note' : 'notes'}`;
     this.filterEditor.sync(this.filter,this.savedFilter);
-    this.filterNoteList.update(this.filter ? displayedPaths : null, !!this.query && !!valuePaths?.size);
-    this.summary.textContent = `${visible} ${visible === 1 ? 'property' : 'properties'} · ${this.filter || this.folders.length ? noteCount : scope === null ? 'Entire vault' : 'Custom selection'}`;
+    this.summaryLabel.textContent = `${visible} ${visible === 1 ? 'property' : 'properties'} · ${displayedPaths ? '' : scope === null ? 'Entire vault' : 'Custom selection'}`;
+    this.filterNoteList.update(displayedPaths, !!this.query && !!valuePaths?.size);
+    this.summaryStatus.textContent = '';
     if (this.inlineView) {
       const pending = this.plugin.inline.pending, failures = this.plugin.inline.failures.size;
-      this.summary.textContent += ` · Inline properties${pending ? ` · Indexing ${pending} ${pending === 1 ? 'note' : 'notes'}…` : ''}${failures ? ` · ${failures} ${failures === 1 ? 'note' : 'notes'} could not be read` : ''}`;
+      this.summaryStatus.textContent = ` · Inline properties${pending ? ` · Indexing ${pending} ${pending === 1 ? 'note' : 'notes'}…` : ''}${failures ? ` · ${failures} ${failures === 1 ? 'note' : 'notes'} could not be read` : ''}`;
     }
     if (!visible) {
       const empty = el(this.body, 'div', 'pv-empty');
       const action = (label: string, run: () => void) => this.button(empty, label, label, run);
       const choose = () => {
-        if (this.scopePanel.hidden) this.scopeButton.click();
+        if (this.scopePanel.hidden) this.toggleScope();
         else this.scopePanel.querySelector<HTMLInputElement>('.pv-picker-search input')?.focus();
       };
       if (this.folders.length && !this.selectedFolderPaths()?.size) {

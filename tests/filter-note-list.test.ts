@@ -83,3 +83,17 @@ it('highlights only the open path when matching notes have identical names', () 
   list.toggle.click();
   expect(rows().filter(row => row.hasAttribute('aria-current')).map(row => row.dataset.path)).toEqual(['Work/Note 2.md']);
 });
+
+it('returns focus to the footer count after opening a matching note list from the footer', () => {
+  const footer = document.body.createDiv();
+  list.addFooterToggle(footer);
+  list.update(paths());
+  const count = footer.querySelector('button')!;
+  count.focus();
+  count.dispatchEvent(new KeyboardEvent('keydown', { key:'ArrowDown', bubbles:true }));
+  expect(document.activeElement).toBe(rows()[0]);
+  rows()[0].dispatchEvent(new KeyboardEvent('keydown', { key:'Escape', bubbles:true }));
+  expect(document.activeElement).toBe(count);
+  expect(list.toggle.getAttribute('aria-expanded')).toBe('false');
+  expect(count.getAttribute('aria-expanded')).toBe('false');
+});

@@ -96,7 +96,7 @@
 .pv-compact-search .pv-search-header { margin-top:0; }
 .pv-view.pv-compact-search .pv-search-header button.pv-search-done { display:flex; align-items:center; justify-content:center; min-height:44px; color:var(--text-accent); }
 .pv-view.pv-compact-search .pv-toolbar > :is(.pv-header,.pv-scope-panel),
-.pv-view.pv-compact-search > :is(.pv-filter-bar,.pv-filter-cleared,.pv-filter-notes,button.pv-summary) { display:none; }
+.pv-view.pv-compact-search > :is(.pv-filter-bar,.pv-filter-cleared,.pv-filter-notes,.pv-summary) { display:none; }
 .pv-compact-search .pv-tree .pv-empty { padding-block:10px; }
 .pv-search-header > .pv-search { flex:1; min-width:0; }
 .pv-profile-select { background-color:transparent; border:0; color:var(--text-normal); }
@@ -288,12 +288,13 @@
 .pv-view-options { flex:1 1 auto; overflow:auto; position:relative; overscroll-behavior:contain; min-height:44px; }
 .pv-view-group { padding:10px 10px 4px; color:var(--text-muted); font-size:var(--font-ui-smaller,11px); font-weight:var(--font-semibold,600); letter-spacing:.08em; text-transform:uppercase; }
 .pv-view-option + .pv-view-group, .pv-view-footer { margin-top:5px; border-top:1px solid var(--background-modifier-border); }
-.pv-view-menu .pv-view-option, .pv-view-footer button {
+.pv-view-menu .pv-view-option, .pv-view-menu .pv-view-choose, .pv-view-footer button {
   display:flex; align-items:center; justify-content:flex-start; gap:9px; height:auto; min-height:30px; padding:5px 10px;
   border:0; box-shadow:none; text-align:start; white-space:normal; overflow-wrap:anywhere; background:transparent;
   color:var(--text-normal); font-size:var(--font-ui-small,14px); border-radius:var(--radius-s,5px);
 }
-.pv-view-menu .pv-view-option { width:100%; }
+.pv-view-menu .pv-view-option, .pv-view-menu .pv-view-choose { width:100%; }
+.pv-view-menu .pv-view-choose { flex:none; border-top:1px solid var(--background-modifier-border); margin-top:4px; }
 .pv-view-menu svg { display:block; width:16px; height:16px; color:var(--text-muted); }
 .pv-view-menu .pv-view-option[aria-selected=true] { color:var(--text-accent); background:var(--background-modifier-active-hover, var(--background-modifier-hover)); font-weight:var(--font-semibold,600); }
 .pv-view-menu .pv-view-option[aria-selected=true] svg, .pv-view-footer button:first-child, .pv-view-footer button:first-child svg { color:var(--text-accent); }
@@ -446,8 +447,20 @@
 
 /* View editing and saved-view order share the sidebar's keyboard-aware height. */
 .pv-view.pv-configuring > :not(.pv-view-editor) { display:none; }
-.pv-view button.pv-summary { font-size:max(12px,calc(var(--pv-tree-size) - 3px)); display:block; width:100%; height:auto; text-align:start; white-space:normal; border-radius:0; background:transparent; box-shadow:none; color:var(--text-muted); }
-.pv-view button.pv-summary:hover, .pv-view button.pv-summary[aria-expanded=true] { background:var(--background-modifier-hover); color:var(--text-normal); }
+.pv-view .pv-summary { font-size:max(12px,calc(var(--pv-tree-size) - 3px)); overflow-wrap:anywhere; }
+.pv-summary > span:empty { display:none; }
+.pv-summary button.pv-summary-notes {
+  display:inline-flex; align-items:center; gap:4px; vertical-align:middle; height:auto; min-height:30px; margin-block:-6px;
+  padding:0 4px; background:transparent; border:0; box-shadow:none; font-size:inherit; color:var(--text-accent);
+}
+.pv-summary button.pv-summary-notes[hidden] { display:none; }
+.pv-summary-notes span:last-child:not(:first-child) { display:flex; }
+.pv-summary-notes svg { width:14px; height:14px; }
+.pv-summary button.pv-summary-notes:disabled { color:var(--text-muted); opacity:1; }
+.pv-summary button.pv-summary-notes:enabled:hover, .pv-summary button.pv-summary-notes[aria-expanded=true] { background:var(--background-modifier-hover); }
+.pv-summary button.pv-summary-notes:focus-visible { outline:2px solid var(--text-accent); outline-offset:-2px; }
+.is-mobile .pv-summary button.pv-summary-notes { min-height:44px; margin-block:-9px; }
+@media (pointer:coarse) { .pv-summary button.pv-summary-notes { min-height:44px; margin-block:-9px; } }
 .pv-view-editor { display:flex; flex:1; min-height:0; flex-direction:column; background:var(--background-secondary); font-size:var(--pv-tree-size); --pv-line:1px solid var(--background-modifier-border); }
 .pv-view-editor [hidden] { display:none; }
 .pv-edit-head, .pv-edit-foot, .pv-edit-row, .pv-edit-tools, .pv-edit-choice, .pv-edit-section > button, .pv-order-mode { display:flex; gap:8px; align-items:center; }

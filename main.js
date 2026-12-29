@@ -5771,10 +5771,11 @@ var InlineIndex = class {
 // src/view-picker.ts
 var import_obsidian22 = require("obsidian");
 var ViewPicker = class {
-  constructor(parent, change, showTooltips = () => true, edit) {
+  constructor(parent, change, showTooltips = () => true, edit, chooseProperties) {
     this.change = change;
     this.showTooltips = showTooltips;
     this.edit = edit;
+    this.chooseProperties = chooseProperties;
     this.choices = [];
     this.filtered = [];
     this.active = 0;
@@ -5903,6 +5904,15 @@ var ViewPicker = class {
       this.renderOptions();
       this.list.scrollTop = 0;
     });
+    if (this.chooseProperties) {
+      const choose = this.popup.createEl("button", { cls: "pv-view-choose", attr: { type: "button", "aria-label": "Choose properties to show" } });
+      (0, import_obsidian22.setIcon)(choose.createSpan(), "list-checks");
+      choose.createSpan({ text: "Choose properties to show" });
+      choose.addEventListener("click", () => {
+        this.close();
+        this.chooseProperties?.();
+      });
+    }
     if (this.edit) {
       const footer = this.popup.createDiv({ cls: "pv-view-footer" });
       for (const [name, icon2, create] of [["New view", "plus", true], ["Manage views", "settings-2", false]]) {
@@ -6029,25 +6039,35 @@ var FilterNoteList = class {
     this.toggle = bar.createEl("button", { cls: "pv-filter-toggle" });
     this.toggle.type = "button";
     bar.insertBefore(this.toggle, clear);
-    this.toggle.setAttribute("aria-controls", panel.id);
+    this.opener = this.toggle;
     this.count = this.toggle.createSpan();
     this.icon = this.toggle.createSpan({ cls: "pv-icon" });
     this.icon.setAttribute("aria-hidden", "true");
-    this.toggle.addEventListener("click", () => {
+    this.bindToggle(this.toggle);
+    panel.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") this.collapse(event);
+    });
+  }
+  addFooterToggle(parent) {
+    this.footer = parent.createEl("button", { cls: "pv-summary-notes", attr: { type: "button" } });
+    this.bindToggle(this.footer);
+  }
+  bindToggle(button2) {
+    button2.setAttribute("aria-controls", this.panel.id);
+    button2.addEventListener("click", () => {
+      this.opener = button2;
       this.open = !this.open;
       this.render();
     });
-    this.toggle.addEventListener("keydown", (event) => {
+    button2.addEventListener("keydown", (event) => {
       if (event.key === "ArrowDown" && this.paths.size) {
         event.preventDefault();
         event.stopPropagation();
+        this.opener = button2;
         this.open = true;
         this.render();
         this.buttons()[0]?.focus();
       } else if (event.key === "Escape" && this.open) this.collapse(event);
-    });
-    panel.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") this.collapse(event);
     });
   }
   reset() {
@@ -6060,6 +6080,7 @@ var FilterNoteList = class {
     this.render();
   }
   update(paths, preserveOpenWhenEmpty = false) {
+    if (this.footer) this.footer.hidden = paths === null;
     if (!paths?.size && !preserveOpenWhenEmpty) this.reset();
     this.paths = paths ?? /* @__PURE__ */ new Set();
     this.render();
@@ -6072,7 +6093,7 @@ var FilterNoteList = class {
     event.stopPropagation();
     this.open = false;
     this.render();
-    this.toggle.focus({ preventScroll: true });
+    this.opener.focus({ preventScroll: true });
   }
   openNote(path, event) {
     const file = this.app.vault.getFileByPath(path);
@@ -6095,16 +6116,30 @@ var FilterNoteList = class {
     this.toggle.title = this.open ? "Hide matching notes" : "Show matching notes";
     (0, import_obsidian23.setIcon)(this.icon, this.open ? "chevron-up" : "chevron-down");
     applyTooltips(this.toggle, this.showTooltips());
+    if (this.footer) {
+      this.footer.disabled = !n;
+      this.footer.setAttribute("aria-expanded", String(this.open && n > 0));
+      this.footer.replaceChildren();
+      if (!this.footer.hidden) {
+        const label = n + (n === 1 ? " matching note" : " matching notes");
+        this.footer.setAttribute("aria-label", (this.open && n ? "Hide " : "Show ") + label);
+        this.footer.createSpan({ text: label });
+        if (n) (0, import_obsidian23.setIcon)(this.footer.createSpan({ attr: { "aria-hidden": "true" } }), this.open ? "chevron-up" : "chevron-down");
+      }
+    }
     this.panel.hidden = !this.open || !n;
     this.panel.parentElement?.classList.toggle("pv-filter-notes-open", !this.panel.hidden);
     this.panel.replaceChildren();
     if (this.panel.hidden) {
-      if (hadFocus || active === this.toggle && !n) (n ? this.toggle : this.clear).focus({ preventScroll: true });
+      if (hadFocus || !n && (active === this.toggle || active === this.footer)) {
+        const fallback = this.clear.closest("[hidden]") ? this.panel.parentElement?.querySelector(".pv-filter-button") : this.clear;
+        (n ? this.opener : fallback)?.focus({ preventScroll: true });
+      }
       return;
     }
     const rows2 = noteRows(this.paths).slice(0, this.limit);
     const ul = this.panel.createEl("ul", { cls: "pv-filter-note-list" });
-    ul.setAttribute("aria-label", "Notes matching the value filter");
+    ul.setAttribute("aria-label", "Matching notes");
     const openPath = this.app.workspace.getActiveFile?.()?.path;
     for (const row of rows2) {
       const li = ul.createEl("li");
@@ -6822,22 +6857,12 @@ var PropertiesView = class extends import_obsidian24.ItemView {
     });
     const profileRow = el2(header, "div", "pv-profile-row");
     this.editButton = this.iconButton(profileRow, "Edit view", "panels-top-left", () => this.openPanel("edit"));
-    this.scopeButton = this.button(this.contentEl, "", "Choose properties to show", () => {
-      this.scopePanel.hidden = !this.scopePanel.hidden;
-      this.scopeButton.setAttribute("aria-expanded", String(!this.scopePanel.hidden));
-      if (!this.scopePanel.hidden) {
-        this.renderScope();
-        if (!usesTouchLayout(this.contentEl)) this.scopePanel.querySelector("input")?.focus();
-      }
-    });
-    this.scopeButton.setAttribute("aria-expanded", "false");
     this.profilePicker = new ViewPicker(profileRow, (value) => {
       const wasInline = this.inlineView;
       this.inlineView = (value === "inline" || value.startsWith("inline:")) && this.plugin.prefs.showInlineProperties;
       if (wasInline !== this.inlineView) {
         this.scopeQuery = "";
         this.scopePanel.hidden = true;
-        this.scopeButton.setAttribute("aria-expanded", "false");
       }
       const prefs = this.viewPrefs;
       if (value === "all" || value === "inline") {
@@ -6861,7 +6886,7 @@ var PropertiesView = class extends import_obsidian24.ItemView {
       void this.plugin.save();
       this.plugin.refresh();
       this.render();
-    }, () => this.plugin.prefs.showTooltips !== false, (create) => this.openPanel(create ? "create" : "manage"));
+    }, () => this.plugin.prefs.showTooltips !== false, (create) => this.openPanel(create ? "create" : "manage"), () => this.toggleScope());
     const actions = el2(header, "div", "pv-actions pv-nav-actions");
     this.sortButton = this.iconButton(actions, "Sort properties", "arrow-up-narrow-wide", () => this.openSortMenu());
     this.sortButton.setAttribute("aria-haspopup", "menu");
@@ -6904,9 +6929,6 @@ var PropertiesView = class extends import_obsidian24.ItemView {
     });
     const filterNotes = el2(this.contentEl, "div", "pv-filter-notes");
     this.filterNoteList = new FilterNoteList(this.app, actionsBar, filterNotes, clearFilter, this, VIEW, () => this.plugin.prefs.showTooltips !== false);
-    this.summary = this.scopeButton;
-    this.summary.classList.add("pv-summary");
-    this.summary.setAttribute("aria-live", "polite");
     this.selectionBar = el2(this.contentEl, "div", "pv-note-selection");
     this.selectionBar.hidden = true;
     this.orderActions = el2(this.contentEl, "div", "pv-order-actions");
@@ -6931,7 +6953,11 @@ var PropertiesView = class extends import_obsidian24.ItemView {
     this.body.setAttribute("role", "group");
     this.body.setAttribute("aria-label", "Properties, values and notes");
     this.body.setAttribute("aria-description", "Use arrow keys to navigate. Enter opens a note. Space selects an editable note.");
-    this.contentEl.appendChild(this.summary);
+    const summary = el2(this.contentEl, "div", "pv-summary");
+    summary.setAttribute("aria-live", "polite");
+    this.summaryLabel = el2(summary, "span");
+    this.filterNoteList.addFooterToggle(summary);
+    this.summaryStatus = el2(summary, "span");
     this.render();
   }
   async onClose() {
@@ -7361,7 +7387,6 @@ var PropertiesView = class extends import_obsidian24.ItemView {
         prefs.folders = normalizeFolders(draft.folders);
         if (!original || changedFilter) this.restoreProfileFilter(true);
         this.scopePanel.hidden = true;
-        this.scopeButton.setAttribute("aria-expanded", "false");
         save();
       }
     }, close);
@@ -7387,6 +7412,14 @@ var PropertiesView = class extends import_obsidian24.ItemView {
       return false;
     })).size;
   }
+  toggleScope() {
+    this.scopePanel.hidden = !this.scopePanel.hidden;
+    if (this.scopePanel.hidden) this.profilePicker.button.focus({ preventScroll: true });
+    else {
+      this.renderScope();
+      if (!usesTouchLayout(this.contentEl)) this.scopePanel.querySelector("input")?.focus();
+    }
+  }
   renderScope() {
     this.scopePanel.replaceChildren();
     const actions = el2(this.scopePanel, "div", "pv-actions");
@@ -7403,6 +7436,7 @@ var PropertiesView = class extends import_obsidian24.ItemView {
       void this.plugin.save();
       this.render();
     });
+    this.button(actions, "Done", "Close property selection", () => this.toggleScope());
     this.folderRow = el2(this.scopePanel, "div", "pv-folder-row");
     this.renderFolders();
     const search = el2(this.scopePanel, "div", "pv-search pv-picker-search");
@@ -7545,7 +7579,7 @@ var PropertiesView = class extends import_obsidian24.ItemView {
     this.profileName.value = "";
     if (usesTouchLayout(this.contentEl) && this.contentEl.ownerDocument.activeElement === this.profileName) {
       this.profileName.blur();
-      this.scopeButton.focus({ preventScroll: true });
+      this.profilePicker.button.focus({ preventScroll: true });
     }
     void this.plugin.save();
     this.plugin.refresh();
@@ -7644,7 +7678,7 @@ var PropertiesView = class extends import_obsidian24.ItemView {
     this.selectedNotes = void 0;
     this.noteAnchor = void 0;
     this.render();
-    (this.inlineView ? this.searchToggle : this.scopeButton).focus({ preventScroll: true });
+    this.profilePicker.button.focus({ preventScroll: true });
   }
   get folders() {
     return normalizeFolders(this.viewPrefs.folders);
@@ -7708,7 +7742,7 @@ var PropertiesView = class extends import_obsidian24.ItemView {
     }
     if (focusParent) {
       const buttons = Array.from(focusParent.querySelectorAll("button"));
-      (buttons.find((button2) => button2.getAttribute("aria-label") === focusLabel) ?? buttons[0] ?? this.scopeButton).focus({ preventScroll: true });
+      (buttons.find((button2) => button2.getAttribute("aria-label") === focusLabel) ?? buttons[0] ?? this.profilePicker.button).focus({ preventScroll: true });
     }
   }
   filterPaths() {
@@ -7759,8 +7793,6 @@ var PropertiesView = class extends import_obsidian24.ItemView {
     const editLabel = this.activeView ? "Edit view" : "New view";
     this.editButton.title = editLabel;
     this.editButton.setAttribute("aria-label", editLabel);
-    this.scopeButton.disabled = false;
-    this.scopeButton.title = "Choose properties to show";
     this.syncDateRefresh();
     const valuePaths = this.filterPaths();
     const index = this.activeIndex(valuePaths);
@@ -7839,11 +7871,11 @@ var PropertiesView = class extends import_obsidian24.ItemView {
             if (showNotes) this.renderNotes(valueGroup, property, value, id, keyMatches || this.matches(value.label, "value"));
             applyTooltips(valueGroup, this.plugin.prefs.showTooltips !== false);
           };
-          const noteCount2 = showNotes ? Math.min(this.searchMatchingPaths(property, value).size, this.limits.get(`notes:${id}`) ?? 100) : 0;
+          const noteCount = showNotes ? Math.min(this.searchMatchingPaths(property, value).size, this.limits.get(`notes:${id}`) ?? 100) : 0;
           if (this.query) {
             const immediate = immediateRows > 0;
-            immediateRows -= 1 + noteCount2;
-            this.searchTree.add(valueGroup, (1 + noteCount2) * rowHeight, renderValue, eagerProperty || immediate);
+            immediateRows -= 1 + noteCount;
+            this.searchTree.add(valueGroup, (1 + noteCount) * rowHeight, renderValue, eagerProperty || immediate);
           } else renderValue();
         }
         if (values.length > limit) {
@@ -7876,20 +7908,19 @@ var PropertiesView = class extends import_obsidian24.ItemView {
     this.expandToggle.disabled = this.visibleKeys.length === 0;
     (0, import_obsidian24.setIcon)(this.expandToggle, this.allExpanded ? "chevrons-down-up" : "chevrons-up-down");
     const displayedPaths = (this.filter || this.folders.length) && this.query ? searchPaths : valuePaths;
-    const n = displayedPaths?.size ?? 0;
-    const noteCount = `${n} matching ${n === 1 ? "note" : "notes"}`;
     this.filterEditor.sync(this.filter, this.savedFilter);
-    this.filterNoteList.update(this.filter ? displayedPaths : null, !!this.query && !!valuePaths?.size);
-    this.summary.textContent = `${visible} ${visible === 1 ? "property" : "properties"} \xB7 ${this.filter || this.folders.length ? noteCount : scope === null ? "Entire vault" : "Custom selection"}`;
+    this.summaryLabel.textContent = `${visible} ${visible === 1 ? "property" : "properties"} \xB7 ${displayedPaths ? "" : scope === null ? "Entire vault" : "Custom selection"}`;
+    this.filterNoteList.update(displayedPaths, !!this.query && !!valuePaths?.size);
+    this.summaryStatus.textContent = "";
     if (this.inlineView) {
       const pending = this.plugin.inline.pending, failures = this.plugin.inline.failures.size;
-      this.summary.textContent += ` \xB7 Inline properties${pending ? ` \xB7 Indexing ${pending} ${pending === 1 ? "note" : "notes"}\u2026` : ""}${failures ? ` \xB7 ${failures} ${failures === 1 ? "note" : "notes"} could not be read` : ""}`;
+      this.summaryStatus.textContent = ` \xB7 Inline properties${pending ? ` \xB7 Indexing ${pending} ${pending === 1 ? "note" : "notes"}\u2026` : ""}${failures ? ` \xB7 ${failures} ${failures === 1 ? "note" : "notes"} could not be read` : ""}`;
     }
     if (!visible) {
       const empty = el2(this.body, "div", "pv-empty");
       const action = (label, run) => this.button(empty, label, label, run);
       const choose = () => {
-        if (this.scopePanel.hidden) this.scopeButton.click();
+        if (this.scopePanel.hidden) this.toggleScope();
         else this.scopePanel.querySelector(".pv-picker-search input")?.focus();
       };
       if (this.folders.length && !this.selectedFolderPaths()?.size) {

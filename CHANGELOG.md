@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+
+- Select the matching-note count in the sidebar footer to show or hide matching notes on desktop and mobile. The property count is informational. Find **Choose properties to show** in the view picker.
+
 ### Fixed
 
 - Use an in-panel search field with Obsidian’s Native interface so the sidebar can respond to typing directly.

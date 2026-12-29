@@ -20,7 +20,7 @@ export class ViewPicker {
   private typed = '';
   private typedAt = 0;
 
-  constructor(parent: HTMLElement, private change: (value: string) => void, private showTooltips: () => boolean = () => true, private edit?: (create: boolean) => void) {
+  constructor(parent: HTMLElement, private change: (value: string) => void, private showTooltips: () => boolean = () => true, private edit?: (create: boolean) => void, private chooseProperties?: () => void) {
     this.button = parent.createEl('button', { cls: 'pv-profile-select', attr: { type: 'button', 'aria-label': 'Property view', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' } });
     this.label = this.button.createSpan({ cls: 'pv-profile-label' });
     setIcon(this.button.createSpan({ cls: 'pv-profile-chevron' }), 'chevron-down');
@@ -67,6 +67,12 @@ export class ViewPicker {
       this.renderOptions();
       this.list.scrollTop = 0;
     });
+    if (this.chooseProperties) {
+      const choose = this.popup.createEl('button', {cls:'pv-view-choose', attr:{type:'button','aria-label':'Choose properties to show'}});
+      setIcon(choose.createSpan(), 'list-checks');
+      choose.createSpan({text:'Choose properties to show'});
+      choose.addEventListener('click', () => { this.close(); this.chooseProperties?.(); });
+    }
     if (this.edit) {
       const footer = this.popup.createDiv({cls:'pv-view-footer'});
       for (const [name, icon, create] of [['New view','plus',true], ['Manage views','settings-2',false]] as const) {

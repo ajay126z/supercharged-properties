@@ -276,6 +276,8 @@ Filter edits are temporary in each tab until you [save filters with a view](#sav
 
 Counts are distinct note paths, not property assignments or list items. For one note with `author: AJ`, `rating: 4`, and `topic: design`, filtering `author = AJ` shows **1 note** in the bar and **2 properties · 1 matching note** in the summary. The two properties are rating and topic.
 
+The property count in the sidebar footer is informational. Click or tap **matching notes** to show or hide the list, even when the filter controls are collapsed or you have only a folder filter. The footer and filter bar control the same list. When no notes match, the count is disabled.
+
 The expandable note list sorts by note name, with numeric ordering (Note 2 before Note 10) and full path as a tie-breaker. Folder labels and full-path tooltips (when Show tooltips is enabled) distinguish duplicate names. It initially shows up to 200 notes; **Show more** loads the next batch. The count includes all matching notes, even before all rows are loaded.
 
 When a Value filter is active, the matching-note dropdown and its count also follow the tree search (property names, values, or note names/paths). This works whether you search before or after applying the Value filter. Clearing the search restores the full Value filter note list; collapsing branches does not change the list. Search also narrows **Delete property…**, **Add properties to N notes…**, and **Remove properties from N notes…** to the matching row notes. Other row edit previews continue to use the full Folder/Value-filtered subset.
@@ -296,7 +298,7 @@ Changing or clearing a filter clears note selection. Live updates remove selecte
 
 ## Choose properties
 
-Select the count summary at the bottom of the sidebar to open **Choose properties to show**. This quick picker updates the tree immediately. To preview changes before applying them, use the icon beside the view name instead.
+Select the view name at the top of the sidebar, then **Choose properties to show**. Choose **Done** when finished. This quick picker updates the tree immediately. To preview changes before applying them, use the icon beside the view name instead.
 
 1. Check the properties you want to include.
 2. Uncheck those you do not want in this view.
@@ -376,7 +378,7 @@ Tap the name field to open the keyboard. Scroll through the draft while the acti
 
 ### Change or remove a view
 
-Use **Edit view** to rename or update the selected view. For immediate property selection, open the count summary at the bottom of the tree. This quick picker also retains **Save new**, **Update**, **Rename**, and **Delete**. **Delete** removes the active saved view immediately and keeps the selection as a custom selection. Your notes stay unchanged.
+Use **Edit view** to rename or update the selected view. For immediate property selection, select the view name and choose **Choose properties to show**. This quick picker also retains **Save new**, **Update**, **Rename**, and **Delete**. **Delete** removes the active saved view immediately and keeps the selection as a custom selection. Your notes stay unchanged.
 
 The sidebar header shows your current view alongside the sort, expand or collapse, filter, and search controls. In narrow panes, the controls can wrap onto another line. Open the view picker to see full names and property counts. The accent stripe marks the open note in the tree and matching notes list. Checkboxes still indicate which notes you selected for editing.
 

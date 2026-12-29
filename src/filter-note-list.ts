@@ -17,6 +17,8 @@ export function noteRows(paths: ReadonlySet<string>, descending = false): NoteRo
 /** Read-only disclosure for the current filter. It never participates in tree selection. */
 export class FilterNoteList {
   readonly toggle: HTMLButtonElement;
+  private footer?: HTMLButtonElement;
+  private opener: HTMLButtonElement;
   private count: HTMLElement;
   private icon: HTMLElement;
   private paths: ReadonlySet<string> = new Set();
@@ -30,22 +32,34 @@ export class FilterNoteList {
     this.toggle = bar.createEl('button', { cls: 'pv-filter-toggle' });
     this.toggle.type = 'button';
     bar.insertBefore(this.toggle, clear);
-    this.toggle.setAttribute('aria-controls', panel.id);
+    this.opener = this.toggle;
     this.count = this.toggle.createSpan();
     this.icon = this.toggle.createSpan({ cls: 'pv-icon' });
     this.icon.setAttribute('aria-hidden', 'true');
-    this.toggle.addEventListener('click', () => {
+    this.bindToggle(this.toggle);
+    panel.addEventListener('keydown', event => {
+      if (event.key === 'Escape') this.collapse(event);
+    });
+  }
+
+  addFooterToggle(parent: HTMLElement): void {
+    this.footer = parent.createEl('button', {cls:'pv-summary-notes', attr:{type:'button'}});
+    this.bindToggle(this.footer);
+  }
+
+  private bindToggle(button: HTMLButtonElement): void {
+    button.setAttribute('aria-controls', this.panel.id);
+    button.addEventListener('click', () => {
+      this.opener = button;
       this.open = !this.open;
       this.render();
     });
-    this.toggle.addEventListener('keydown', event => {
+    button.addEventListener('keydown', event => {
       if (event.key === 'ArrowDown' && this.paths.size) {
         event.preventDefault(); event.stopPropagation();
+        this.opener = button;
         this.open = true; this.render(); this.buttons()[0]?.focus();
       } else if (event.key === 'Escape' && this.open) this.collapse(event);
-    });
-    panel.addEventListener('keydown', event => {
-      if (event.key === 'Escape') this.collapse(event);
     });
   }
 
@@ -57,6 +71,7 @@ export class FilterNoteList {
   }
 
   update(paths: ReadonlySet<string> | null, preserveOpenWhenEmpty = false): void {
+    if (this.footer) this.footer.hidden = paths === null;
     if (!paths?.size && !preserveOpenWhenEmpty) this.reset();
     this.paths = paths ?? new Set();
     this.render();
@@ -66,7 +81,7 @@ export class FilterNoteList {
 
   private collapse(event: KeyboardEvent): void {
     event.preventDefault(); event.stopPropagation();
-    this.open = false; this.render(); this.toggle.focus({ preventScroll: true });
+    this.open = false; this.render(); this.opener.focus({ preventScroll: true });
   }
 
   private openNote(path: string, event: MouseEvent | KeyboardEvent): void {
@@ -92,17 +107,31 @@ export class FilterNoteList {
     this.toggle.title = this.open ? 'Hide matching notes' : 'Show matching notes';
     setIcon(this.icon, this.open ? 'chevron-up' : 'chevron-down');
     applyTooltips(this.toggle, this.showTooltips());
+    if (this.footer) {
+      this.footer.disabled = !n;
+      this.footer.setAttribute('aria-expanded', String(this.open && n > 0));
+      this.footer.replaceChildren();
+      if (!this.footer.hidden) {
+        const label = n + (n === 1 ? ' matching note' : ' matching notes');
+        this.footer.setAttribute('aria-label', (this.open && n ? 'Hide ' : 'Show ') + label);
+        this.footer.createSpan({text:label});
+        if (n) setIcon(this.footer.createSpan({attr:{'aria-hidden':'true'}}), this.open ? 'chevron-up' : 'chevron-down');
+      }
+    }
     this.panel.hidden = !this.open || !n;
     this.panel.parentElement?.classList.toggle('pv-filter-notes-open', !this.panel.hidden);
     this.panel.replaceChildren();
     if (this.panel.hidden) {
-      if (hadFocus || (active === this.toggle && !n)) (n ? this.toggle : this.clear).focus({ preventScroll: true });
+      if (hadFocus || (!n && (active === this.toggle || active === this.footer))) {
+        const fallback = this.clear.closest('[hidden]') ? this.panel.parentElement?.querySelector<HTMLElement>('.pv-filter-button') : this.clear;
+        (n ? this.opener : fallback)?.focus({ preventScroll: true });
+      }
       return;
     }
     // Sorting and DOM creation are skipped entirely while collapsed.
     const rows = noteRows(this.paths).slice(0, this.limit);
     const ul = this.panel.createEl('ul', { cls: 'pv-filter-note-list' });
-    ul.setAttribute('aria-label', 'Notes matching the value filter');
+    ul.setAttribute('aria-label', 'Matching notes');
     const openPath = this.app.workspace.getActiveFile?.()?.path;
     for (const row of rows) {
       const li = ul.createEl('li');
