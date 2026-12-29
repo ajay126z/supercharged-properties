@@ -9,6 +9,16 @@ Run this checklist against a build candidate before publishing. Automated checks
 - [ ] Include at least one large note set (a few thousand notes) when checking performance.
 - [ ] Confirm the build was produced from the release source and `main.js` is current.
 
+## 1.10.0 desktop and mobile checks
+
+- [ ] Upgrade a vault with saved YAML and Inline views, hidden fields and folder exclusions. Verify existing preferences, filters and view order after restart.
+- [ ] Search for the last view in a long list. On mobile, verify that the keyboard and navigation controls leave both picker actions reachable.
+- [ ] Cancel a duplicate draft, then create a copy and reorder it. Check that the original and the other source stay unchanged.
+- [ ] Change a saved relative filter, inspect its date range and reset it. Check that search and folders stay in place.
+- [ ] Navigate the tree by keyboard, check the active note highlight and test mobile selection with long paths.
+- [ ] Preview a batch with skipped notes, inspect the result and undo it. Verify that an old notification cannot undo a more recent edit.
+- [ ] Search settings, cancel and apply picker changes, then toggle sidebar and File explorer counts independently.
+
 ## Automated checks
 
 - [ ] `npm run lint` passes with zero warnings.

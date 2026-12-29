@@ -6,33 +6,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
-### Fixed
-
-- The mobile profile picker opens beneath the sidebar header and keeps its actions clear of the bottom navigation controls.
+## [1.10.0] - 2026-12-28
 
 ### Added
 
-- Find settings in five searchable groups on desktop and mobile. Choose folders and hidden properties with searchable lists, and preview sidebar and File explorer counts independently.
-- Navigate the property tree with arrow keys, Home and End. Press Space to select editable notes. Keyboard focus follows the full row and continues into newly loaded results.
-- Larger mobile selection and filter targets, wrapping names and paths, and theme-aware focus and selection styles.
-
-- Identify saved and temporary filters and reset only the filters for the current view. Desktop shows the saved conditions and mobile offers a compact review sheet.
-- Check the calendar dates behind relative filters below the rule on desktop and in the date editor on mobile.
-
-- Create, edit and duplicate YAML and Inline views in a draft with live counts, folder suggestions, saved filters and per-view property ordering. Cancel discards the draft.
-- Reorder saved views within each source using drag handles or arrow buttons in **Manage views**. Built-in views stay first.
-- Open quick property selection from the sidebar summary. The icon beside a saved view now opens **Edit view**.
-
-- Review affected notes in **Changes** and **Skipped**, with before/after values, scope warnings and a confirmation count. Mobile editing uses a bottom sheet that keeps confirmation controls above the keyboard.
-- Undo a completed edit from its notification and inspect skipped notes or failures through **View details**. An older notification cannot undo a newer batch.
-
-- Search saved views by name across YAML and Inline groups, with a desktop dropdown and a mobile bottom sheet.
-- See matching text and the current search mode in the tree. Empty results offer actions to clear search, adjust filters or review the selected folders.
+- Search YAML and Inline views by name. Duplicate a view, preview changes in a draft and reorder saved views within each source using drag handles or arrows.
+- See whether filters are saved or temporary. Restore saved conditions and match mode without clearing the current search or folders. Check the calendar dates covered by a relative filter.
+- Review proposed edits and skipped notes separately. Use **Undo** from the result notification and **View details** for skipped notes and failures. An older notification cannot undo a newer batch.
+- Navigate the tree with arrow keys, Home and End. Press Enter to open notes or Space to select editable notes.
 
 ### Changed
 
-- Grouped property and value menu actions, added note counts to bulk actions, and separated deletion from other edits.
-- Combined the view picker and toolbar, emphasized property names, and enlarged mobile touch targets. The sidebar highlights the open note and shows matching note counts in the footer.
+- The sidebar groups view and toolbar controls, highlights the open note and search matches, and offers recovery actions for empty results. Mobile controls have larger targets and long names wrap.
+- The footer count opens quick property selection. The icon beside a saved view opens **Edit view**. **Manage views** controls view order.
+- Property and value menus group related actions and show affected note counts. Edit previews show scope warnings and confirmation counts.
+- Settings now have five searchable groups, folder and property pickers, and independent examples for sidebar and File explorer counts.
+
+### Fixed
+
+- The mobile profile picker opens below the sidebar header and keeps its actions clear of the bottom navigation controls.
 
 ## [1.9.1] - 2026-12-26
 
@@ -334,7 +326,8 @@ Initial public release.
 
 - Released under the MIT License. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
 
-[Unreleased]: https://github.com/ajay126z/supercharged-properties/compare/1.9.1...HEAD
+[Unreleased]: https://github.com/ajay126z/supercharged-properties/compare/1.10.0...HEAD
+[1.10.0]: https://github.com/ajay126z/supercharged-properties/releases/tag/1.10.0
 [1.9.1]: https://github.com/ajay126z/supercharged-properties/releases/tag/1.9.1
 [1.9.0]: https://github.com/ajay126z/supercharged-properties/releases/tag/1.9.0
 [1.8.1]: https://github.com/ajay126z/supercharged-properties/releases/tag/1.8.1

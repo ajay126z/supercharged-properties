@@ -2,7 +2,7 @@
 
 ## For users
 
-These guides cover **1.9.1** on desktop and mobile. Start with the user guide to explore properties, then choose an editing guide for previews, conflict handling, and undo.
+These guides cover **1.10.0** on desktop and mobile. Start with the user guide to explore properties, then choose an editing guide for previews, conflict handling, and undo.
 
 | Guide | Covers |
 | --- | --- |
@@ -12,7 +12,7 @@ These guides cover **1.9.1** on desktop and mobile. Start with the user guide to
 | [Bulk value editing](BULK-EDITING.md) | Rename, delete, merge, wikilink conversion, text-only splitting, eligibility, preview, confirmation, conflicts, and one-step undo. |
 | [Property-name renaming](PROPERTY-RENAMING.md) | Key renaming and deletion, case corrections, collision handling, preserved values, preference updates, and shared undo. |
 
-In **1.9.1**, [open restored filters from the numbered funnel](USER-GUIDE.md#combine-conditions) and choose relative dates directly with **is on**. [See all changes](releases/1.9.1.md).
+New in **1.10.0** — [duplicate and reorder views](USER-GUIDE.md#edit-duplicate-and-arrange-views), [restore saved filters](USER-GUIDE.md#check-and-reset-filters), [review edits and undo](USER-GUIDE.md#review-changes-and-undo), and [search settings](USER-GUIDE.md#settings-and-commands). [See all changes](releases/1.10.0.md).
 
 ### Common tasks
 
@@ -52,6 +52,7 @@ In **1.9.1**, [open restored filters from the numbered funnel](USER-GUIDE.md#com
 
 ## Release notes
 
+- [1.10.0 — A redesigned experience for desktop and mobile](releases/1.10.0.md)
 - [1.9.1 — Compact filters and quicker date selection](releases/1.9.1.md)
 - [1.9.0 — Save filters with views](releases/1.9.0.md)
 - [1.8.1 — A simpler sidebar filter panel](releases/1.8.1.md)
