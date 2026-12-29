@@ -2,7 +2,7 @@
 
 ## For users
 
-These guides cover **1.10.1** on desktop and mobile. Start with the user guide to explore properties, then choose an editing guide for previews, conflict handling, and undo.
+These guides cover **1.10.2** on desktop and mobile. Start with the user guide to explore properties, then choose an editing guide for previews, conflict handling, and undo.
 
 | Guide | Covers |
 | --- | --- |
@@ -12,7 +12,7 @@ These guides cover **1.10.1** on desktop and mobile. Start with the user guide t
 | [Bulk value editing](BULK-EDITING.md) | Rename, delete, merge, wikilink conversion, text-only splitting, eligibility, preview, confirmation, conflicts, and one-step undo. |
 | [Property-name renaming](PROPERTY-RENAMING.md) | Key renaming and deletion, case corrections, collision handling, preserved values, preference updates, and shared undo. |
 
-[Version 1.10.1](releases/1.10.1.md) is a maintenance update for settings and sidebar styling. Existing views, filters and preferences carry over.
+[Version 1.10.2](releases/1.10.2.md) keeps [mobile search results](USER-GUIDE.md#search-the-tree) visible while typing. Select **matching notes** in the sidebar footer to see the list. Find [Choose properties to show](USER-GUIDE.md#choose-properties) in the view picker.
 
 New in **1.10.0** — [duplicate and reorder views](USER-GUIDE.md#edit-duplicate-and-arrange-views), [restore saved filters](USER-GUIDE.md#check-and-reset-filters), [review edits and undo](USER-GUIDE.md#review-changes-and-undo), and [search settings](USER-GUIDE.md#settings-and-commands). [See all changes](releases/1.10.0.md).
 
@@ -54,6 +54,7 @@ New in **1.10.0** — [duplicate and reorder views](USER-GUIDE.md#edit-duplicate
 
 ## Release notes
 
+- [1.10.2 — Live mobile search and matching notes in the sidebar](releases/1.10.2.md)
 - [1.10.1 — Settings and sidebar maintenance](releases/1.10.1.md)
 - [1.10.0 — A redesigned experience for desktop and mobile](releases/1.10.0.md)
 - [1.9.1 — Compact filters and quicker date selection](releases/1.9.1.md)

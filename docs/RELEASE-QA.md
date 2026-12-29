@@ -9,6 +9,14 @@ Run this checklist against a build candidate before publishing. Automated checks
 - [ ] Include at least one large note set (a few thousand notes) when checking performance.
 - [ ] Confirm the build was produced from the release source and `main.js` is current.
 
+## 1.10.2 regression checks
+
+- [ ] On a phone, repeat a sidebar search with Native interface enabled and disabled where supported. Confirm matches update before dismissing the keyboard, including after scrolling down a large tree.
+- [ ] With a short keyboard viewport, tap a result to open the note. Repeat and tap **Done** to keep the query. In Native interface, check that **×** clears the query and keeps input focus.
+- [ ] On desktop and mobile, check YAML and Inline views with a folder filter alone and with a collapsed value filter. Select **matching notes** to toggle the list. Check that the property count does nothing and zero matches disable the button.
+- [ ] Open the list from the footer with ArrowDown. Press Escape to return focus to the count. Verify the filter bar controls the same list.
+- [ ] Open **Choose properties to show** from the view picker and close it with **Done**. Check that the icon beside a saved view still opens **Edit view**.
+
 ## 1.10.1 regression checks
 
 - [ ] Change a toggle and the sort order. Clear the list delimiter, leave the field and confirm the last valid character returns. Reopen settings to check persistence.

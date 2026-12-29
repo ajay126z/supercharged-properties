@@ -6,13 +6,15 @@ Your vault already knows which books you’re reading, which projects are active
 
 Go from “show me everything marked `active`” to the notes, authors, and topics behind that value. When it’s time to make changes, review exactly which notes will change before confirming. If you need to reverse the batch, choose **Undo** directly from the result notification. **View details** explains skipped notes and failures.
 
-[Get started](#get-started) · [User guide](docs/USER-GUIDE.md) · [Latest release](https://github.com/ajay126z/supercharged-properties/releases/latest) · [What’s new in 1.10.1](docs/releases/1.10.1.md)
+[Get started](#get-started) · [User guide](docs/USER-GUIDE.md) · [Latest release](https://github.com/ajay126z/supercharged-properties/releases/latest) · [What’s new in 1.10.2](docs/releases/1.10.2.md)
 
 ## Find notes without remembering filenames
 
 Switch views and search, sort, expand, or filter from the sidebar header. Select the view name to search saved views. On mobile, the list opens below the header and scrolls independently so **New view** and **Manage views** stay within reach. Search the tree to highlight matches in property names, values, filenames, and folder paths. **Clear search** keeps your view and filters. The open note is highlighted wherever it appears in the tree.
 
 Start with what you know about a note - its status, author, rating, or topic. Expand a property to see its values, then open the notes that use them. Search property names, values, note names, or paths to find what you need. The sidebar remembers your last search mode in this vault after a restart.
+
+**Search on mobile.** See matches as you type, even with the keyboard open. When space is tight, tap a result to open it or choose **Done** to bring back the sidebar controls and keep your query.
 
 **Browse with the keyboard.** Use the arrow keys to move through the tree, Enter to open a note and Space to select an editable note. On mobile, tap anywhere in the checkbox area to toggle selection. [Keyboard and mobile controls](docs/USER-GUIDE.md#keyboard-and-mobile-use).
 

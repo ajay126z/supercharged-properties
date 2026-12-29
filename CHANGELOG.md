@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.10.2] - 2026-12-29
+
 ### Changed
 
 - Select the matching-note count in the sidebar footer to show or hide matching notes on desktop and mobile. The property count is informational. Find **Choose properties to show** in the view picker.
@@ -343,7 +345,8 @@ Initial public release.
 
 - Released under the MIT License. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
 
-[Unreleased]: https://github.com/ajay126z/supercharged-properties/compare/1.10.1...HEAD
+[Unreleased]: https://github.com/ajay126z/supercharged-properties/compare/1.10.2...HEAD
+[1.10.2]: https://github.com/ajay126z/supercharged-properties/releases/tag/1.10.2
 [1.10.1]: https://github.com/ajay126z/supercharged-properties/releases/tag/1.10.1
 [1.10.0]: https://github.com/ajay126z/supercharged-properties/releases/tag/1.10.0
 [1.9.1]: https://github.com/ajay126z/supercharged-properties/releases/tag/1.9.1

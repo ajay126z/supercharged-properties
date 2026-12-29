@@ -4,7 +4,7 @@ Supercharged Properties displays your vault's YAML frontmatter as a tree of **pr
 
 Browsing, searching, sorting, and saving views do not modify notes. YAML edits write frontmatter; inline edits write note-body fields. Both require preview and confirmation.
 
-This guide covers [**1.10.1**](releases/1.10.1.md) on desktop and mobile. See the [1.10.0 release notes](releases/1.10.0.md) for the redesigned sidebar, view editor, filter controls, edit previews and settings. The shared YAML undo command is **Undo last property edit**. Inline-field edits use **Undo last inline property edit**.
+This guide covers [**1.10.2**](releases/1.10.2.md) on desktop and mobile. See the [1.10.0 release notes](releases/1.10.0.md) for the redesigned sidebar, view editor, filter controls, edit previews and settings. The shared YAML undo command is **Undo last property edit**. Inline-field edits use **Undo last inline property edit**.
 
 ## Review changes and undo
 
@@ -220,7 +220,7 @@ Each row groups a property icon and name, a comparison menu, and a highlighted v
 3. Choose **+ Add filter** for another row. The previous property is preselected so you can pick another value immediately. To filter a different property, select its name first. Both pickers search the full index for this source, including values outside the current results.
 4. Select the filter count or the funnel to collapse the rows. The filter stays active.
 
-When you switch views or reopen a profile, the filter panel stays hidden on desktop and mobile. The funnel badge shows the number of active conditions. Select the funnel to see the conditions and matching-note count. Select it again to hide the panel and matching-note list. The summary at the bottom still shows how many notes match.
+When you switch views or reopen a profile, the filter panel stays hidden on desktop and mobile. The funnel badge shows the number of active conditions. Select the funnel to see the conditions and matching-note count. Select it again to hide the panel and matching-note list. Select **matching notes** at the bottom to reopen just the list.
 
 | Operator | Matching notes |
 | --- | --- |
@@ -286,9 +286,9 @@ Click or tap a name to open that note in the current editor. Ctrl/Cmd-click open
 
 With focus on the count, Enter/Space toggles the list and ArrowDown opens it and focuses its first note. Inside the list, Up/Down and Home/End move between loaded notes, Enter opens a note, and Escape collapses the list and returns focus to the count. Tab also reaches the note buttons and **Show more**.
 
-The list keeps its scroll position and focused path when results update. If the focused note disappears, focus moves to a nearby row; when no notes remain, the list collapses and focus moves to Clear. Applying another filter or clearing the current filter resets the list. If the underlying Value filter becomes empty and later matches notes again, it stays collapsed. A search that temporarily yields no results keeps the disclosure state, so an open list returns when matching search results return. Each tab has independent disclosure state, which is not saved.
+The list keeps its scroll position and focused path when results update. If the focused note disappears, focus moves to a nearby row; when no notes remain, the list collapses and focus moves to **Clear** or the filter button if the panel is hidden. Applying another filter or clearing the current filter resets the list. If the underlying Value filter becomes empty and later matches notes again, it stays collapsed. A search that temporarily yields no results keeps the disclosure state, so an open list returns when matching search results return. Each tab has independent disclosure state, which is not saved.
 
-On mobile, note rows have larger touch targets. The list scrolls within a limited part of the pane, leaving space for the property tree even when the keyboard reduces the available height.
+On mobile, note rows have larger touch targets. The list scrolls separately from the property tree. If the keyboard leaves too little space, tap **Done** in the search row to see the list and footer again.
 
 Results follow the live index: notes enter or leave the group as metadata changes. If no notes satisfy the conditions, the filter remains visible with **0 notes** and **No notes match this filter.** Choose Clear or restore the value. When notes match but their other properties are hidden or excluded by search/selection, the tree instead says **No matching properties. Adjust your search or selection.**
 
