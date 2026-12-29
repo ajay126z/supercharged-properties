@@ -4,7 +4,7 @@ Supercharged Properties displays your vault's YAML frontmatter as a tree of **pr
 
 Browsing, searching, sorting, and saving views do not modify notes. YAML edits write frontmatter; inline edits write note-body fields. Both require preview and confirmation.
 
-This guide covers **1.10.0** on desktop and mobile. See the [release notes](releases/1.10.0.md) for the redesigned sidebar, view editor, filter controls, edit previews and settings. The shared YAML undo command is **Undo last property edit**. Inline-field edits use **Undo last inline property edit**.
+This guide covers [**1.10.1**](releases/1.10.1.md) on desktop and mobile. See the [1.10.0 release notes](releases/1.10.0.md) for the redesigned sidebar, view editor, filter controls, edit previews and settings. The shared YAML undo command is **Undo last property edit**. Inline-field edits use **Undo last inline property edit**.
 
 ## Review changes and undo
 

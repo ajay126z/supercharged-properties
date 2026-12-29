@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.10.1] - 2026-12-28
+
+### Fixed
+
+- Corrected callback return values for settings toggles, sorting and the list delimiter.
+- Replaced `:has()` selectors with explicit layout and selection states for the tree, filters, edit previews and mobile settings.
+- Kept theme fallback colors for the active note, keyboard focus and settings selections without duplicate background declarations.
+
 ## [1.10.0] - 2026-12-28
 
 ### Added
@@ -326,7 +334,8 @@ Initial public release.
 
 - Released under the MIT License. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
 
-[Unreleased]: https://github.com/ajay126z/supercharged-properties/compare/1.10.0...HEAD
+[Unreleased]: https://github.com/ajay126z/supercharged-properties/compare/1.10.1...HEAD
+[1.10.1]: https://github.com/ajay126z/supercharged-properties/releases/tag/1.10.1
 [1.10.0]: https://github.com/ajay126z/supercharged-properties/releases/tag/1.10.0
 [1.9.1]: https://github.com/ajay126z/supercharged-properties/releases/tag/1.9.1
 [1.9.0]: https://github.com/ajay126z/supercharged-properties/releases/tag/1.9.0

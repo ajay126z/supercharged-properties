@@ -9,6 +9,12 @@ Run this checklist against a build candidate before publishing. Automated checks
 - [ ] Include at least one large note set (a few thousand notes) when checking performance.
 - [ ] Confirm the build was produced from the release source and `main.js` is current.
 
+## 1.10.1 regression checks
+
+- [ ] Change a toggle and the sort order. Clear the list delimiter, leave the field and confirm the last valid character returns. Reopen settings to check persistence.
+- [ ] Move keyboard focus between properties, values and notes. Confirm that only the focused row has a focus ring and that the active note and selected notes remain distinguishable.
+- [ ] On a narrow mobile sidebar, check the Any/All buttons, settings dropdowns and before/after values in edit previews.
+
 ## 1.10.0 desktop and mobile checks
 
 - [ ] Upgrade a vault with saved YAML and Inline views, hidden fields and folder exclusions. Verify existing preferences, filters and view order after restart.
