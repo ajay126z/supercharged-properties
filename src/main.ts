@@ -643,6 +643,14 @@ export class PropertiesView extends ItemView {
     this.button(this.orderActions, 'Cancel', 'Cancel property reordering', () => this.finishOrder(false));
     this.body = el(this.contentEl, 'div', 'pv-tree');
     this.searchTree = new SearchTreeRenderer(this.body);
+    // Delegate to the tree so lazy rows also get a full-width keyboard focus ring.
+    const markFocus = (event: FocusEvent) => {
+      const target = event.target as HTMLElement;
+      if (!target.matches('.pv-file,.pv-node,.pv-toggle')) return;
+      target.parentElement?.classList.toggle('pv-keyboard-focus', event.type === 'focusin' && target.matches(':focus-visible'));
+    };
+    this.body.addEventListener('focusin', markFocus);
+    this.body.addEventListener('focusout', markFocus);
     this.body.addEventListener('keydown', event => navigateTree(event, branch => this.searchTree?.flush(branch)));
     this.selectionBar.setAttribute('aria-live','polite');
     this.orderLive = el(this.contentEl, 'div', 'pv-sr-only');
@@ -1549,7 +1557,9 @@ export class PropertiesView extends ItemView {
       button.dataset.pvFocus = rowId;
       button.dataset.notePath = path;
       if (path === activePath) button.setAttribute('aria-current', 'true');
-      button.classList.toggle('is-selected', this.selectedNotes?.property === property.id && this.selectedNotes.paths.has(path));
+      const selected = this.selectedNotes?.property === property.id && this.selectedNotes.paths.has(path);
+      row.classList.toggle('pv-note-selected', selected);
+      button.classList.toggle('is-selected', selected);
       if (this.canEditNotes(property)) {
         button.setAttribute('aria-haspopup', 'menu');
         button.setAttribute('aria-pressed',String(button.classList.contains('is-selected')));

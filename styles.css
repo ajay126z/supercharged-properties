@@ -155,6 +155,7 @@
 .pv-note-edit .pv-edit-actions button { max-width:100%; white-space:normal; overflow-wrap:anywhere; height:auto; }
 
 .pv-filter-bar {
+  container-type:inline-size;
   --pv-hit: 28px;
   --pv-tint: var(--background-modifier-hover);
   display:flex; flex-direction:column; gap:6px; flex:0 0 auto; padding:6px 10px;
@@ -249,8 +250,10 @@
 }
 .pv-view button:is(.pv-file, .pv-filter-note)[aria-current="true"]:not(.is-selected) {
   background:var(--background-modifier-active-hover, var(--background-modifier-hover));
-  background:color-mix(in srgb, var(--interactive-accent) 15%, transparent);
   color:var(--text-accent);
+}
+@supports (background:color-mix(in srgb, red, blue)) {
+  .pv-view button:is(.pv-file, .pv-filter-note)[aria-current="true"]:not(.is-selected) { background:color-mix(in srgb, var(--interactive-accent) 15%, transparent); }
 }
 .pv-view button[aria-current="true"] .pv-icon { color:var(--text-accent); }
 
@@ -397,7 +400,7 @@
 .pv-review-tabs button:disabled { opacity:1; }
 .pv-review-changes[hidden], .pv-review-skipped[hidden], .pv-review-changes button[hidden], .pv-review-skipped button[hidden] { display:none; }
 .pv-review-changes .pv-edit-change { padding:12px 2px; overflow-wrap:anywhere; }
-.pv-review-changes .pv-edit-change:has(> .pv-edit-values) { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.pv-review-changes .pv-edit-change.pv-with-diff { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
 .pv-review-changes .pv-edit-path { display:flex; align-items:center; gap:8px; flex:1 1 150px; min-width:0; font-size:var(--font-ui-small,14px); }
 .pv-edit-path small, .pv-edit-path svg { color:var(--text-muted); }
 .pv-edit-path small { display:block; margin-top:3px; font-weight:var(--font-normal,400); }
@@ -411,7 +414,7 @@
 .pv-review-modal .pv-edit-actions { border-top:1px solid var(--background-modifier-border); align-items:center; padding-top:12px; }
 .pv-review-container.pv-touch-modal { align-items:flex-end; justify-content:center; padding:8px 0 0; }
 .pv-review-container.pv-touch-modal .modal.pv-review-modal { height:auto; max-height:100%; padding:16px 16px max(8px,env(safe-area-inset-bottom)); border-radius:18px 18px 0 0; }
-.pv-touch-modal .pv-review-changes .pv-edit-change:has(> .pv-edit-values) { display:block; }
+.pv-touch-modal .pv-review-changes .pv-edit-change.pv-with-diff { display:block; }
 .pv-touch-modal .pv-review-changes .pv-edit-values { margin:8px 0 0 24px; }
 .pv-touch-modal .pv-review-modal :is(button:not(.modal-close-button),input:not([type=checkbox]),select,.pv-current) { min-height:44px; }
 .pv-touch-modal .pv-review-modal .pv-edit-actions { gap:6px; }
@@ -499,10 +502,9 @@
 .pv-rule-header > button.pv-filter-state, .pv-rule-header > button.pv-filter-reset, .pv-compact-rules button { min-width:var(--pv-hit); }
 .pv-filter-bar .pv-compact-rules > button { padding-inline:2px; }
 .pv-filter-bar .pv-compact-rules .pv-match-mode button { min-width:44px; }
-.pv-filter-bar:has(.pv-rule-header) { container-type:inline-size; }
 @container (max-width:345px) {
-  .pv-rule-header:has(.pv-match-mode) { gap:2px; }
-  .pv-rule-header:has(.pv-match-mode) .pv-match-mode button { padding-inline:4px; }
+  .pv-rule-header.pv-with-modes { gap:2px; }
+  .pv-rule-header.pv-with-modes .pv-match-mode button { padding-inline:4px; }
 }
 .pv-filter-original, .pv-date-hint { grid-column:1/-1; padding:4px 6px; overflow-wrap:anywhere; }
 .pv-filter-original { max-height:5em; overflow:auto; align-items:flex-start; }
@@ -521,18 +523,20 @@
 .pv-filter-sheet .modal-content button { min-height:44px; width:100%; margin:0; }
 
 /* Keep keyboard focus separate from the active-note stripe and selection. */
-.pv-tree :is(.pv-row,.pv-note-row):has(> :is(.pv-file,.pv-node,.pv-toggle):focus-visible) {
+.pv-tree :is(.pv-row,.pv-note-row).pv-keyboard-focus {
   outline:2px solid var(--text-accent); outline-offset:-2px; border-radius:var(--radius-s,5px);
   background:var(--background-modifier-hover);
-  background:color-mix(in srgb,var(--text-accent) 11%,var(--background-primary));
 }
-.pv-tree .pv-row:has(> :focus-visible) :is(.pv-label,.pv-count,.pv-toggle) { color:var(--text-accent); font-weight:var(--font-semibold,600); }
-.pv-tree :is(.pv-row,.pv-note-row):has(> :focus-visible) > :is(.pv-file,.pv-node,.pv-toggle):focus-visible { outline:none; }
+@supports (background:color-mix(in srgb, red, blue)) {
+  .pv-tree :is(.pv-row,.pv-note-row).pv-keyboard-focus { background:color-mix(in srgb,var(--text-accent) 11%,var(--background-primary)); }
+}
+.pv-tree .pv-row.pv-keyboard-focus :is(.pv-label,.pv-count,.pv-toggle) { color:var(--text-accent); font-weight:var(--font-semibold,600); }
+.pv-tree :is(.pv-row,.pv-note-row).pv-keyboard-focus > :is(.pv-file,.pv-node,.pv-toggle):focus-visible { outline:none; }
 .pv-checkbox-hit { display:flex; align-items:center; justify-content:center; flex:none; width:var(--pv-tool); min-height:var(--pv-row); cursor:pointer; }
 /* Hit-test the full label so touch adjustment cannot favor an adjacent small input. */
 .pv-checkbox-hit input.pv-note-checkbox { pointer-events:none; margin:0; width:17px; height:17px; accent-color:var(--interactive-accent); }
-.pv-note-row:has(.pv-note-checkbox:checked) { background:var(--nav-item-background-selected,var(--background-modifier-hover)); border-radius:var(--radius-s,5px); }
-.pv-view .pv-note-row:has(.pv-note-checkbox:checked) button.pv-file.is-selected { background:transparent; }
+.pv-note-row.pv-note-selected { background:var(--nav-item-background-selected,var(--background-modifier-hover)); border-radius:var(--radius-s,5px); }
+.pv-view .pv-note-row.pv-note-selected button.pv-file.is-selected { background:transparent; }
 .pv-note-selection button { padding-inline:7px; max-width:100%; min-height:var(--pv-tool); width:auto; height:auto; white-space:normal; overflow-wrap:anywhere; font-size:max(13px,var(--font-ui-smaller,12px)); }
 .pv-note-selection button:first-of-type { color:var(--text-on-accent,white); background:var(--interactive-accent); font-weight:var(--font-semibold,600); }
 .pv-filter-bar button.pv-rule-remove { color:var(--text-normal); background:var(--background-modifier-hover); border-radius:var(--radius-s,5px); }
@@ -541,7 +545,7 @@
 .is-mobile .pv-checkbox-hit input.pv-note-checkbox { width:20px; height:20px; }
 @media (pointer:coarse) { .pv-checkbox-hit input.pv-note-checkbox { width:20px; height:20px; } }
 @media (forced-colors:active) {
-  .pv-tree :is(.pv-row,.pv-note-row):has(> :focus-visible) { outline-color:Highlight; }
+  .pv-tree :is(.pv-row,.pv-note-row).pv-keyboard-focus { outline-color:Highlight; }
   .pv-view button[aria-current="true"] { border-inline-start:3px solid Highlight; }
   .pv-match-mode button[aria-pressed="true"] { border:2px solid Highlight; }
 }
@@ -582,7 +586,10 @@
 .pv-pref-chips { display:flex; flex-wrap:wrap; gap:7px; }
 .pv-pref-chips:empty { display:none; }
 .pv-pref-chip { display:inline-flex; align-items:center; min-width:0; max-width:100%; overflow-wrap:anywhere; padding-inline-start:9px; border-radius:var(--radius-s,6px); font-size:var(--font-ui-small,13px); }
-.pv-pref-chip, .pv-pref-options button.pv-pref-option[aria-pressed=true] { background:var(--background-modifier-hover); background:color-mix(in srgb,var(--interactive-accent) 14%,var(--background-primary)); color:var(--text-accent); }
+.pv-pref-chip, .pv-pref-options button.pv-pref-option[aria-pressed=true] { background:var(--background-modifier-hover); color:var(--text-accent); }
+@supports (background:color-mix(in srgb, red, blue)) {
+  .pv-pref-chip, .pv-pref-options button.pv-pref-option[aria-pressed=true] { background:color-mix(in srgb,var(--interactive-accent) 14%,var(--background-primary)); }
+}
 .pv-pref-chip button { flex:none; padding:7px; color:inherit; width:auto; }
 .pv-pref-chip svg { width:14px; height:14px; }
 .modal.pv-pref-modal { width:460px; max-width:95vw; height:auto; max-height:85vh; min-height:0; display:flex; flex-direction:column; }
@@ -604,5 +611,5 @@
 .is-mobile .pv-pref-footer button { width:auto; }
 .is-mobile .pv-pref-heading > button { font-size:var(--font-ui-small,14px); }
 .is-mobile .pv-pref-example small { max-width:36%; }
-.is-mobile .setting-item.pv-pref-row:has(select) { flex-direction:column; align-items:stretch; }
-.is-mobile .pv-pref-row :is(select,.setting-item-control:has(select)) { width:100%; min-height:44px; }
+.is-mobile .setting-item.pv-pref-row.pv-pref-dropdown { flex-direction:column; align-items:stretch; }
+.is-mobile .pv-pref-row.pv-pref-dropdown :is(select,.setting-item-control) { width:100%; min-height:44px; }

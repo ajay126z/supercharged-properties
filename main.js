@@ -1107,13 +1107,15 @@ var PreferencesTab = class extends import_obsidian3.PluginSettingTab {
     const toggle = (name, desc, value, change) => ({
       name,
       desc,
-      render: (s) => s.addToggle(
-        (t) => t.setValue(value()).onChange(async (v) => {
-          const result = change(v);
-          refresh();
-          await result;
-        })
-      )
+      render: (s) => {
+        s.addToggle(
+          (t) => t.setValue(value()).onChange(async (v) => {
+            const result = change(v);
+            refresh();
+            await result;
+          })
+        );
+      }
     });
     const preview = (row, folder) => ({
       ...row,
@@ -1142,14 +1144,16 @@ var PreferencesTab = class extends import_obsidian3.PluginSettingTab {
           {
             name: "Sort properties by",
             aliases: ["Sort by"],
-            render: (s) => s.addDropdown(
-              (d) => d.addOptions(sortOptions).setValue(prefs.sort).onChange(async (value) => {
-                if (prefs.sort !== "manual") prefs.lastAutomaticSort = prefs.sort;
-                prefs.sort = sortOrder(value);
-                if (prefs.sort !== "manual") prefs.lastAutomaticSort = prefs.sort;
-                await plugin.save();
-              })
-            )
+            render: (s) => {
+              s.addDropdown(
+                (d) => d.addOptions(sortOptions).setValue(prefs.sort).onChange(async (value) => {
+                  if (prefs.sort !== "manual") prefs.lastAutomaticSort = prefs.sort;
+                  prefs.sort = sortOrder(value);
+                  if (prefs.sort !== "manual") prefs.lastAutomaticSort = prefs.sort;
+                  await plugin.save();
+                })
+              );
+            }
           },
           toggle(
             "Show tooltips",
@@ -1252,20 +1256,24 @@ var PreferencesTab = class extends import_obsidian3.PluginSettingTab {
           {
             name: "List delimiter",
             desc: "Separate list items with one character.",
-            render: (s) => s.addText((t) => {
-              t.setValue(prefs.bulkListDelimiter).onChange(async (value) => {
-                if (!value) return;
-                if (!validDelimiter(value)) {
+            render: (s) => {
+              s.addText((t) => {
+                t.setValue(prefs.bulkListDelimiter).onChange(async (value) => {
+                  if (!value) return;
+                  if (!validDelimiter(value)) {
+                    t.setValue(prefs.bulkListDelimiter);
+                    new import_obsidian3.Notice("Use exactly one character.");
+                    return;
+                  }
+                  prefs.bulkListDelimiter = value;
+                  await plugin.save();
+                });
+                t.inputEl.addEventListener("blur", () => {
                   t.setValue(prefs.bulkListDelimiter);
-                  new import_obsidian3.Notice("Use exactly one character.");
-                  return;
-                }
-                prefs.bulkListDelimiter = value;
-                await plugin.save();
+                });
+                t.inputEl.classList.add("pv-pref-delimiter");
               });
-              t.inputEl.addEventListener("blur", () => t.setValue(prefs.bulkListDelimiter));
-              t.inputEl.classList.add("pv-pref-delimiter");
-            })
+            }
           }
         ]
       },
@@ -1371,6 +1379,7 @@ var PreferencesTab = class extends import_obsidian3.PluginSettingTab {
             updates.push(update);
             update();
             row.render(s);
+            if (s.controlEl?.querySelector("select")) s.settingEl.classList.add("pv-pref-dropdown");
           }
         });
       }
@@ -2163,6 +2172,7 @@ var FilterEditor = class {
     if (this.callbacks.embedded) collapse.hidden = true;
     if (filter && !this.callbacks.embedded) this.status(head, count);
     if (filter && count > 1) {
+      head.classList.add("pv-with-modes");
       const modes = head.createDiv({ cls: "pv-match-mode" });
       modes.setAttribute("role", "group");
       modes.setAttribute("aria-label", "Match conditions");
@@ -3222,6 +3232,7 @@ function noteLabel(parent, path) {
   if (slash >= 0) name.createEl("small", { text: path.slice(0, slash) });
 }
 function diff(parent, before, after, removed = false) {
+  parent.classList.add("pv-with-diff");
   const values = parent.createDiv({ cls: "pv-edit-values" });
   values.createSpan({ text: before });
   values.createSpan({ text: "\u2192", cls: "pv-diff-arrow" });
@@ -6884,6 +6895,13 @@ var PropertiesView = class extends import_obsidian24.ItemView {
     this.button(this.orderActions, "Cancel", "Cancel property reordering", () => this.finishOrder(false));
     this.body = el2(this.contentEl, "div", "pv-tree");
     this.searchTree = new SearchTreeRenderer(this.body);
+    const markFocus = (event) => {
+      const target = event.target;
+      if (!target.matches(".pv-file,.pv-node,.pv-toggle")) return;
+      target.parentElement?.classList.toggle("pv-keyboard-focus", event.type === "focusin" && target.matches(":focus-visible"));
+    };
+    this.body.addEventListener("focusin", markFocus);
+    this.body.addEventListener("focusout", markFocus);
     this.body.addEventListener("keydown", (event) => navigateTree(event, (branch) => this.searchTree?.flush(branch)));
     this.selectionBar.setAttribute("aria-live", "polite");
     this.orderLive = el2(this.contentEl, "div", "pv-sr-only");
@@ -7939,7 +7957,9 @@ var PropertiesView = class extends import_obsidian24.ItemView {
       button2.dataset.pvFocus = rowId2;
       button2.dataset.notePath = path;
       if (path === activePath) button2.setAttribute("aria-current", "true");
-      button2.classList.toggle("is-selected", this.selectedNotes?.property === property.id && this.selectedNotes.paths.has(path));
+      const selected = this.selectedNotes?.property === property.id && this.selectedNotes.paths.has(path);
+      row.classList.toggle("pv-note-selected", selected);
+      button2.classList.toggle("is-selected", selected);
       if (this.canEditNotes(property)) {
         button2.setAttribute("aria-haspopup", "menu");
         button2.setAttribute("aria-pressed", String(button2.classList.contains("is-selected")));
@@ -7966,10 +7986,10 @@ var PropertiesView = class extends import_obsidian24.ItemView {
           const index = notes3.findIndex((note) => note.row === rowId2);
           const next = notes3[index + (event.key === "ArrowDown" ? 1 : -1)];
           if (!next) return;
-          const selected = new Set(this.selectedNotes?.property === property.id ? this.selectedNotes.paths : []);
-          selected.add(path);
-          selected.add(next.path);
-          this.selectedNotes = { property: property.id, paths: selected, context: this.noteSelectionContext() };
+          const selected2 = new Set(this.selectedNotes?.property === property.id ? this.selectedNotes.paths : []);
+          selected2.add(path);
+          selected2.add(next.path);
+          this.selectedNotes = { property: property.id, paths: selected2, context: this.noteSelectionContext() };
           this.render();
           Array.from(this.body.querySelectorAll(".pv-file")).find((note) => note.dataset.pvFocus === next.row)?.focus();
         });

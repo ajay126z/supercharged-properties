@@ -155,14 +155,15 @@ export class PreferencesTab extends PluginSettingTab {
     ): Row => ({
       name,
       desc,
-      render: (s) =>
+      render: (s) => {
         s.addToggle((t) =>
           t.setValue(value()).onChange(async (v) => {
             const result = change(v);
             refresh();
             await result;
           })
-        )
+        );
+      }
     });
     const preview = (row: Row, folder: boolean): Row => ({
       ...row,
@@ -191,7 +192,7 @@ export class PreferencesTab extends PluginSettingTab {
           {
             name: 'Sort properties by',
             aliases: ['Sort by'],
-            render: (s) =>
+            render: (s) => {
               s.addDropdown((d) =>
                 d
                   .addOptions(sortOptions)
@@ -202,7 +203,8 @@ export class PreferencesTab extends PluginSettingTab {
                     if (prefs.sort !== 'manual') prefs.lastAutomaticSort = prefs.sort;
                     await plugin.save();
                   })
-              )
+              );
+            }
           },
           toggle(
             'Show tooltips',
@@ -310,7 +312,7 @@ export class PreferencesTab extends PluginSettingTab {
           {
             name: 'List delimiter',
             desc: 'Separate list items with one character.',
-            render: (s) =>
+            render: (s) => {
               s.addText((t) => {
                 t.setValue(prefs.bulkListDelimiter).onChange(async (value) => {
                   if (!value) return;
@@ -322,9 +324,12 @@ export class PreferencesTab extends PluginSettingTab {
                   prefs.bulkListDelimiter = value;
                   await plugin.save();
                 });
-                t.inputEl.addEventListener('blur', () => t.setValue(prefs.bulkListDelimiter));
+                t.inputEl.addEventListener('blur', () => {
+                  t.setValue(prefs.bulkListDelimiter);
+                });
                 t.inputEl.classList.add('pv-pref-delimiter');
-              })
+              });
+            }
           }
         ]
       },
@@ -435,6 +440,7 @@ export class PreferencesTab extends PluginSettingTab {
             updates.push(update);
             update();
             row.render(s);
+            if (s.controlEl?.querySelector('select')) s.settingEl.classList.add('pv-pref-dropdown');
           }
         });
       }

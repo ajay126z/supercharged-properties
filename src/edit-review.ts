@@ -90,6 +90,7 @@ export function noteLabel(parent: HTMLElement, path: string): void {
 }
 
 export function diff(parent: HTMLElement, before: string, after: string, removed = false): void {
+  parent.classList.add('pv-with-diff');
   const values = parent.createDiv({cls:'pv-edit-values'});
   values.createSpan({text:before});
   values.createSpan({text:'→',cls:'pv-diff-arrow'});

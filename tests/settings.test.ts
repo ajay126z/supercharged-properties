@@ -140,6 +140,7 @@ it.each([true, false])('groups and searches all settings (definitions = %s)', (m
   expect(document.querySelectorAll('.pv-pref-row')).toHaveLength(16);
   expect(document.querySelectorAll('.pv-pref-heading')).toHaveLength(5);
   expect(visible()).toHaveLength(3);
+  expect(document.querySelectorAll('.pv-pref-dropdown select')).toHaveLength(3);
   input('.pv-pref-search input', 'ATTACHMENTS');
   expect(visible()).toHaveLength(2);
   expect(button('Note counts').getAttribute('aria-expanded')).toBe('true');
@@ -202,4 +203,15 @@ it('preserves unindexed keys, separates sources and checks for concurrent edits 
   click('.pv-pref-footer .mod-cta');
   expect(plugin.prefs.hidden).toBe('external');
   document.body.classList.remove('is-mobile');
+});
+
+it('restores the saved delimiter when the input loses focus after clearing', () => {
+  const plugin = setup();
+  button('Bulk editing').click();
+  input('.pv-pref-delimiter', '|');
+  input('.pv-pref-delimiter', '');
+  const field = document.querySelector<HTMLInputElement>('.pv-pref-delimiter')!;
+  field.dispatchEvent(new Event('blur'));
+  expect(field.value).toBe('|');
+  expect(plugin.prefs.bulkListDelimiter).toBe('|');
 });

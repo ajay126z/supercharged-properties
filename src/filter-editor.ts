@@ -241,6 +241,7 @@ export class FilterEditor {
     if (this.callbacks.embedded) collapse.hidden = true;
     if (filter && !this.callbacks.embedded) this.status(head,count);
     if (filter && count > 1) {
+      head.classList.add('pv-with-modes');
       const modes = head.createDiv({ cls:'pv-match-mode' });
       modes.setAttribute('role','group');
       modes.setAttribute('aria-label','Match conditions');

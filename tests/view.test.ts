@@ -658,8 +658,10 @@ it('Alt/Option-click keeps desktop checkboxes synchronized with highlighted note
   expect(checkedNotes()).toEqual(['Select B.md for status', 'Select E.md for status']);
   expect(document.querySelectorAll('.pv-note-checkbox')).toHaveLength(5);
   expect(document.querySelectorAll('.pv-note-checkbox:checked')).toHaveLength(2);
+  expect(document.querySelectorAll('.pv-note-selected .pv-note-checkbox:checked')).toHaveLength(2);
   modifiedNote('B.md', { altKey: true });
   expect(checkedNotes()).toEqual(['Select E.md for status']);
+  expect(document.querySelectorAll('.pv-note-selected')).toHaveLength(1);
   expect(openFile).not.toHaveBeenCalled();
 });
 it('preserves separate Alt-selected notes when adding a Shift range', () => {
@@ -1554,6 +1556,7 @@ it.each([false,true])('offers the full value list, supports OR, editing, collaps
   if(inline)plugin.inline.index=index;else plugin.index=index;
   view.render();click('Expand status');filterValue('Show notes with status: active (1)');
   click('Add filter');expect(document.querySelector('.pv-draft .pv-rule-key')!.textContent).toBe('status');pickFilterChoice('Choose filter value','todo');
+  expect(document.querySelector('.pv-rule-header.pv-with-modes .pv-match-mode')).not.toBeNull();
   expect(document.querySelector('[aria-label="Match Any (OR)"]')?.getAttribute('aria-pressed')).toBe('true');
   expect(document.querySelector('.pv-filter-toggle')!.textContent).toBe('2 notes');
   click('Toggle filter conditions');expect(document.querySelector<HTMLElement>('.pv-filter-bar')!.hidden).toBe(true);
@@ -2239,7 +2242,10 @@ it('uses one tab stop per tree row and follows the expanded hierarchy',()=>{
   expect(treeKey('ArrowRight')).toBe('Show notes with status: Done (1)');
   treeKey('ArrowRight');
   expect(treeKey('ArrowRight')).toBe('Projects/One.md');
+  expect(document.activeElement?.closest('.pv-note-row.pv-keyboard-focus')).not.toBeNull();
   expect(treeKey('ArrowDown')).toBe('Show notes with status: Pending (1)');
+  expect(document.querySelectorAll('.pv-keyboard-focus')).toHaveLength(1);
+  expect(document.activeElement?.closest('.pv-row.pv-keyboard-focus')).not.toBeNull();
   expect(treeKey('ArrowUp')).toBe('Projects/One.md');
   expect(treeKey('ArrowLeft')).toBe('Show notes with status: Done (1)');
   treeKey('ArrowLeft');
