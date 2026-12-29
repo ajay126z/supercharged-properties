@@ -22,7 +22,7 @@ import { applyTooltips } from './tooltips';
 import { FuzzySuggestModal, ItemView, Menu, Notice, Plugin, TFile, WorkspaceLeaf, setIcon } from 'obsidian';
 import { fold, natural, PropertyIndex, PropertyNode, ValueNode } from './index';
 
-import { fitVisibleViewport, usesTouchLayout } from './mobile-layout';
+import { fitVisibleViewport, usesNativeInterface, usesTouchLayout } from './mobile-layout';
 import { excludedFolders, isFolderExcluded } from './folder-exclusions';
 import { SortOrder, sortOptions, sortOrder, sortNodes, linkedValueSortKey } from './sorting';
 import { propertyQuery } from './search';
@@ -553,14 +553,22 @@ export class PropertiesView extends ItemView {
     const search = el(this.searchHeader, 'div', 'pv-search');
     setIcon(el(search, 'span', 'pv-icon'), 'search');
     this.input = el(search, 'input', 'pv-filter');
-    this.input.type = 'search';
+    this.configureSearchField();
     this.input.setAttribute('aria-label', 'Filter properties and values');
-    this.input.addEventListener('input', () => {
+    const updateSearch = () => {
       const next = fold(this.input.value);
       if (next !== this.query && usesTouchLayout(this.contentEl)) this.body.scrollTop = 0;
       this.query = next;
       this.scheduleSearchRender();
+    };
+    this.input.addEventListener('input', updateSearch);
+    const clear = this.iconButton(search, 'Clear search text', 'x', () => {
+      this.input.value = '';
+      updateSearch();
+      this.input.focus();
     });
+    clear.classList.add('pv-search-clear');
+    clear.addEventListener('mousedown', event => event.preventDefault());
     this.searchScopeButton = this.button(this.searchHeader, '', 'Search in', () => this.openSearchScopeMenu());
     this.searchScopeButton.className = 'pv-search-mode';
     this.searchScopeButton.setAttribute('aria-haspopup', 'menu');
@@ -717,7 +725,28 @@ export class PropertiesView extends ItemView {
     this.selectionBar.inert = true;
     this.searchTimer = this.contentEl.ownerDocument.defaultView!.setTimeout(() => this.render(), 80);
   }
+  private configureSearchField(): void {
+    // Keep live input in the sidebar web view when Obsidian hosts search fields natively.
+    // Recheck on open because phone and tablet layouts can switch without reloading.
+    const native = usesNativeInterface(this.input);
+    this.input.type = native ? 'text' : 'search';
+    if (native) {
+      this.input.setAttribute('role', 'searchbox');
+      this.input.enterKeyHint = 'search';
+      this.input.autocapitalize = 'off';
+      this.input.setAttribute('autocorrect', 'off');
+      this.input.spellcheck = false;
+      this.input.autocomplete = 'off';
+    } else {
+      for (const attr of ['role', 'enterkeyhint', 'autocapitalize', 'autocorrect', 'spellcheck', 'autocomplete']) {
+        this.input.removeAttribute(attr);
+      }
+    }
+    this.searchHeader.classList.toggle('pv-local-search', native);
+  }
+
   private toggleSearch(show: boolean): void {
+    if (show) this.configureSearchField();
     this.searchHeader.hidden = !show;
     this.searchToggle.setAttribute('aria-expanded', String(show));
     this.searchToggle.setAttribute('aria-pressed', String(show));

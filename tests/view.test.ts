@@ -2342,3 +2342,30 @@ it('shows live mobile note matches before blur even when visibility callbacks ar
     vi.useRealTimers();
   }
 });
+
+it.each(['has-native-chrome', 'is-sidebar-web-view'])('keeps live sidebar input in the web view under %s', marker => {
+  const input = document.querySelector<HTMLInputElement>('.pv-search-header input')!;
+  expect(input.type).toBe('search');
+  document.body.classList.add(marker);
+  try {
+    click('Toggle search');
+    expect(input.type).toBe('text');
+    expect(input.getAttribute('role')).toBe('searchbox');
+    for (const text of ['Pend', 'Projects/One']) {
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      expect(document.activeElement).toBe(input);
+      expect(document.querySelector('.pv-tree')!.textContent).toContain(text === 'Pend' ? 'Pending' : 'One');
+      expect(document.querySelector('.pv-tree')!.textContent).not.toContain(text === 'Pend' ? 'Done' : 'Pending');
+    }
+    click('Clear search text');
+    expect(input.value).toBe('');
+    expect(document.activeElement).toBe(input);
+    expect(document.querySelector('.pv-tree')!.textContent).toContain('tags');
+    click('Toggle search');
+  } finally {
+    document.body.classList.remove(marker);
+  }
+  click('Toggle search');
+  expect(input.type).toBe('search');
+});

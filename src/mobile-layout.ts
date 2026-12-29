@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: MIT
 
+export function usesNativeInterface(element: HTMLElement): boolean {
+  const classes = element.ownerDocument.body.classList;
+  return classes.contains('has-native-chrome') || classes.contains('is-sidebar-web-view');
+}
+
 export function usesTouchLayout(element: HTMLElement): boolean {
-  return element.ownerDocument.body.classList.contains('is-mobile')
+  return element.ownerDocument.body.classList.contains('is-mobile') || usesNativeInterface(element)
     || !!element.ownerDocument.defaultView?.matchMedia?.('(pointer: coarse)').matches;
 }
 

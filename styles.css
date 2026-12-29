@@ -86,6 +86,11 @@
 
 .pv-search-header { display:flex; align-items:center; gap:4px; margin:6px 0 0; }
 .pv-search-header[hidden] { display:none; }
+.pv-view .pv-search button.pv-search-clear, .pv-local-search .pv-search > .pv-icon { display:none; }
+.pv-local-search .pv-search { gap:0; padding-inline-end:0; }
+.pv-view .pv-local-search .pv-filter:not(:placeholder-shown) + button.pv-search-clear {
+  display:flex; width:40px; height:44px; background:transparent; box-shadow:none; color:var(--text-muted);
+}
 /* A short keyboard viewport should still fit the first property, value and note. */
 .pv-view .pv-search-header button.pv-search-done { display:none; }
 .pv-compact-search .pv-search-header { margin-top:0; }

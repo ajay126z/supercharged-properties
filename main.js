@@ -765,8 +765,12 @@ function intersectPaths(left, right) {
 }
 
 // src/mobile-layout.ts
+function usesNativeInterface(element) {
+  const classes = element.ownerDocument.body.classList;
+  return classes.contains("has-native-chrome") || classes.contains("is-sidebar-web-view");
+}
 function usesTouchLayout(element) {
-  return element.ownerDocument.body.classList.contains("is-mobile") || !!element.ownerDocument.defaultView?.matchMedia?.("(pointer: coarse)").matches;
+  return element.ownerDocument.body.classList.contains("is-mobile") || usesNativeInterface(element) || !!element.ownerDocument.defaultView?.matchMedia?.("(pointer: coarse)").matches;
 }
 function fitVisibleViewport(element) {
   const win = element.ownerDocument.defaultView;
@@ -6785,14 +6789,22 @@ var PropertiesView = class extends import_obsidian24.ItemView {
     const search = el2(this.searchHeader, "div", "pv-search");
     (0, import_obsidian24.setIcon)(el2(search, "span", "pv-icon"), "search");
     this.input = el2(search, "input", "pv-filter");
-    this.input.type = "search";
+    this.configureSearchField();
     this.input.setAttribute("aria-label", "Filter properties and values");
-    this.input.addEventListener("input", () => {
+    const updateSearch = () => {
       const next = fold(this.input.value);
       if (next !== this.query && usesTouchLayout(this.contentEl)) this.body.scrollTop = 0;
       this.query = next;
       this.scheduleSearchRender();
+    };
+    this.input.addEventListener("input", updateSearch);
+    const clear = this.iconButton(search, "Clear search text", "x", () => {
+      this.input.value = "";
+      updateSearch();
+      this.input.focus();
     });
+    clear.classList.add("pv-search-clear");
+    clear.addEventListener("mousedown", (event) => event.preventDefault());
     this.searchScopeButton = this.button(this.searchHeader, "", "Search in", () => this.openSearchScopeMenu());
     this.searchScopeButton.className = "pv-search-mode";
     this.searchScopeButton.setAttribute("aria-haspopup", "menu");
@@ -6976,7 +6988,25 @@ var PropertiesView = class extends import_obsidian24.ItemView {
     this.selectionBar.inert = true;
     this.searchTimer = this.contentEl.ownerDocument.defaultView.setTimeout(() => this.render(), 80);
   }
+  configureSearchField() {
+    const native = usesNativeInterface(this.input);
+    this.input.type = native ? "text" : "search";
+    if (native) {
+      this.input.setAttribute("role", "searchbox");
+      this.input.enterKeyHint = "search";
+      this.input.autocapitalize = "off";
+      this.input.setAttribute("autocorrect", "off");
+      this.input.spellcheck = false;
+      this.input.autocomplete = "off";
+    } else {
+      for (const attr of ["role", "enterkeyhint", "autocapitalize", "autocorrect", "spellcheck", "autocomplete"]) {
+        this.input.removeAttribute(attr);
+      }
+    }
+    this.searchHeader.classList.toggle("pv-local-search", native);
+  }
   toggleSearch(show) {
+    if (show) this.configureSearchField();
     this.searchHeader.hidden = !show;
     this.searchToggle.setAttribute("aria-expanded", String(show));
     this.searchToggle.setAttribute("aria-pressed", String(show));
