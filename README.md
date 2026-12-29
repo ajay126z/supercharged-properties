@@ -1,46 +1,36 @@
 # Supercharged Properties
 
-**Find the right notes. Keep your properties consistent.**
+**Find notes by what they have in common.**
 
-Your vault already knows which books you’re reading, which projects are active, and which notes belong to a topic. Supercharged Properties makes that information easy to explore: browse **properties → values → notes**, save views for different kinds of work, and clean up inconsistent metadata across many notes at once.
+Expand `status → active` to see every active project. Filter that group to find out who owns each project, what’s due this week, or which notes still need a deadline. Save the view for later, or update several notes together with a preview and one-step undo.
 
-Go from “show me everything marked `active`” to the notes, authors, and topics behind that value. When it’s time to make changes, review exactly which notes will change before confirming. If you need to reverse the batch, choose **Undo** directly from the result notification. **View details** explains skipped notes and failures.
+![Desktop sidebar with three active notes and mobile search highlighting Design review under its due date and owner](docs/media/sidebar-overview.png)
 
 [Get started](#get-started) · [User guide](docs/USER-GUIDE.md) · [Latest release](https://github.com/ajay126z/supercharged-properties/releases/latest) · [What’s new in 1.10.2](docs/releases/1.10.2.md)
 
 ## Find notes without remembering filenames
 
-Switch views and search, sort, expand, or filter from the sidebar header. Select the view name to search saved views. On mobile, the list opens below the header and scrolls independently so **New view** and **Manage views** stay within reach. Search the tree to highlight matches in property names, values, filenames, and folder paths. **Clear search** keeps your view and filters. The open note is highlighted wherever it appears in the tree.
+- **Browse** from property to value to note. The sidebar highlights the open note wherever it appears. Use the arrow keys to navigate and Enter to open a note.
+- **Search** everything or focus on properties, values, or note names and paths. The sidebar highlights matches and remembers your search mode across restarts.
+- **On mobile**, results appear as you type. Tap a match to open it. When the keyboard leaves little room, **Done** brings back the toolbar and keeps the query. Use **×** to clear the text.
 
-Start with what you know about a note - its status, author, rating, or topic. Expand a property to see its values, then open the notes that use them. Search property names, values, note names, or paths to find what you need. The sidebar remembers your last search mode in this vault after a restart.
-
-**Search on mobile.** See matches as you type, even with the keyboard open. When space is tight, tap a result to open it or choose **Done** to bring back the sidebar controls and keep your query.
-
-**Browse with the keyboard.** Use the arrow keys to move through the tree, Enter to open a note and Space to select an editable note. On mobile, tap anywhere in the checkbox area to toggle selection. [Keyboard and mobile controls](docs/USER-GUIDE.md#keyboard-and-mobile-use).
+[Keyboard and mobile controls](docs/USER-GUIDE.md#keyboard-and-mobile-use)
 
 ## Explore notes sharing a value
 
-Select the funnel icon and choose a property. Each row shows the property icon, comparison, and highlighted value. Select any of them to edit the filter. You can switch from `>` to `≥` without retyping a number.
+Right-click a value on desktop or long-press it on mobile and choose **Filter by value**. With `status: active` selected, the tree shows the owners, topics, and other properties found in those notes.
 
-- **Find active or upcoming projects.** Start with `status is active`, select **+ Add filter**, choose `todo`, and keep **Any (OR)**.
-- **Narrow a rating range.** Combine `rating ≥ 4` and `rating < 5` with **All (AND)**.
+Want upcoming work too? Open the funnel, choose **Add filter**, select `todo` for the same property, and keep **Any (OR)**.
 
-Use **contains** to find part of a title or tag. You can also exclude values and find empty or missing fields in YAML and Inline views. [Learn how to combine filters](docs/USER-GUIDE.md#combine-conditions).
+![Combine active and todo with Any, collapse the filters, and open Design review from the matching-note count](docs/media/07-value-filter-notes.gif)
 
-![Combine active and todo with Any (OR), expand the matching notes, and open Design review](docs/media/07-value-filter-notes.gif)
+**Open the notes behind a count.** In a footer showing **3 properties · 4 matching notes**, select **4 matching notes** to see the list. Select it again to hide it. This works even with the filter panel closed or just a folder filter applied.
 
-**Use one shared value to explore and clean up the rest of a group’s metadata.**
+**Clean up a related group.** If active projects use both `topic: UX` and `topic: user experience`, merge the two values while the status filter is active. Check the preview to see exactly which notes will change. Projects outside that group keep their original topics.
 
-Filter `status: active` to see which topics, authors, and other properties occur across your active notes. The tree and counts now describe that group, helping you spot inconsistent values or outdated fields without mixing in the rest of your vault.
+For a narrower search, combine `rating ≥ 4` and `rating < 5` with **All (AND)**. Use **contains** to find part of a title or tag, or look for empty and missing fields. **Clear** removes the active value filters and keeps your folder selection.
 
-For example, your active project notes might use both `topic: UX` and `topic: user experience`. Filter by `status: active`, then merge those topic values within the matching group. Notes outside that group are not part of the edit.
-
-1. Right-click a value on desktop, or long-press on mobile, and choose **Filter by value**.
-2. Explore the remaining properties, or expand the note count to see the matching notes.
-3. Rename or merge inconsistent values, or remove an outdated property from the group. Review the affected notes in the preview before confirming.
-4. Choose **Clear** to return to the broader view; any folder filter remains active.
-
-The Value filter narrows property-row and value-row edits to matching notes and combines with folder filters. You can also copy matching note links. **Open in Search** remains vault-wide, so use the local tree and edit preview when working within the group. [Value filtering and edit scope](docs/USER-GUIDE.md#value-filter).
+[Combine filters](docs/USER-GUIDE.md#combine-conditions) · [How filters affect edits](docs/USER-GUIDE.md#how-display-controls-affect-scope)
 
 ## See what’s due this week
 
@@ -52,31 +42,25 @@ For a daily list, choose **Today**. To find overdue work, switch the comparison 
 
 ## Build a view for the work in front of you
 
-A reading list needs different fields from a project dashboard. Show the properties you need, limit the view to chosen folders, and save the combination for later.
+Select the view name to search your YAML and Inline views. For a quick change, select **Choose properties to show**, adjust the fields or folders, and choose **Done**.
 
-- **Reading:** keep author, rating, and reading status together.
-- **Projects:** focus on status and due dates in your Projects folder.
-- **Daily notes:** browse only the fields and folders used by your journal.
+Save an **Active projects** view in three steps.
 
-Pin frequently used properties, hide distracting fields, and exclude template folders so they don’t inflate your results. Folder filters include subfolders and can be saved with both YAML and Inline views.
+1. Apply `status is active`. Open the view picker and select **New view**.
+2. Name the view, select `due` and `owner`, and include the `Projects` folder and its subfolders.
+3. Check **Filters** and the matching-note count, then select **Create view**.
 
-**Save filters with a view.** Apply `status is active`, then choose **New view** in the view picker. Select `due` and `owner`, add the Projects folder, and review **Filters**. Name the view **Active projects** and choose **Create view**. The preview shows how many notes match before you save.
+![Create Active projects with two properties, a folder and a saved filter, then reopen the view and show its matching notes](docs/media/02-saved-views.gif)
 
-**Make a variation.** Open **Edit view** beside the view name and choose **Duplicate**. Change the filter or arrange the properties without changing the original. Use **Manage views** in the picker to put frequently used views first.
+The numbered funnel shows how many conditions are active. A bookmark marks saved filters and a clock marks temporary changes. Switch views and return to pick up where you left off in the same tab. **Reset** restores the saved rules while keeping your search and folder selection.
 
-**Try a filter without losing your saved rules.** Change `active` to `todo` and choose **Reset** to return to `active` while keeping your search and folder selection. On mobile, tap the clock to review saved conditions.
-
-Click or tap **matching notes** at the bottom of the sidebar to see the notes in a filtered view without expanding the filter controls. To change which properties appear, select the view name and choose **Choose properties to show**.
-
-When you switch views, the funnel badge shows how many filters are active. Select it to show or hide the controls on desktop and mobile. Each view also remembers its temporary filters while the tab is open. Switch from Reading to Projects and back to resume where you left off. Reselect the active view to restore its saved filters.
-
-![Save an active status filter with the Projects folder and selected properties, then reopen it from the numbered funnel](docs/media/02-saved-views.gif)
+Use the icon beside a saved view to **Edit view** or **Duplicate** it. Arrange your views in **Manage views**, pin frequently used properties, and hide fields you rarely need. Exclude template folders globally to keep them out of counts and new bulk edits.
 
 [Save your first view](docs/USER-GUIDE.md#save-and-manage-views) · [Exclude templates](docs/USER-GUIDE.md#exclude-template-or-other-folders)
 
 ## Clean up metadata without opening every note
 
-Small inconsistencies accumulate. Fix them across matching notes with a before/after preview.
+Review the **Changes** and **Skipped** tabs before confirming. The preview shows the affected notes, their old and new values, and any conflicts.
 
 | What you want to fix                          | What you can do                                      |
 | --------------------------------------------- | ---------------------------------------------------- |
@@ -86,13 +70,13 @@ Small inconsistencies accumulate. Fix them across matching notes with a before/a
 | A text field contains several items           | Split `research, writing, editing` into a YAML list. |
 | Old metadata is no longer useful              | Delete a property or selected values.                |
 
-![Preview and merge doing into active on two notes, then undo the merge](docs/media/03-merge-and-undo.gif)
+![Preview two changes, merge doing into active, then undo from the result notification](docs/media/03-merge-and-undo.gif)
 
-**See the affected notes before you confirm.** Conflict checks skip incompatible changes or values edited since the preview. Browsing, filtering, and organizing views never modify notes.
+Choose **Undo** in the result notification to reverse a merge. **View details** explains skipped notes or failures. Browsing, filtering, and organizing views never modify notes.
 
 Use **Undo last property edit** to restore the last eligible YAML batch during the session. A later successful batch replaces it, and reloading clears it. Undo skips conflicting later edits; YAML comments and quoting may not restore exactly. Split into list is available only for Text properties. [Bulk-editing guide and safeguards](docs/BULK-EDITING.md).
 
-Folder and Value filters narrow row-edit batches. Tree search also narrows **Delete property** and tree **Add/Remove properties** actions; other row edits keep their full Folder/Value-filtered scope. Always check the preview’s note list.
+Folder and Value filters narrow row-edit batches. Tree search also narrows **Delete property** and tree **Add/Remove properties** actions; other row edits keep their full Folder/Value-filtered scope. Always check the preview’s note list. **Open in Search** remains vault-wide.
 
 ## Update just the notes you choose
 
@@ -108,7 +92,7 @@ Text, numbers, checkboxes, dates, and date-and-time properties support typed cha
 
 ## Bring inline fields into the same workflow
 
-Already use fields such as `author:: AJ` or `[topic:: design]` in your note bodies? Turn on **Show inline properties** to browse them in a separate tree—no Dataview installation required.
+Already use fields such as `author:: AJ` or `[topic:: design]` in your note bodies? Turn on **Settings → Supercharged Properties → Sidebar → Show inline properties** to browse them in a separate tree—no Dataview installation required.
 
 Save Inline views, filter by value, and rename, replace, or delete inline fields with previews and their own session undo. When you want those fields in Obsidian’s Properties view or Bases, **Convert to YAML property…** lets you move or copy them into frontmatter, review conflicts, and confirm the changes.
 
@@ -121,7 +105,7 @@ Save Inline views, filter by value, and rename, replace, or delete inline fields
 - **Find settings quickly.** Search [five settings groups](docs/USER-GUIDE.md#settings-and-commands), choose folders and hidden properties by name, and preview sidebar and File explorer counts separately.
 - **See folder sizes at a glance.** Optional File explorer badges show note counts for each folder, including subfolders if you choose. Include attachments or skip excluded folders to suit your workflow. [Folder counts](docs/USER-GUIDE.md#file-explorer-folder-counts).
 
-Add properties supports YAML `tags` as a List; choose **Merge into list** to keep existing tags. Remove properties can delete the entire YAML `tags` property with preview and undo, and **Select none** clears the removal selection. Tags written in the note body remain unchanged.
+To add YAML tags, choose **List** and **Merge into list** to keep existing tags. **Remove properties** can remove the entire YAML `tags` field. Both actions leave tags in the note body unchanged.
 
 ## Get started
 
