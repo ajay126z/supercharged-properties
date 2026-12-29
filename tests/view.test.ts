@@ -2309,3 +2309,36 @@ it('moves focus to the first newly displayed value or note after Show more',()=>
   notes.focus();notes.click();
   expect(document.activeElement?.getAttribute('aria-label')).toBe('Note 101.md');
 });
+
+it('shows live mobile note matches before blur even when visibility callbacks are delayed', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('IntersectionObserver', class { observe() {} unobserve() {} disconnect() {} });
+  try {
+    document.body.classList.add('is-mobile');
+    plugin.index = new PropertyIndex();
+    for (let i=0; i<520; i++) plugin.index.update('Journal/Entry ' + i + '.md', { topic: 'Item ' + i });
+    click('Toggle search');
+    const field = document.querySelector<HTMLInputElement>('.pv-search-header input')!;
+    const tree = document.querySelector<HTMLElement>('.pv-tree')!;
+    const type = async (text:string) => {
+      field.value = text;
+      field.dispatchEvent(new Event('input'));
+      await vi.advanceTimersByTimeAsync(85);
+      expect(document.activeElement).toBe(field);
+    };
+    tree.scrollTop = 400;
+    await type('Journal/Entry');
+    expect(tree.scrollTop).toBe(0);
+    expect(tree.querySelector('.pv-file')).not.toBeNull();
+    expect(tree.querySelector('.pv-search-pending')).not.toBeNull();
+    await type('Entry 518');
+    expect(tree.querySelector('.pv-file')?.getAttribute('aria-label')).toBe('Journal/Entry 518.md');
+    click('Finish typing');
+    expect(document.activeElement).not.toBe(field);
+    expect(field.value).toBe('Entry 518');
+    expect(tree.querySelector('.pv-file')).not.toBeNull();
+  } finally {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
+});

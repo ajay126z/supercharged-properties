@@ -116,6 +116,8 @@ Within nonempty lists, null entries contribute to `(empty)`; blank text and empt
 
 ## Search the tree
 
+On mobile, results update as you type. When the keyboard leaves little room, the sidebar temporarily hides the toolbar, filter panel and summary to make space for matches. Your filters stay active. Tap a matching note to open it directly, or tap **Done** to bring the controls back and keep your search.
+
 1. Click **Toggle search**.
 2. Enter part of a property name, value, note name, or path.
 3. Use the scope button beside the input to choose **Everything**, **Properties**, **Values**, or **Notes / paths**. Matching text is highlighted in the tree, including the folder when a path matches.

@@ -14,11 +14,15 @@ export function fitVisibleViewport(element: HTMLElement): () => void {
   const update = () => {
     frame = undefined;
     if (!usesTouchLayout(element) || (viewport && viewport.scale !== 1)) {
+      element.classList.remove('pv-compact-search');
       element.style.removeProperty('--pv-visible-height');
       return;
     }
     const bottom = viewport ? viewport.offsetTop + viewport.height : win.innerHeight;
     const height = Math.max(0, Math.floor(bottom - element.getBoundingClientRect().top));
+    const focused = element.ownerDocument.activeElement;
+    const typing = focused && element.contains(focused) && focused.matches('.pv-search-header input.pv-filter');
+    element.classList.toggle('pv-compact-search', height < 420 && !!typing);
     element.style.setProperty('--pv-visible-height', `${height}px`);
   };
   const schedule = () => {
@@ -42,6 +46,7 @@ export function fitVisibleViewport(element: HTMLElement): () => void {
     element.removeEventListener('focusin', schedule);
     element.removeEventListener('focusout', schedule);
     observer?.disconnect();
+    element.classList.remove('pv-compact-search');
     element.style.removeProperty('--pv-visible-height');
   };
 }

@@ -44,3 +44,29 @@ it('falls back to the window height without VisualViewport and cancels pending u
   element.dispatchEvent(new Event('focusin')); cleanup(); vi.advanceTimersByTime(20);
   expect(element.style.getPropertyValue('--pv-visible-height')).toBe('');
 });
+
+it('reserves room for results only while typing in a short mobile tree search', () => {
+  vi.useFakeTimers();
+  document.body.classList.add('is-mobile');
+  const viewport = Object.assign(new EventTarget(), { height: 320, offsetTop: 0, scale: 1 });
+  Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport });
+  const pane = document.body.createDiv();
+  const field = pane.createDiv({cls:'pv-search-header'}).createEl('input',{cls:'pv-filter'});
+  const cleanup = fitVisibleViewport(pane);
+  const compact = () => {
+    vi.advanceTimersByTime(20);
+    return pane.classList.contains('pv-compact-search');
+  };
+  expect(compact()).toBe(false);
+  field.focus();
+  expect(compact()).toBe(true);
+  viewport.height = 740;
+  viewport.dispatchEvent(new Event('resize'));
+  expect(compact()).toBe(false);
+  viewport.height = 320;
+  viewport.dispatchEvent(new Event('resize'));
+  expect(compact()).toBe(true);
+  field.blur();
+  expect(compact()).toBe(false);
+  cleanup();
+});

@@ -86,6 +86,13 @@
 
 .pv-search-header { display:flex; align-items:center; gap:4px; margin:6px 0 0; }
 .pv-search-header[hidden] { display:none; }
+/* A short keyboard viewport should still fit the first property, value and note. */
+.pv-view .pv-search-header button.pv-search-done { display:none; }
+.pv-compact-search .pv-search-header { margin-top:0; }
+.pv-view.pv-compact-search .pv-search-header button.pv-search-done { display:flex; align-items:center; justify-content:center; min-height:44px; color:var(--text-accent); }
+.pv-view.pv-compact-search .pv-toolbar > :is(.pv-header,.pv-scope-panel),
+.pv-view.pv-compact-search > :is(.pv-filter-bar,.pv-filter-cleared,.pv-filter-notes,button.pv-summary) { display:none; }
+.pv-compact-search .pv-tree .pv-empty { padding-block:10px; }
 .pv-search-header > .pv-search { flex:1; min-width:0; }
 .pv-profile-select { background-color:transparent; border:0; color:var(--text-normal); }
 .pv-profile-row .pv-icon-button[aria-expanded="true"], .pv-nav-actions button[aria-pressed="true"], .pv-search-header button[data-filtered="true"] { color:var(--text-accent); background:var(--background-modifier-hover); }

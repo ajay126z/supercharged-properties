@@ -777,11 +777,15 @@ function fitVisibleViewport(element) {
   const update = () => {
     frame = void 0;
     if (!usesTouchLayout(element) || viewport && viewport.scale !== 1) {
+      element.classList.remove("pv-compact-search");
       element.style.removeProperty("--pv-visible-height");
       return;
     }
     const bottom = viewport ? viewport.offsetTop + viewport.height : win.innerHeight;
     const height = Math.max(0, Math.floor(bottom - element.getBoundingClientRect().top));
+    const focused = element.ownerDocument.activeElement;
+    const typing = focused && element.contains(focused) && focused.matches(".pv-search-header input.pv-filter");
+    element.classList.toggle("pv-compact-search", height < 420 && !!typing);
     element.style.setProperty("--pv-visible-height", `${height}px`);
   };
   const schedule = () => {
@@ -804,6 +808,7 @@ function fitVisibleViewport(element) {
     element.removeEventListener("focusin", schedule);
     element.removeEventListener("focusout", schedule);
     observer?.disconnect();
+    element.classList.remove("pv-compact-search");
     element.style.removeProperty("--pv-visible-height");
   };
 }
@@ -6783,12 +6788,16 @@ var PropertiesView = class extends import_obsidian24.ItemView {
     this.input.type = "search";
     this.input.setAttribute("aria-label", "Filter properties and values");
     this.input.addEventListener("input", () => {
-      this.query = fold(this.input.value);
+      const next = fold(this.input.value);
+      if (next !== this.query && usesTouchLayout(this.contentEl)) this.body.scrollTop = 0;
+      this.query = next;
       this.scheduleSearchRender();
     });
     this.searchScopeButton = this.button(this.searchHeader, "", "Search in", () => this.openSearchScopeMenu());
     this.searchScopeButton.className = "pv-search-mode";
     this.searchScopeButton.setAttribute("aria-haspopup", "menu");
+    const done = this.button(this.searchHeader, "Done", "Finish typing", () => this.input.blur());
+    done.className = "pv-search-done";
     this.setSearchScope(this.plugin.prefs.searchScope);
     this.input.addEventListener("keydown", (event) => {
       if (event.key === "Escape") {
@@ -7739,7 +7748,9 @@ var PropertiesView = class extends import_obsidian24.ItemView {
     const scope = this.viewPrefs.scope;
     const properties = this.sorted(index.properties.values()).filter((p) => !hidden.has(p.id) && (scope === null || scope.includes(p.id))).sort((a, b) => Number(pinned.has(b.id)) - Number(pinned.has(a.id)));
     this.sortButton.title = `Sort: ${sortOptions[this.propertySort]}`;
-    const rowHeight = usesTouchLayout(this.contentEl) ? 44 : 33;
+    const touch = usesTouchLayout(this.contentEl);
+    const rowHeight = touch ? 44 : 33;
+    let immediateRows = touch && this.query && this.input === this.contentEl.ownerDocument.activeElement ? 16 : 0;
     let visible = 0;
     const searchPaths = /* @__PURE__ */ new Set();
     if (this.filter && this.query && (this.searchScope === "note" || this.searchScope === "any")) {
@@ -7799,8 +7810,11 @@ var PropertiesView = class extends import_obsidian24.ItemView {
             applyTooltips(valueGroup, this.plugin.prefs.showTooltips !== false);
           };
           const noteCount2 = showNotes ? Math.min(this.searchMatchingPaths(property, value).size, this.limits.get(`notes:${id}`) ?? 100) : 0;
-          if (this.query) this.searchTree.add(valueGroup, (1 + noteCount2) * rowHeight, renderValue, eagerProperty);
-          else renderValue();
+          if (this.query) {
+            const immediate = immediateRows > 0;
+            immediateRows -= 1 + noteCount2;
+            this.searchTree.add(valueGroup, (1 + noteCount2) * rowHeight, renderValue, eagerProperty || immediate);
+          } else renderValue();
         }
         if (values.length > limit) {
           const more = this.button(children, `Show more (${values.length - limit})`, "Show more values", () => {
@@ -7820,7 +7834,7 @@ var PropertiesView = class extends import_obsidian24.ItemView {
         const automatic = this.expandedValues.has(id) || this.autoExpandSearchNotes && !keyMatches && !this.matches(value.label, "value");
         if (this.searchValueExpansion.get(id) ?? automatic) estimatedHeight += Math.min(this.searchMatchingPaths(property, value).size, this.limits.get(`notes:${id}`) ?? 100) * rowHeight;
       }
-      if (this.query) this.searchTree.add(children, estimatedHeight, renderChildren, eagerProperty);
+      if (this.query) this.searchTree.add(children, estimatedHeight, renderChildren, eagerProperty || immediateRows > 0);
       else renderChildren();
     }
     this.renderOrderControls();
